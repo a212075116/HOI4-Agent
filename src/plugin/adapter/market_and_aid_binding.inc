@@ -38,16 +38,16 @@ bool MarketAid1201Ready() {
     if (!ResearchType(vt, ".?AVCImproveRelationAction@@") || vt != 0x2a0d6e0u) return false;
     if (!ResearchType(vt, ".?AVCImproveRelationsRelation@@") || vt != 0x29e1c58u) return false;
     if (!ResearchType(vt, ".?AVCMilitaryAccessAction@@") || vt != 0x2a0ce00u) return false;
-    if (!ResearchType(vt, ".?AVCMilitaryAccessRelation@@") || vt != 0x29e1ad8u) return false;
+    if (!ResearchType(vt, ".?AVCMilitaryAccessRelation@@") || vt != kRva1201_MilAccessRelationVtblA) return false;
     if (!ResearchType(vt, ".?AVCSendAttacheAction@@") || vt != 0x2a0d918u) return false;
     if (!ResearchType(vt, ".?AVCAttacheRelation@@") || vt != 0x29e1d18u) return false;
     if (!ResearchType(vt, ".?AVCRequestMarketAccessRightsAction@NInternationalMarket@@") || vt != 0x2a395e8u) return false;
     if (!ResearchType(vt, ".?AVCMarketAccessRightsRelation@NInternationalMarket@@") || vt != 0x2a9fbb8u) return false;
     if (!ResearchType(vt, ".?AVCIncomingLendLeaseAction@@") || vt != 0x2a4fb10u) return false;
     const DWORD funcs[] = {
-        0x1184f20u, 0x1185330u, 0x1185fe0u, 0x1450910u, 0x1599970u, 0x159b590u, 0x15a3050u,
-        0x11c5b00u, 0x1195040u, 0x118b180u, 0x118c9f0u, 0x11c5c70u, 0x73d210u, 0x25a39acu,
-        0x11f780u, 0x25a39e8u
+        0x1184f20u, 0x1185330u, 0x1185fe0u, kRva1201_MarketAccessActionCtor, kRva1201_LendLeaseTempCtor, kRva1201_LendLeaseTempClone, kRva1201_LendLeaseTempSetFlag,
+        kRva1201_DiploActionIsAvailable, kRva1201_DiploActionEvalScore, kRva1201_DiploActionWillAccept, kRva1201_DiploWrapActionToCmd, 0x11c5c70u, kRva1201_CountryGetOpinion, kRva1201_OperatorNew,
+        kRva1201_StringArrayDtor, kRva1201_OperatorDelete
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 16)) return false;
@@ -61,7 +61,7 @@ bool MarketPurchase1201Ready() {
     if (!ResearchType(vt, ".?AVCRequestEquipmentPurchaseAction@NInternationalMarket@@") || vt != 0x2ab4270u) return false;
     if (!ResearchType(vt, ".?AVCPurchaseContract@NInternationalMarket@@") || vt != 0x29ed120u) return false;
     if (!ResearchType(vt, ".?AVCPurchaseRequest@NInternationalMarket@@") || vt != 0x2aa6a28u) return false;
-    const DWORD funcs[] = { 0x1095df0u, 0x10963c0u, 0x15b49c0u, 0x15b4a00u, 0x1b3cbf0u, 0x1459620u };
+    const DWORD funcs[] = { kRva1201_EquipAmountListCtor, kRva1201_EquipAmountListAdd, kRva1201_MarketFilterDraft, kRva1201_MarketBuildContractData, kRva1201_MarketPurchaseActionCtor, kRva1201_MarketLookupPriceLevel };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 16)) return false;
     }
@@ -81,7 +81,7 @@ static bool Dip1201EvalAction(void* action, bool& canPerform, bool& willAccept, 
     score = 0;
     if (!action) return false;
     __try {
-        bool avail = ((unsigned char (__fastcall*)(void*))(g_base + 0x11c5b00u))(action) != 0;
+        bool avail = ((unsigned char (__fastcall*)(void*))(g_base + kRva1201_DiploActionIsAvailable))(action) != 0;
         if (!avail) return true;
         canPerform = ((unsigned char (__fastcall*)(void*, void*, int))(*(void***)action)[39])(action, nullptr, 0) != 0;
         if (!canPerform) return true;
@@ -96,9 +96,9 @@ static bool Dip1201EvalAction(void* action, bool& canPerform, bool& willAccept, 
     __try {
         struct NativePdxArray { void* data; int cap; int count; void* alloc; };
         NativePdxArray reasons = {};
-        ((void* (__fastcall*)(void*))(g_base + 0x11f780u))(&reasons);
-        score = ((int (__fastcall*)(void*, void*, unsigned char, unsigned char))(g_base + 0x1195040u))(action, &reasons, 0, 1);
-        willAccept = ((unsigned char (__fastcall*)(void*, int))(g_base + 0x118b180u))(action, score) != 0;
+        ((void* (__fastcall*)(void*))(g_base + kRva1201_StringArrayDtor))(&reasons);
+        score = ((int (__fastcall*)(void*, void*, unsigned char, unsigned char))(g_base + kRva1201_DiploActionEvalScore))(action, &reasons, 0, 1);
+        willAccept = ((unsigned char (__fastcall*)(void*, int))(g_base + kRva1201_DiploActionWillAccept))(action, score) != 0;
         if (reasons.data) {
             BYTE* elem = (BYTE*)reasons.data;
             for (int i = 0; i < reasons.count; ++i, elem += 0x28) {
@@ -110,7 +110,7 @@ static bool Dip1201EvalAction(void* action, bool& canPerform, bool& willAccept, 
                         p = ((void**)p)[-1];
                         bytes += 0x27;
                     }
-                    ((void (__fastcall*)(void*, size_t))(g_base + 0x25a39e8u))(p, bytes);
+                    ((void (__fastcall*)(void*, size_t))(g_base + kRva1201_OperatorDelete))(p, bytes);
                 }
             }
             if (reasons.alloc) {
@@ -173,7 +173,7 @@ static bool Dip1201HasMilAccess(const ResearchView& own, unsigned targetId, bool
     if (!Dip1201RelationPtr(own, targetId, 0x2a0u, rel)) return false;
     if (!rel) return true;
     if (!Ptr((void*)rel, tbl)) return false;
-    if (tbl != (uintptr_t)(g_base + 0x29e1ad8u) && tbl != (uintptr_t)(g_base + 0x29e1b98u)) return false;
+    if (tbl != (uintptr_t)(g_base + kRva1201_MilAccessRelationVtblA) && tbl != (uintptr_t)(g_base + kRva1201_MilAccessRelationVtblB)) return false;
     active = true;
     return true;
 }
@@ -198,7 +198,7 @@ static bool Dip1201HasMarketAccess(const ResearchView& own, unsigned targetId, b
 
 static void* Dip1201BuildSimpleAction(const ResearchView& own, unsigned targetId, DWORD ctorRva, DWORD vtRva, unsigned expectedKey, unsigned char expectedUnilateral, bool sendMode) {
     if (!own.country || !targetId || targetId == own.country) return nullptr;
-    void* action = ((void* (__fastcall*)(size_t))(g_base + 0x25a39acu))(0x78);
+    void* action = ((void* (__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x78);
     if (!action) return nullptr;
     __try {
         ((void* (__fastcall*)(void*))(g_base + ctorRva))(action);
@@ -232,11 +232,11 @@ static void* Dip1201BuildMarketAccessAction(const ResearchView& own, unsigned ta
     int raw = 0;
     if (!Read((void*)(own.state + NativeAdapter_Field(NFL_GD_RAW)), &raw, 4) || raw <= 0) return nullptr;
     struct MaDateBox { void* vt1; int raw; int pad; void* vt2; };
-    MaDateBox dateBox = { (void*)(g_base + 0x279a3f0u), raw, 0, (void*)(g_base + 0x279a420u) };
-    void* action = ((void* (__fastcall*)(size_t))(g_base + 0x25a39acu))(0x80);
+    MaDateBox dateBox = { (void*)(g_base + kRva1201_MarketDateBoxVtblA), raw, 0, (void*)(g_base + kRva1201_MarketDateBoxVtblB) };
+    void* action = ((void* (__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x80);
     if (!action) return nullptr;
     __try {
-        ((void* (__fastcall*)(void*, const unsigned*, const unsigned*, void*))(g_base + 0x1450910u))(action, &own.country, &targetId, &dateBox);
+        ((void* (__fastcall*)(void*, const unsigned*, const unsigned*, void*))(g_base + kRva1201_MarketAccessActionCtor))(action, &own.country, &targetId, &dateBox);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return nullptr;
     }
@@ -287,10 +287,10 @@ static bool LendLeaseArchetypesRead(std::vector<LendLeaseArchetypeRow>& out) {
 
 static void* Dip1201BuildLendLeaseAction(const ResearchView& own, unsigned donorId, uintptr_t archPtr, bool requestFuel) {
     if (!own.country || !donorId || donorId == own.country || (!archPtr && !requestFuel)) return nullptr;
-    void* temp = ((void* (__fastcall*)(size_t))(g_base + 0x25a39acu))(0x168);
+    void* temp = ((void* (__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x168);
     if (!temp) return nullptr;
     __try {
-        ((void* (__fastcall*)(void*))(g_base + 0x1599970u))(temp);
+        ((void* (__fastcall*)(void*))(g_base + kRva1201_LendLeaseTempCtor))(temp);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return nullptr;
     }
@@ -306,7 +306,7 @@ static void* Dip1201BuildLendLeaseAction(const ResearchView& own, unsigned donor
     b[0x72] = 1;
     if (requestFuel) {
         __try {
-            ((void (__fastcall*)(void*, unsigned char))(g_base + 0x15a3050u))(temp, 1);
+            ((void (__fastcall*)(void*, unsigned char))(g_base + kRva1201_LendLeaseTempSetFlag))(temp, 1);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             Dip1201DestroyAction(temp);
             return nullptr;
@@ -320,7 +320,7 @@ static void* Dip1201BuildLendLeaseAction(const ResearchView& own, unsigned donor
     *(unsigned*)(b + 0x154) = 1;
     void* cloned = nullptr;
     __try {
-        cloned = ((void* (__fastcall*)(void*))(g_base + 0x159b590u))(temp);
+        cloned = ((void* (__fastcall*)(void*))(g_base + kRva1201_LendLeaseTempClone))(temp);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         cloned = nullptr;
     }
@@ -571,7 +571,7 @@ static int MarketLookupPriceLevel(uintptr_t equipPtr, uintptr_t priceMapAddr) {
     int level = 1;
     if (!equipPtr || !priceMapAddr) return 1;
     __try {
-        level = ((int (__fastcall*)(void*, void*))(g_base + 0x1459620u))((void*)equipPtr, (void*)priceMapAddr);
+        level = ((int (__fastcall*)(void*, void*))(g_base + kRva1201_MarketLookupPriceLevel))((void*)equipPtr, (void*)priceMapAddr);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         level = 1;
     }
@@ -583,8 +583,8 @@ static void MarketReadAttacheCosts(void* act, long long& ppCost, long long& cpCo
     cpCost = 0;
     if (!act) return;
     __try {
-        ((void* (__fastcall*)(void*, long long*, void*))(g_base + 0x11b34e0u))(act, &ppCost, nullptr);
-        ((void* (__fastcall*)(void*, long long*, void*))(g_base + 0x11b23d0u))(act, &cpCost, nullptr);
+        ((void* (__fastcall*)(void*, long long*, void*))(g_base + kRva1201_DiploActionGetPpCost))(act, &ppCost, nullptr);
+        ((void* (__fastcall*)(void*, long long*, void*))(g_base + kRva1201_DiploActionGetCpCost))(act, &cpCost, nullptr);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         ppCost = 0;
         cpCost = 0;
@@ -593,7 +593,7 @@ static void MarketReadAttacheCosts(void* act, long long& ppCost, long long& cpCo
 
 static bool MarketAatDlcActive() {
     unsigned dlcBits = 0;
-    return Read(g_base + 0x33e3b18u, &dlcBits, 4) && (((dlcBits >> 10) & 1u) != 0);
+    return Read(g_base + kRva1201_GlobalDlcBitmask, &dlcBits, 4) && (((dlcBits >> 10) & 1u) != 0);
 }
 
 static bool MarketJson(const char* path, uint64_t world, uint64_t revision) {
@@ -796,19 +796,19 @@ static int MarketPurchase(unsigned offerIndex, unsigned packedCivAndAmount, uint
         alignas(16) unsigned char contractData[0xe8] = {};
         *(unsigned*)(rawDraft + 0x00) = q.sellerId;
         *(unsigned*)(rawDraft + 0x04) = own.country;
-        ((void* (__fastcall*)(void*))(g_base + 0x1095df0u))(rawDraft + 0x08);
-        ((void (__fastcall*)(void*, void*, long long))(g_base + 0x10963c0u))(rawDraft + 0x08, (void*)q.equipPtr, (long long)amount * 100000ll);
-        ((void* (__fastcall*)(void*))(g_base + 0x11f780u))(rawDraft + 0x48);
+        ((void* (__fastcall*)(void*))(g_base + kRva1201_EquipAmountListCtor))(rawDraft + 0x08);
+        ((void (__fastcall*)(void*, void*, long long))(g_base + kRva1201_EquipAmountListAdd))(rawDraft + 0x08, (void*)q.equipPtr, (long long)amount * 100000ll);
+        ((void* (__fastcall*)(void*))(g_base + kRva1201_StringArrayDtor))(rawDraft + 0x48);
         *(int*)(rawDraft + 0x68) = (int)civs;
 
-        ((void* (__fastcall*)(void*, const void*))(g_base + 0x15b49c0u))(filtDraft, rawDraft);
-        ((void* (__fastcall*)(void*, const void*))(g_base + 0x15b4a00u))(contractData, filtDraft);
+        ((void* (__fastcall*)(void*, const void*))(g_base + kRva1201_MarketFilterDraft))(filtDraft, rawDraft);
+        ((void* (__fastcall*)(void*, const void*))(g_base + kRva1201_MarketBuildContractData))(contractData, filtDraft);
 
         struct MpDateBox { void* vt1; int raw; int pad; void* vt2; };
-        MpDateBox dateBox = { (void*)(g_base + 0x279a3f0u), raw, 0, (void*)(g_base + 0x279a420u) };
-        action = ((void* (__fastcall*)(size_t))(g_base + 0x25a39acu))(0x158);
+        MpDateBox dateBox = { (void*)(g_base + kRva1201_MarketDateBoxVtblA), raw, 0, (void*)(g_base + kRva1201_MarketDateBoxVtblB) };
+        action = ((void* (__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x158);
         if (action) {
-            ((void* (__fastcall*)(void*, void*, void*))(g_base + 0x1b3cbf0u))(action, contractData, &dateBox);
+            ((void* (__fastcall*)(void*, void*, void*))(g_base + kRva1201_MarketPurchaseActionCtor))(action, contractData, &dateBox);
         }
         // Destroy temporary stockpiles inside rawDraft & filtDraft (non-deleting dtor flag 0)
         ((void (__fastcall*)(void*, unsigned))(*(void***)(filtDraft + 0x08))[0])(filtDraft + 0x08, 0);
@@ -855,8 +855,8 @@ void Diplomacy1201ExtraTargetJson(FILE* file, const ResearchView& own, unsigned 
     if (!WarCountry(own, targetId, otherObj)) return;
     int ourOp = 0, theirOp = 0;
     __try {
-        ourOp = ((int (__fastcall*)(void*, const unsigned*))(g_base + 0x73d210u))((void*)own.owner, &targetId);
-        theirOp = ((int (__fastcall*)(void*, const unsigned*))(g_base + 0x73d210u))((void*)otherObj, &own.country);
+        ourOp = ((int (__fastcall*)(void*, const unsigned*))(g_base + kRva1201_CountryGetOpinion))((void*)own.owner, &targetId);
+        theirOp = ((int (__fastcall*)(void*, const unsigned*))(g_base + kRva1201_CountryGetOpinion))((void*)otherObj, &own.country);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         ourOp = 0;
         theirOp = 0;

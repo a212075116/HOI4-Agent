@@ -40,12 +40,12 @@ bool EquipmentDesigner1201Ready() {
     if (!ResearchType(vt, ".?AVCEquipmentVariant@@") || vt != 0x29d2e80u) return false;
     if (!ResearchType(vt, ".?AVCCreateEquipmentVariantCommand@@") || vt != 0x2aa1f90u) return false;
     const DWORD funcs[] = {
-        0x100f550u, 0xcf6b60u, 0xcf6d30u, 0xcf72c0u, 0xcf7330u, 0xcf73c0u,
-        0xcf4bf0u, 0xcf7130u, 0x15cce60u, 0x15d62c0u,
-        0xc27db0u, 0xc2f230u, 0xc28d80u, 0xc35080u, 0x10172a0u, 0xc391a0u,
-        0xc39920u, 0xc34540u, 0xc35260u, 0xc2c5f0u,
-        0x1a39540u, 0x1a3e6d0u, 0x1a3a930u, 0x12b450u,
-        0x133c0d0u, 0x580830u, 0x2288010u, 0xe27fc0u, 0x25a39acu, 0x25a39e8u
+        kRva1201_DesignerGetDlcMask, kRva1201_DesignerEquipTypeIsAir, kRva1201_DesignerEquipTypeIsLand, kRva1201_EquipTypeIsNaval, kRva1201_DesignerEquipTypeIsRailway, kRva1201_DesignerEquipTypeIsDesignable,
+        kRva1201_DesignerGetDefaultModule, kRva1201_DesignerIsModuleAllowed, kRva1201_DesignerGetInstallXpCost, kRva1201_DesignerGetUpgradeMaxLevel,
+        kRva1201_DesignerDraftInitFromType, kRva1201_DesignerDraftCopyFromParent, kRva1201_DesignerDraftDtor, kRva1201_DesignerDraftSetSlotModule, kRva1201_DesignerDraftSetUpgradeLevel, kRva1201_DesignerDraftSetMio,
+        kRva1201_DesignerDraftRecalculate, kRva1201_DesignerDraftValidate, kRva1201_DesignerDraftValidateAir, kRva1201_DesignerDraftCalcXpCost,
+        kRva1201_DesignerCreateVariantCmdCtor, kRva1201_DesignerCreateVariantCmdCheck, kRva1201_DesignerCreateVariantCmdDtor, kRva1201_StringAssign,
+        kRva1201_DesignerDraftCalcMioCost, kRva1201_DesignerMioRefValid, kRva1201_PdxRefResolve, kRva1201_DesignerMioSupportsType, kRva1201_OperatorNew, kRva1201_OperatorDelete
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 16)) return false;
@@ -66,7 +66,7 @@ static bool DesignerTokenToStr(uint32_t tok, std::string& out) {
     out.clear();
     int32_t maxTok = 0;
     uintptr_t arr = 0;
-    if (!Read(g_base + 0x3695a04u, &maxTok, 4) || !Ptr(g_base + 0x3695a30u, arr) || !arr) return false;
+    if (!Read(g_base + kRva1201_GlobalTokenTableMax, &maxTok, 4) || !Ptr(g_base + kRva1201_GlobalTokenTablePtr, arr) || !arr) return false;
     int32_t signedTok = (int32_t)tok;
     if (signedTok < 0 || signedTok > maxTok) return false;
     return DesignerReadCString(arr + (size_t)signedTok * 0x20u, out);
@@ -143,7 +143,7 @@ static bool DesignerCallDlcMask(uint64_t* outMask) {
     if (!outMask) return false;
     *outMask = 0;
     __try {
-        *outMask = ((uint64_t(__fastcall*)(void))(g_base + 0x100f550u))();
+        *outMask = ((uint64_t(__fastcall*)(void))(g_base + kRva1201_DesignerGetDlcMask))();
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         *outMask = 0;
@@ -155,11 +155,11 @@ static bool DesignerCallTypeFlags(uintptr_t typePtr, int* isLand, int* isAir, in
     if (!typePtr || !isLand || !isAir || !isNaval || !isDesignable || !isRail) return false;
     *isLand = *isAir = *isNaval = *isDesignable = *isRail = 0;
     __try {
-        *isLand = ((unsigned char(__fastcall*)(void*))(g_base + 0xcf6d30u))((void*)typePtr) ? 1 : 0;
-        *isAir = ((unsigned char(__fastcall*)(void*))(g_base + 0xcf6b60u))((void*)typePtr) ? 1 : 0;
-        *isNaval = ((unsigned char(__fastcall*)(void*))(g_base + 0xcf72c0u))((void*)typePtr) ? 1 : 0;
-        *isDesignable = ((unsigned char(__fastcall*)(void*))(g_base + 0xcf73c0u))((void*)typePtr) ? 1 : 0;
-        *isRail = ((unsigned char(__fastcall*)(void*))(g_base + 0xcf7330u))((void*)typePtr) ? 1 : 0;
+        *isLand = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsLand))((void*)typePtr) ? 1 : 0;
+        *isAir = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsAir))((void*)typePtr) ? 1 : 0;
+        *isNaval = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_EquipTypeIsNaval))((void*)typePtr) ? 1 : 0;
+        *isDesignable = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsDesignable))((void*)typePtr) ? 1 : 0;
+        *isRail = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsRailway))((void*)typePtr) ? 1 : 0;
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -170,7 +170,7 @@ static bool DesignerCallGetDefaultMod(uintptr_t typePtr, uintptr_t slotPtr, uint
     if (!typePtr || !slotPtr || !outMod) return false;
     *outMod = 0;
     __try {
-        *outMod = (uintptr_t)((void*(__fastcall*)(void*, void*))(g_base + 0xcf4bf0u))((void*)typePtr, (void*)slotPtr);
+        *outMod = (uintptr_t)((void*(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerGetDefaultModule))((void*)typePtr, (void*)slotPtr);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         *outMod = 0;
@@ -181,7 +181,7 @@ static bool DesignerCallGetDefaultMod(uintptr_t typePtr, uintptr_t slotPtr, uint
 static bool DesignerCallIsModAllowed(uintptr_t typePtr, uintptr_t slotPtr, uintptr_t modPtr) {
     if (!typePtr || !slotPtr || !modPtr) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*, void*, void*))(g_base + 0xcf7130u))((void*)typePtr, (void*)slotPtr, (void*)modPtr) != 0;
+        return ((unsigned char(__fastcall*)(void*, void*, void*))(g_base + kRva1201_DesignerIsModuleAllowed))((void*)typePtr, (void*)slotPtr, (void*)modPtr) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -192,7 +192,7 @@ static bool DesignerCallGetInstallXp(uintptr_t modPtr, uintptr_t oldModOrNull, u
     *outXp = 0;
     __try {
         uint32_t cid = countryId;
-        ((int64_t*(__fastcall*)(void*, int64_t*, void*, const uint32_t*))(g_base + 0x15cce60u))(
+        ((int64_t*(__fastcall*)(void*, int64_t*, void*, const uint32_t*))(g_base + kRva1201_DesignerGetInstallXpCost))(
             (void*)modPtr, outXp, (void*)oldModOrNull, &cid);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -206,7 +206,7 @@ static bool DesignerCallUpgradeMaxLevel(uintptr_t upgPtr, uint32_t countryId, ui
     *outMax = 0;
     __try {
         uint32_t cid = countryId;
-        *outMax = ((uint8_t(__fastcall*)(void*, const uint32_t*, void*))(g_base + 0x15d62c0u))(
+        *outMax = ((uint8_t(__fastcall*)(void*, const uint32_t*, void*))(g_base + kRva1201_DesignerGetUpgradeMaxLevel))(
             (void*)upgPtr, &cid, nullptr);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -218,7 +218,7 @@ static bool DesignerCallUpgradeMaxLevel(uintptr_t upgPtr, uint32_t countryId, ui
 static bool DesignerCallMioSupportsType(uintptr_t mioPtr, uintptr_t typePtr) {
     if (!mioPtr || !typePtr) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*, void*))(g_base + 0xe27fc0u))((void*)mioPtr, (void*)typePtr) != 0;
+        return ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerMioSupportsType))((void*)mioPtr, (void*)typePtr) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -229,8 +229,8 @@ static bool DesignerCallMioResolve(uint64_t mioRef, uintptr_t* outPtr) {
     *outPtr = 0;
     __try {
         uint64_t r = mioRef;
-        if (!((unsigned char(__fastcall*)(const uint64_t*))(g_base + 0x580830u))(&r)) return false;
-        *outPtr = (uintptr_t)((void*(__fastcall*)(const uint64_t*))(g_base + 0x2288010u))(&r);
+        if (!((unsigned char(__fastcall*)(const uint64_t*))(g_base + kRva1201_DesignerMioRefValid))(&r)) return false;
+        *outPtr = (uintptr_t)((void*(__fastcall*)(const uint64_t*))(g_base + kRva1201_PdxRefResolve))(&r);
         return *outPtr != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         *outPtr = 0;
@@ -272,7 +272,7 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
     if (!path || !EquipmentDesigner1201Ready() || !ProductionCurrent(view)) return false;
 
     unsigned dlcBits = 0;
-    Read(g_base + 0x33e3b18u, &dlcBits, 4);
+    Read(g_base + kRva1201_GlobalDlcBitmask, &dlcBits, 4);
     uint64_t designerMask = 0;
     DesignerCallDlcMask(&designerMask);
 
@@ -380,15 +380,15 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
                 if (!Read((void*)(org + 8), &mid, 8) || !mid) continue;
                 std::string mk, mn;
                 OfficerReadMioNames(org, mk, mn);
-                bool unl = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0xe2c1c0u))((void*)org, nullptr) != 0 &&
-                           ((unsigned char(__fastcall*)(void*))(g_base + 0xe2c230u))((void*)org) != 0;
+                bool unl = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_MioIsAvailable))((void*)org, nullptr) != 0 &&
+                           ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_MioIsVisible))((void*)org) != 0;
                 mios.push_back({ org, mid, mk, mn, unl });
             }
         }
     }
 
     uint64_t nullRef = 0;
-    Read(g_base + 0x33f1730u, &nullRef, 8);
+    Read(g_base + kRva1201_GlobalNullRef, &nullRef, 8);
 
     FILE* f = nullptr;
     if (fopen_s(&f, path, "wb") || !f) return false;
@@ -823,37 +823,37 @@ static int DesignerBuildDraftAndSubmitPod(
     __try {
         // 1. Construct draft via deep-copy Clone (if parent) or fresh Ctor (if type-only)
         if (parentVariantOrNull) {
-            ((void*(__fastcall*)(void*, void*))(g_base + 0xc2f230u))((void*)parentVariantOrNull, draftBuf);
+            ((void*(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerDraftCopyFromParent))((void*)parentVariantOrNull, draftBuf);
         } else {
             uint32_t cid = countryId;
-            ((void*(__fastcall*)(void*, void*, const uint32_t*))(g_base + 0xc27db0u))(draftBuf, (void*)typePtr, &cid);
+            ((void*(__fastcall*)(void*, void*, const uint32_t*))(g_base + kRva1201_DesignerDraftInitFromType))(draftBuf, (void*)typePtr, &cid);
         }
         draftConstructed = 1;
 
         // 2. Apply requested module slot edits
         for (unsigned i = 0; i < modCount; ++i) {
-            ((unsigned char(__fastcall*)(void*, uint32_t, void*))(g_base + 0xc35080u))(
+            ((unsigned char(__fastcall*)(void*, uint32_t, void*))(g_base + kRva1201_DesignerDraftSetSlotModule))(
                 draftBuf, modOps[i].slotToken, (void*)modOps[i].modPtr);
         }
 
         // 3. Apply requested upgrade levels
         uint32_t cid = countryId;
         for (unsigned i = 0; i < upgCount; ++i) {
-            if (!((unsigned char(__fastcall*)(void*, const uint32_t*, void*, uint8_t))(g_base + 0x10172a0u))(
+            if (!((unsigned char(__fastcall*)(void*, const uint32_t*, void*, uint8_t))(g_base + kRva1201_DesignerDraftSetUpgradeLevel))(
                     draftBuf + 0x68u, &cid, (void*)upgOps[i].upgPtr, upgOps[i].level)) {
                 DesignerSetReason(out, "UPGRADE_NOT_ON_TYPE");
-                ((void(__fastcall*)(void*))(g_base + 0xc28d80u))(draftBuf);
+                ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
                 return 0;
             }
         }
 
         // 4. Optional MIO assignment
         if (setMio) {
-            ((void(__fastcall*)(void*, void*))(g_base + 0xc391a0u))(draftBuf, (void*)mioPtrOrNull);
+            ((void(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerDraftSetMio))(draftBuf, (void*)mioPtrOrNull);
         }
 
         // 5. Native full recalculation (stats, IC, resources, MIO bonus)
-        ((void(__fastcall*)(void*))(g_base + 0xc39920u))(draftBuf);
+        ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftRecalculate))(draftBuf);
 
         // Snapshot exact native stats & IC
         memcpy(out->stats, draftBuf + 0x100u, sizeof(out->stats));
@@ -861,23 +861,23 @@ static int DesignerBuildDraftAndSubmitPod(
         memcpy(&out->manpower, draftBuf + 0x420u, sizeof(int32_t));
 
         // 6. Native validation: required slots, slot compatibility, module_count_limit
-        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + 0xc34540u))(draftBuf, nullptr)) {
+        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerDraftValidate))(draftBuf, nullptr)) {
             DesignerSetReason(out, "INVALID_MODULES_OR_MISSING_REQUIRED_SLOT");
-            ((void(__fastcall*)(void*))(g_base + 0xc28d80u))(draftBuf);
+            ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
             return 0;
         }
 
         // 7. Native airframe thrust >= weight validation
-        int isAir = ((unsigned char(__fastcall*)(void*))(g_base + 0xcf6b60u))((void*)typePtr) ? 1 : 0;
-        if (isAir && !((unsigned char(__fastcall*)(void*, void*))(g_base + 0xc35260u))(draftBuf, nullptr)) {
+        int isAir = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsAir))((void*)typePtr) ? 1 : 0;
+        if (isAir && !((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerDraftValidateAir))(draftBuf, nullptr)) {
             DesignerSetReason(out, "INSUFFICIENT_THRUST_FOR_WEIGHT");
-            ((void(__fastcall*)(void*))(g_base + 0xc28d80u))(draftBuf);
+            ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
             return 0;
         }
 
         // 8. Exact native XP cost & availability check
         int64_t xpCost = 0;
-        ((int64_t*(__fastcall*)(void*, int64_t*, void*, void*, void*))(g_base + 0xc2c5f0u))(
+        ((int64_t*(__fastcall*)(void*, int64_t*, void*, void*, void*))(g_base + kRva1201_DesignerDraftCalcXpCost))(
             draftBuf, &xpCost, (void*)parentVariantOrNull, draftBuf, nullptr);
         if (xpCost < 0) xpCost = 0;
         out->xpCostRaw = xpCost;
@@ -886,51 +886,51 @@ static int DesignerBuildDraftAndSubmitPod(
         int64_t availXp = 0;
         if (Ptr((void*)(countryPtr + 0x1588u), xpObj) && xpObj &&
             Ptr((void*)(typePtr + 0x548u), famType) && famType) {
-            ((int64_t*(__fastcall*)(void*, int64_t*, void*))(g_base + 0x133c0d0u))(
+            ((int64_t*(__fastcall*)(void*, int64_t*, void*))(g_base + kRva1201_DesignerDraftCalcMioCost))(
                 (void*)xpObj, &availXp, (void*)famType);
         }
         out->availXpRaw = availXp;
 
         if (availXp < xpCost) {
             DesignerSetReason(out, "INSUFFICIENT_XP");
-            ((void(__fastcall*)(void*))(g_base + 0xc28d80u))(draftBuf);
+            ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
             return 0;
         }
 
         // 9. Build CCreateEquipmentVariantCommand & verify Check()
-        cmd = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x190u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x190u);
         if (!cmd) {
             DesignerSetReason(out, "CMD_ALLOC_FAILED");
-            ((void(__fastcall*)(void*))(g_base + 0xc28d80u))(draftBuf);
+            ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
             return 0;
         }
         NativeString emptySso = {};
         emptySso.size = 0;
         emptySso.cap = 15;
-        ((void*(__fastcall*)(void*, void*, void*, int64_t, void*, unsigned char, unsigned char))(g_base + 0x1a39540u))(
+        ((void*(__fastcall*)(void*, void*, void*, int64_t, void*, unsigned char, unsigned char))(g_base + kRva1201_DesignerCreateVariantCmdCtor))(
             cmd, draftBuf, (void*)parentVariantOrNull, xpCost, &emptySso, 1, replaceLines ? 1 : 0);
 
         if (nameStr && nameLen > 0) {
-            ((void*(__fastcall*)(void*, const char*, size_t))(g_base + 0x12b450u))(
+            ((void*(__fastcall*)(void*, const char*, size_t))(g_base + kRva1201_StringAssign))(
                 (char*)cmd + 0x40u, nameStr, nameLen);
         }
         *((unsigned char*)cmd + 0x159u) = markObsolete ? 1 : 0;
         *((unsigned char*)cmd + 0x15au) = 1; // m_bOverrideCreator = 1
 
         // Destroy temporary draft now that command owns copies
-        ((void(__fastcall*)(void*))(g_base + 0xc28d80u))(draftBuf);
+        ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
         draftConstructed = 0;
 
-        unsigned char checkOk = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0x1a3e6d0u))(cmd, nullptr);
+        unsigned char checkOk = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerCreateVariantCmdCheck))(cmd, nullptr);
         if (!checkOk) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1a3a930u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1);
             cmd = nullptr;
             DesignerSetReason(out, "NATIVE_CHECK_FAILED");
             return 0;
         }
 
         if (previewOnly) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1a3a930u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1);
             cmd = nullptr;
             out->ok = 1;
             out->queued = 0;
@@ -940,14 +940,14 @@ static int DesignerBuildDraftAndSubmitPod(
 
         uintptr_t app = 0;
         if (!Ptr(g_base + NativeAdapter_Symbol(NSY_APP), app) || !app) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1a3a930u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1);
             cmd = nullptr;
             DesignerSetReason(out, "APP_UNAVAILABLE");
             return 0;
         }
         void* client = ((void*(__fastcall*)(void*))(*(void***)app)[17])((void*)app);
         if (!client) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1a3a930u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1);
             cmd = nullptr;
             DesignerSetReason(out, "CLIENT_UNAVAILABLE");
             return 0;
@@ -963,10 +963,10 @@ static int DesignerBuildDraftAndSubmitPod(
         return 1;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         if (draftConstructed) {
-            __try { ((void(__fastcall*)(void*))(g_base + 0xc28d80u))(draftBuf); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            __try { ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf); } __except (EXCEPTION_EXECUTE_HANDLER) {}
         }
         if (cmd) {
-            __try { ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1a3a930u))(cmd, 1); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            __try { ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1); } __except (EXCEPTION_EXECUTE_HANDLER) {}
         }
         out->ok = 0;
         out->queued = 0;

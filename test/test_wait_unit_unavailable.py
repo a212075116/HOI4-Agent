@@ -41,9 +41,13 @@ class WaitUnavailableTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'NOT_SUPPORTED'):
             act.validate_wait_receipt(detail(40), RESULT, 24, ATTENTION, CATALOG)
 
+    def test_territory_lost_bit_rejected_without_capability(self):
+        with self.assertRaisesRegex(ValueError, 'TERRITORY_LOST_REASON_NOT_SUPPORTED'):
+            act.validate_wait_receipt(detail(64), RESULT, 24, ATTENTION, CATALOG)
+
     def test_unknown_bit_rejected(self):
         with self.assertRaisesRegex(ValueError, 'INVALID_WAIT_RECEIPT'):
-            act.validate_wait_receipt(detail(64), RESULT, 24, ATTENTION, CATALOG)
+            act.validate_wait_receipt(detail(128), RESULT, 24, ATTENTION, CATALOG)
 
     def test_ok_cannot_claim_missing(self):
         with self.assertRaises(ValueError):

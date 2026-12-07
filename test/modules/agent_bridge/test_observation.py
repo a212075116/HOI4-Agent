@@ -12,10 +12,29 @@ sys.path.insert(0, str(ROOT / "tools"))
 import observe
 
 FIXTURE = ROOT / "test/reports/20261025_observation/observation_fixture.exe"
+_EXPLICIT_FIXTURE = False
 if "--fixture" in sys.argv:
     index = sys.argv.index("--fixture")
     FIXTURE = Path(sys.argv[index + 1]).resolve()
     del sys.argv[index:index + 2]
+    _EXPLICIT_FIXTURE = True
+
+
+def _fixture_is_current():
+    if not FIXTURE.is_file():
+        return False
+    if _EXPLICIT_FIXTURE:
+        return True
+    src_times = [
+        p.stat().st_mtime
+        for p in (
+            ROOT / "test/modules/agent_bridge/observation_fixture.c",
+            ROOT / "src/plugin/agent_bridge/observation.c",
+            ROOT / "src/plugin/agent_bridge/observation.h",
+        )
+        if p.is_file()
+    ]
+    return not src_times or FIXTURE.stat().st_mtime >= max(src_times)
 
 
 class ObservationTests(unittest.TestCase):
@@ -169,6 +188,7 @@ class ObservationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "BRIDGE_NOT_AVAILABLE"):
             observe.observe(os.getpid())
 
+    @unittest.skipUnless(_fixture_is_current(), "Fresh compiled observation_fixture.exe required (pass --fixture or run tools/verify_all.py --build)")
     def test_native_publisher_client(self):
         process = subprocess.Popen([str(FIXTURE), "--serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
@@ -198,6 +218,7 @@ class ObservationTests(unittest.TestCase):
         groups = tuple(re.findall(r'NATIVE_GROUP\([^,]+, "([^" ]+)"', catalog))
         self.assertEqual(groups, observe.GROUPS)
 
+    @unittest.skipUnless(_fixture_is_current(), "Fresh compiled observation_fixture.exe required (pass --fixture or run tools/verify_all.py --build)")
     def test_bridge_cfg_mode_and_env_override(self):
         import shutil
         import tempfile

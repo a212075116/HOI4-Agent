@@ -18,8 +18,8 @@ static bool Ability1201Ready() {
     if (!ResearchType(vt, ".?AVCAbilityDatabase@@") || vt != 0x2860570u) return false;
     if (!ResearchType(vt, ".?AVCAbility@@") || vt != 0x2a06188u) return false;
     const DWORD funcs[] = {
-        0x11d5b00u, 0x11f7760u, 0x11ec010u, 0x10945c0u, 0x726650u,
-        0x748ef0u, 0x10935c0u, 0x57d0a0u, 0x57d7b0u, 0x582b30u, 0x583e50u, 0x25a39acu
+        kRva1201_AbilityActivateCmdCtor, 0x11f7760u, 0x11ec010u, kRva1201_AbilityIsAllowed, kRva1201_AbilityCanActivate,
+        kRva1201_AbilityGetActiveState, kRva1201_AbilityGetCost, kRva1201_ScopeInit, kRva1201_ScopeDtor, kRva1201_ScopeSetCountry, kRva1201_ScopeSetLeader, kRva1201_OperatorNew
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 12)) return false;
@@ -36,28 +36,28 @@ static bool AbilityCheckPod(uintptr_t countryObj, uint32_t countryId, uintptr_t 
     __try {
         __declspec(align(16)) unsigned char scope[512] = {};
         __declspec(align(16)) unsigned char parentScope[512] = {};
-        ((void(__fastcall*)(void*))(g_base + 0x57d0a0u))(scope);
-        ((void(__fastcall*)(void*, void*, unsigned char))(g_base + 0x583e50u))(scope, (void*)leaderObj, 1);
+        ((void(__fastcall*)(void*))(g_base + kRva1201_ScopeInit))(scope);
+        ((void(__fastcall*)(void*, void*, unsigned char))(g_base + kRva1201_ScopeSetLeader))(scope, (void*)leaderObj, 1);
         uint32_t cid = countryId;
-        ((void(__fastcall*)(void*, const uint32_t*, unsigned char))(g_base + 0x582b30u))(scope, &cid, 0);
-        ((void(__fastcall*)(void*))(g_base + 0x57d0a0u))(parentScope);
-        ((void(__fastcall*)(void*, const uint32_t*, unsigned char))(g_base + 0x582b30u))(parentScope, &cid, 1);
+        ((void(__fastcall*)(void*, const uint32_t*, unsigned char))(g_base + kRva1201_ScopeSetCountry))(scope, &cid, 0);
+        ((void(__fastcall*)(void*))(g_base + kRva1201_ScopeInit))(parentScope);
+        ((void(__fastcall*)(void*, const uint32_t*, unsigned char))(g_base + kRva1201_ScopeSetCountry))(parentScope, &cid, 1);
         *(void**)(scope + 0x20u) = parentScope;
         *(void**)(scope + 0x18u) = scope;
-        *outAllowed = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0x10945c0u))((void*)abilityPtr, scope) ? 1 : 0;
+        *outAllowed = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_AbilityIsAllowed))((void*)abilityPtr, scope) ? 1 : 0;
         if (*outAllowed) {
-            *outCanAct = ((unsigned char(__fastcall*)(void*, void*, void*, void*))(g_base + 0x726650u))(
+            *outCanAct = ((unsigned char(__fastcall*)(void*, void*, void*, void*))(g_base + kRva1201_AbilityCanActivate))(
                 (void*)countryObj, (void*)abilityPtr, scope, nullptr) ? 1 : 0;
-            ((int64_t*(__fastcall*)(void*, int64_t*, void*))(g_base + 0x10935c0u))((void*)abilityPtr, outCost, scope);
+            ((int64_t*(__fastcall*)(void*, int64_t*, void*))(g_base + kRva1201_AbilityGetCost))((void*)abilityPtr, outCost, scope);
         }
         unsigned char cd = 0;
         int32_t el = -1;
-        *outActive = ((unsigned char(__fastcall*)(void*, void*, void*, unsigned char*, int32_t*))(g_base + 0x748ef0u))(
+        *outActive = ((unsigned char(__fastcall*)(void*, void*, void*, unsigned char*, int32_t*))(g_base + kRva1201_AbilityGetActiveState))(
             (void*)countryObj, (void*)abilityPtr, scope, &cd, &el) ? 1 : 0;
         *outOnCd = cd ? 1 : 0;
         *outElapsed = el;
-        ((void(__fastcall*)(void*))(g_base + 0x57d7b0u))(parentScope);
-        ((void(__fastcall*)(void*))(g_base + 0x57d7b0u))(scope);
+        ((void(__fastcall*)(void*))(g_base + kRva1201_ScopeDtor))(parentScope);
+        ((void(__fastcall*)(void*))(g_base + kRva1201_ScopeDtor))(scope);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -66,13 +66,13 @@ static bool AbilityCheckPod(uintptr_t countryObj, uint32_t countryId, uintptr_t 
 
 static int AbilitySubmitCmdPod(uintptr_t abilityPtr, uint32_t countryId, uint64_t leaderRef, unsigned char bCancel) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x78u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x78u);
         if (!mem) return 0;
         uint32_t cid = countryId;
         uint64_t ref = leaderRef;
         struct RefArr { uint64_t* data; uint32_t cap; uint32_t count; uintptr_t alloc; } arr = { &ref, 1, 1, 0 };
         typedef void* (__fastcall* CtorFn)(void*, const void*, const uint32_t*, const void*, unsigned char);
-        void* cmd = ((CtorFn)(g_base + 0x11d5b00u))(mem, (const void*)abilityPtr, &cid, &arr, bCancel);
+        void* cmd = ((CtorFn)(g_base + kRva1201_AbilityActivateCmdCtor))(mem, (const void*)abilityPtr, &cid, &arr, bCancel);
         return OfficerCommandQueueSubmit(cmd, 0x2a17d28u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -82,7 +82,7 @@ static int AbilitySubmitCmdPod(uintptr_t abilityPtr, uint32_t countryId, uint64_
 static bool AbilityReadArmyAbilities(std::vector<std::pair<unsigned, uintptr_t>>& out) {
     out.clear();
     uintptr_t db = 0, data = 0; unsigned cap = 0, cnt = 0;
-    if (!Ptr(g_base + 0x33e3668u, db) || !db || !ResearchObject(db, 0x2860570u)) return false;
+    if (!Ptr(g_base + kRva1201_GlobalAbilityDb, db) || !db || !ResearchObject(db, 0x2860570u)) return false;
     // m_ByType[0] (army_leader abilities) at db + 0x40
     if (!Ptr((void*)(db + 0x40u), data) || !Read((void*)(db + 0x48u), &cap, 4) ||
         !Read((void*)(db + 0x4cu), &cnt, 4) || cnt > 128 || cap < cnt || (cnt && !data)) return false;
@@ -183,17 +183,17 @@ static bool CancelTraining1201Ready() {
     DWORD vt = 0;
     if (!ResearchType(vt, ".?AVCRemoveConveyorCommand@@") || vt != 0x2ac53a0u) return false;
     if (!ResearchType(vt, ".?AVCRemoveConveyorLineCommand@@") || vt != 0x2ac55e0u) return false;
-    return TimeCode(0x1c326b0u, 12) && TimeCode(0x1c34e40u, 12) &&
-           TimeCode(0x1c32780u, 12) && TimeCode(0x1c350a0u, 12) && TimeCode(0x25a39acu, 12);
+    return TimeCode(kRva1201_CancelTrainGroupCmdCtor, 12) && TimeCode(0x1c34e40u, 12) &&
+           TimeCode(kRva1201_CancelTrainItemCmdCtor, 12) && TimeCode(0x1c350a0u, 12) && TimeCode(kRva1201_OperatorNew, 12);
 }
 
 static int CancelTrainingSubmitPod(uintptr_t targetObj, bool isLine) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x30u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x30u);
         if (!mem) return 0;
         void* cmd = isLine
-            ? ((void*(__fastcall*)(void*, void*))(g_base + 0x1c32780u))(mem, (void*)targetObj)
-            : ((void*(__fastcall*)(void*, void*))(g_base + 0x1c326b0u))(mem, (void*)targetObj);
+            ? ((void*(__fastcall*)(void*, void*))(g_base + kRva1201_CancelTrainItemCmdCtor))(mem, (void*)targetObj)
+            : ((void*(__fastcall*)(void*, void*))(g_base + kRva1201_CancelTrainGroupCmdCtor))(mem, (void*)targetObj);
         return OfficerCommandQueueSubmit(cmd, isLine ? 0x2ac55e0u : 0x2ac53a0u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -266,29 +266,29 @@ static bool TemplateDuplicate1201Ready() {
     if (!AgentVersion1201(g_sha.c_str()) || !TrainingBindings()) return false;
     DWORD vt = 0;
     if (!ResearchType(vt, ".?AVCCreateDivisionTemplateCommand@@") || vt != 0x2a2bc98u) return false;
-    return TimeCode(0x1c2ef30u, 12) && TimeCode(0x1c31350u, 12) &&
-           TimeCode(0x138eb00u, 12) && TimeCode(0xbea9e0u, 12) &&
-           TimeCode(0x12b450u, 12) && TimeCode(0x25a39acu, 12) && TimeCode(0x25a39e8u, 12);
+    return TimeCode(kRva1201_TemplateDuplicateCmdCtor, 12) && TimeCode(0x1c31350u, 12) &&
+           TimeCode(kRva1201_TemplateDataCopyCtor, 12) && TimeCode(kRva1201_TemplateDataDtor, 12) &&
+           TimeCode(kRva1201_StringAssign, 12) && TimeCode(kRva1201_OperatorNew, 12) && TimeCode(kRva1201_OperatorDelete, 12);
 }
 
 static int TemplateDuplicateSubmitPod(uintptr_t srcRefTemplate, uint32_t countryId, const char* newName, size_t newNameLen) {
     __try {
-        void* dataBuf = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x248u);
+        void* dataBuf = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x248u);
         if (!dataBuf) return 0;
-        ((void*(__fastcall*)(void*, const void*))(g_base + 0x138eb00u))(dataBuf, (const void*)(srcRefTemplate + 0x18u));
+        ((void*(__fastcall*)(void*, const void*))(g_base + kRva1201_TemplateDataCopyCtor))(dataBuf, (const void*)(srcRefTemplate + 0x18u));
         // Set new unique ASCII name on CDivisionTemplateData::m_Name (dataBuf + 0x08)
-        ((void*(__fastcall*)(void*, const char*, size_t))(g_base + 0x12b450u))((BYTE*)dataBuf + 8, newName, newNameLen);
-        void* cmdMem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x290u);
+        ((void*(__fastcall*)(void*, const char*, size_t))(g_base + kRva1201_StringAssign))((BYTE*)dataBuf + 8, newName, newNameLen);
+        void* cmdMem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x290u);
         if (!cmdMem) {
-            ((void(__fastcall*)(void*))(g_base + 0xbea9e0u))(dataBuf);
-            ((void(__fastcall*)(void*, size_t))(g_base + 0x25a39e8u))(dataBuf, 0x248u);
+            ((void(__fastcall*)(void*))(g_base + kRva1201_TemplateDataDtor))(dataBuf);
+            ((void(__fastcall*)(void*, size_t))(g_base + kRva1201_OperatorDelete))(dataBuf, 0x248u);
             return 0;
         }
         uint32_t cid = countryId;
         typedef void* (__fastcall* CtorFn)(void*, const void*, int64_t, const uint32_t*, const void*);
-        void* cmd = ((CtorFn)(g_base + 0x1c2ef30u))(cmdMem, dataBuf, 0ll, &cid, (const void*)srcRefTemplate);
-        ((void(__fastcall*)(void*))(g_base + 0xbea9e0u))(dataBuf);
-        ((void(__fastcall*)(void*, size_t))(g_base + 0x25a39e8u))(dataBuf, 0x248u);
+        void* cmd = ((CtorFn)(g_base + kRva1201_TemplateDuplicateCmdCtor))(cmdMem, dataBuf, 0ll, &cid, (const void*)srcRefTemplate);
+        ((void(__fastcall*)(void*))(g_base + kRva1201_TemplateDataDtor))(dataBuf);
+        ((void(__fastcall*)(void*, size_t))(g_base + kRva1201_OperatorDelete))(dataBuf, 0x248u);
         return OfficerCommandQueueSubmit(cmd, 0x2a2bc98u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -329,14 +329,14 @@ static bool LeaderTrait1201Ready() {
     DWORD vt = 0;
     if (!ResearchType(vt, ".?AVCLearnTraitCommand@@") || vt != 0x2a8b4c0u) return false;
     if (!ResearchType(vt, ".?AVCUnitLeaderDatabase@@") || vt != 0x29c75c0u) return false;
-    return TimeCode(0x18ca8e0u, 12) && TimeCode(0x18e1b00u, 12) &&
-           TimeCode(0xc71020u, 12) && TimeCode(0xb3f830u, 12) && TimeCode(0x25a39acu, 12);
+    return TimeCode(kRva1201_LeaderLearnTraitCmdCtor, 12) && TimeCode(0x18e1b00u, 12) &&
+           TimeCode(kRva1201_LeaderGetTraitSlots, 12) && TimeCode(kRva1201_LeaderCanLearnTrait, 12) && TimeCode(kRva1201_OperatorNew, 12);
 }
 
 static int LeaderTraitSlotsPod(uintptr_t leaderObj) {
     if (!leaderObj) return 0;
     __try {
-        return ((int32_t(__fastcall*)(void*))(g_base + 0xc71020u))((void*)leaderObj);
+        return ((int32_t(__fastcall*)(void*))(g_base + kRva1201_LeaderGetTraitSlots))((void*)leaderObj);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -345,7 +345,7 @@ static int LeaderTraitSlotsPod(uintptr_t leaderObj) {
 static bool LeaderTraitCanLearnPod(uintptr_t traitPtr, uintptr_t leaderObj) {
     if (!traitPtr || !leaderObj) return false;
     __try {
-        return ((unsigned char(__fastcall*)(const void*, void*, void*))(g_base + 0xb3f830u))(
+        return ((unsigned char(__fastcall*)(const void*, void*, void*))(g_base + kRva1201_LeaderCanLearnTrait))(
             (const void*)traitPtr, (void*)leaderObj, nullptr) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -354,9 +354,9 @@ static bool LeaderTraitCanLearnPod(uintptr_t traitPtr, uintptr_t leaderObj) {
 
 static int LeaderTraitSubmitPod(uintptr_t leaderObj, uintptr_t traitPtr) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!mem) return 0;
-        void* cmd = ((void*(__fastcall*)(void*, void*, const void*))(g_base + 0x18ca8e0u))(
+        void* cmd = ((void*(__fastcall*)(void*, void*, const void*))(g_base + kRva1201_LeaderLearnTraitCmdCtor))(
             mem, (void*)leaderObj, (const void*)traitPtr);
         return OfficerCommandQueueSubmit(cmd, 0x2a8b4c0u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -369,10 +369,10 @@ static void LeaderLearnableTraitsJson(FILE* f, const MilitaryView& view, const A
     int slots = LeaderTraitSlotsPod(lr.object);
     int64_t cpRaw = 0, costRaw = 1500000;
     Read((void*)(view.own.owner + 0x1f0u), &cpRaw, 8);
-    Read(g_base + 0x33e8900u, &costRaw, 8);
+    Read(g_base + kRva1201_GlobalLeaderTraitCost, &costRaw, 8);
     fprintf(f, ",\"available_trait_slots\":%d,\"trait_cp_cost\":%.1f,\"learnable_traits\":[", slots, (double)costRaw / 100000.0);
     uintptr_t db = 0, tData = 0; unsigned tCap = 0, tCnt = 0;
-    if (slots > 0 && Ptr(g_base + 0x33e3998u, db) && db && ResearchObject(db, 0x29c75c0u)) {
+    if (slots > 0 && Ptr(g_base + kRva1201_GlobalLeaderTraitDb, db) && db && ResearchObject(db, 0x29c75c0u)) {
         size_t arrOff = 0x70u + (size_t)lr.rank * 0x18u;
         if (Ptr((void*)(db + arrOff), tData) && Read((void*)(db + arrOff + 8), &tCap, 4) &&
             Read((void*)(db + arrOff + 12), &tCnt, 4) && tCnt <= 256 && tCap >= tCnt && (!tCnt || tData)) {
@@ -406,12 +406,12 @@ static int MilitaryLeaderLearnTrait(unsigned leaderIdx, unsigned traitPoolIndex)
     if (LeaderTraitSlotsPod(lr.object) <= 0) return 0;
     int64_t cpRaw = 0, costRaw = 1500000;
     Read((void*)(view.own.owner + 0x1f0u), &cpRaw, 8);
-    Read(g_base + 0x33e8900u, &costRaw, 8);
+    Read(g_base + kRva1201_GlobalLeaderTraitCost, &costRaw, 8);
     if (cpRaw < costRaw) return 0;
 
     uintptr_t db = 0, tData = 0; unsigned tCnt = 0;
     size_t arrOff = 0x70u + (size_t)lr.rank * 0x18u;
-    if (!Ptr(g_base + 0x33e3998u, db) || !db || !Ptr((void*)(db + arrOff), tData) ||
+    if (!Ptr(g_base + kRva1201_GlobalLeaderTraitDb, db) || !db || !Ptr((void*)(db + arrOff), tData) ||
         !Read((void*)(db + arrOff + 12), &tCnt, 4) || traitPoolIndex >= tCnt) return 0;
     uintptr_t tp = 0; int32_t ttype = 0; std::string tkey;
     if (!Ptr((void*)(tData + (size_t)traitPoolIndex * 8), tp) || !tp ||
@@ -443,15 +443,15 @@ static bool ProdSwapConvert1201Ready() {
     DWORD vt = 0;
     if (!ResearchType(vt, ".?AVCSetProductionLineCommand@@") || vt != 0x2a14d28u) return false;
     if (!ResearchType(vt, ".?AVCSetProductionLineConvertCommand@@") || vt != 0x2a15028u) return false;
-    return TimeCode(0x11d4da0u, 12) && TimeCode(0x11f6480u, 12) &&
-           TimeCode(0x11d4f10u, 12) && TimeCode(0x11f6520u, 12) &&
-           TimeCode(0x19c7b30u, 12) && TimeCode(0x25a39acu, 12);
+    return TimeCode(kRva1201_ProdSwapVariantCmdCtor, 12) && TimeCode(0x11f6480u, 12) &&
+           TimeCode(kRva1201_ProdSetConversionCmdCtor, 12) && TimeCode(0x11f6520u, 12) &&
+           TimeCode(kRva1201_ProdLineCanConvert, 12) && TimeCode(kRva1201_OperatorNew, 12);
 }
 
 static bool ProdLineCanConvertPod(uintptr_t lineObj) {
     if (!lineObj) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*))(g_base + 0x19c7b30u))((void*)lineObj) != 0;
+        return ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_ProdLineCanConvert))((void*)lineObj) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -459,9 +459,9 @@ static bool ProdLineCanConvertPod(uintptr_t lineObj) {
 
 static int ProdSwapSubmitPod(uintptr_t lineObj, uintptr_t newVariantObj) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!mem) return 0;
-        void* cmd = ((void*(__fastcall*)(void*, void*, void*))(g_base + 0x11d4da0u))(mem, (void*)lineObj, (void*)newVariantObj);
+        void* cmd = ((void*(__fastcall*)(void*, void*, void*))(g_base + kRva1201_ProdSwapVariantCmdCtor))(mem, (void*)lineObj, (void*)newVariantObj);
         return OfficerCommandQueueSubmit(cmd, 0x2a14d28u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -470,9 +470,9 @@ static int ProdSwapSubmitPod(uintptr_t lineObj, uintptr_t newVariantObj) {
 
 static int ProdConvertSubmitPod(uintptr_t lineObj, unsigned char enable) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!mem) return 0;
-        void* cmd = ((void*(__fastcall*)(void*, void*, unsigned char))(g_base + 0x11d4f10u))(mem, (void*)lineObj, enable);
+        void* cmd = ((void*(__fastcall*)(void*, void*, unsigned char))(g_base + kRva1201_ProdSetConversionCmdCtor))(mem, (void*)lineObj, enable);
         return OfficerCommandQueueSubmit(cmd, 0x2a15028u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -551,22 +551,22 @@ static bool MioPolicy1201Ready() {
     if (!MioTraits1201Ready()) return false;
     DWORD vt = 0;
     if (!ResearchType(vt, ".?AVCAttachPolicyToIndustrialOrgCommand@@") || vt != 0x29e9490u) return false;
-    return TimeCode(0xe27b00u, 12) && TimeCode(0x1a35dd0u, 12) && TimeCode(0xe28e30u, 12) &&
-           TimeCode(0xe2a6a0u, 12) && TimeCode(0xe291e0u, 12) && TimeCode(0xa9be90u, 12) && TimeCode(0x1c22e10u, 12);
+    return TimeCode(kRva1201_MioSetPolicyCmdCreate, 12) && TimeCode(0x1a35dd0u, 12) && TimeCode(kRva1201_MioPolicyLookup, 12) &&
+           TimeCode(kRva1201_MioPolicyGetCooldownDays, 12) && TimeCode(kRva1201_MioPolicyGetPpCost, 12) && TimeCode(kRva1201_MioPolicyIsVisible, 12) && TimeCode(kRva1201_MioPolicyCanAttach, 12);
 }
 
 static bool MioPolicyMetaPod(uintptr_t org, uint32_t polTok, int* outVis, int* outCanAttach, int* outPpCost, int* outCdDays) {
     *outVis = *outCanAttach = 0; *outPpCost = 0; *outCdDays = 0;
     if (!org) return false;
     __try {
-        *outCdDays = ((int32_t(__fastcall*)(void*))(g_base + 0xe2a6a0u))((void*)org);
+        *outCdDays = ((int32_t(__fastcall*)(void*))(g_base + kRva1201_MioPolicyGetCooldownDays))((void*)org);
         if (polTok == 0x4c17u) return true;
-        void* pPol = ((void*(__fastcall*)(void*, uint32_t))(g_base + 0xe28e30u))((void*)org, polTok);
+        void* pPol = ((void*(__fastcall*)(void*, uint32_t))(g_base + kRva1201_MioPolicyLookup))((void*)org, polTok);
         if (!pPol) return false;
-        *outVis = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0xa9be90u))(pPol, (void*)org) ? 1 : 0;
+        *outVis = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_MioPolicyIsVisible))(pPol, (void*)org) ? 1 : 0;
         if (*outVis) {
-            *outPpCost = ((int32_t(__fastcall*)(void*, void*))(g_base + 0xe291e0u))((void*)org, pPol);
-            *outCanAttach = ((unsigned char(__fastcall*)(void*, void*, void*))(g_base + 0x1c22e10u))((void*)org, pPol, nullptr) ? 1 : 0;
+            *outPpCost = ((int32_t(__fastcall*)(void*, void*))(g_base + kRva1201_MioPolicyGetPpCost))((void*)org, pPol);
+            *outCanAttach = ((unsigned char(__fastcall*)(void*, void*, void*))(g_base + kRva1201_MioPolicyCanAttach))((void*)org, pPol, nullptr) ? 1 : 0;
         }
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -576,7 +576,7 @@ static bool MioPolicyMetaPod(uintptr_t org, uint32_t polTok, int* outVis, int* o
 
 static int MioPolicySubmitPod(uint32_t countryId, uint32_t polTok, uint64_t mioRef) {
     __try {
-        void* cmd = ((void*(__fastcall*)())(g_base + 0xe27b00u))();
+        void* cmd = ((void*(__fastcall*)())(g_base + kRva1201_MioSetPolicyCmdCreate))();
         if (!cmd || !ResearchObject((uintptr_t)cmd, 0x29e9490u)) return 0;
         *(uint32_t*)((BYTE*)cmd + 0x28u) = countryId;
         *(uint32_t*)((BYTE*)cmd + 0x2cu) = polTok;

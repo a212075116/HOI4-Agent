@@ -704,8 +704,34 @@ def _run_garrison_unguarded_ports(runtime, params, dry_run):
             "summary": f"No unguarded coastal ports requiring area defense ({reason}).",
         }
 
-    target_states = [int(s) for s in port_info["recommended_area_defense_states"][:max_states]]
-    step_extra = {"states": target_states}
+    raw_states = [int(s) for s in port_info["recommended_area_defense_states"]]
+    exclude_frontline = bool(params.get("exclude_frontline_states", True))
+    excluded_front_states = []
+    if exclude_frontline:
+        try:
+            import strategic_planner as _sp
+            front_sids = set(_sp.active_frontline_state_ids(state))
+        except Exception:
+            front_sids = set()
+        if front_sids:
+            excluded_front_states = [s for s in raw_states if s in front_sids]
+            raw_states = [s for s in raw_states if s not in front_sids]
+    if not raw_states:
+        return {
+            "macro": "garrison_unguarded_ports",
+            "dry_run": dry_run,
+            "ok": True,
+            "planned_steps" if dry_run else "executed_steps": [],
+            "excluded_contested_front_states": excluded_front_states,
+            "skipped_reasons": ["all_candidate_port_states_on_active_land_frontline"],
+            "summary": (
+                f"Skipped area_defense on contested land-front coastal state(s) {excluded_front_states} "
+                "(hold them with frontline armies instead, or pass exclude_frontline_states=false)."
+            ),
+        }
+
+    target_states = raw_states[:max_states]
+    step_extra = {"states": target_states, **({"excluded_contested_front_states": excluded_front_states} if excluded_front_states else {})}
     if dry_run:
         steps = [_step_record("military.area_defense_create", army_index, settings_mask, reason="garrison_unguarded_ports", extra=step_extra)]
         return {
@@ -727,6 +753,7 @@ def _run_garrison_unguarded_ports(runtime, params, dry_run):
         "ok": ok,
         "executed_steps": executed,
         "skipped_reasons": skipped,
+        **({"excluded_contested_front_states": excluded_front_states} if excluded_front_states else {}),
         "summary": (
             f"Assigned army {army_index} to garrison unguarded port states {target_states} (mask={settings_mask})."
             if ok else f"Failed to create area defense for army {army_index}."

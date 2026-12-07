@@ -7,43 +7,11 @@ and native failures use the base session unchanged. Local rejects count.
 import re
 import time
 
+import op_registry
 import player_session as base
 
-# These actions do not take unit identity in the base session. Unlisted
-# operations retain the original fail-closed revision behavior.
-REVISION_RECOVERY_OPERATIONS = frozenset((
-    "time.pause", "time.advance", "time.wait", "research.start", "research.replace", "research.close_screen", "research.assign_scientist", "focus.select",
-    "construction.queue", "production.create", "production.assign", "production.set_mio", "events.choose", "events.dismiss_popup",
-    "politics.select_law", "politics.appoint_advisor", "politics.select_idea", "politics.replace_idea",
-    "officer_corps.unlock_grand_doctrine", "officer_corps.unlock_sub_doctrine",
-    "military.template_update", "military.train", "military.deploy",
-    "military.army_create_all", "military.army_split_half", "military.leader_promote", "military.leader_recruit",
-    "military.army_group_create", "military.army_group_assign", "military.army_group_leader_assign",
-    "military.army_leader_options", "military.army_leader_assign",
-    "military.frontline_options", "military.frontline_create", "military.frontline_delete",
-    "military.offensive_options", "military.offensive_create", "military.offensive_delete",
-    "military.plan_enable", "military.plan_disable", "military.army_training",
-    "diplomacy.justification_options", "diplomacy.justify_state", "diplomacy.cancel_justification",
-    "diplomacy.declaration_options", "diplomacy.declare_war",
-    "diplomacy.improve_relations", "diplomacy.stop_improving", "diplomacy.request_military_access",
-    "trade.import", "trade.modify", "trade.cancel", "supply.set_motorization", "decisions.describe", "decisions.select",
-    "peace.select_take_state", "peace.select_puppet", "peace.select_action", "peace.submit", "peace.done", "peace.pass",
-    "politics.change_subject_autonomy", "politics.release_nation",
-    "military.naval_invasion_create", "military.paradrop_create",
-    "military.activate_ability", "military.cancel_training", "military.template_duplicate", "military.leader_learn_trait",
-    "production.swap_variant", "production.set_conversion", "production.create_naval", "production.assign_dockyards",
-    "air.deploy_wing",
-    "construction.queue_province", "construction.build_railway",
-    "diplomacy.faction_action", "diplomacy.send_volunteers", "diplomacy.recall_volunteers", "diplomacy.send_lend_lease",
-    "market.sell",
-    "equipment.designer_observe", "equipment.create_variant",
-    "occupation.observe", "occupation.set_law", "occupation.set_garrison_template",
-    "mio.observe", "mio.unlock_trait", "mio.set_policy", "research.start_special_project",
-    "intelligence.observe", "intelligence.create_agency", "intelligence.upgrade_agency",
-    "intelligence.recruit_operative", "intelligence.start_operation",
-    "intelligence.set_decryption", "intelligence.activate_decryption", "intelligence.become_spymaster",
-    "campaign.save", "campaign.load",
-))
+# These actions do not take unit identity in the base session (loaded from protocol/operations.json).
+REVISION_RECOVERY_OPERATIONS = op_registry.REVISION_RECOVERY_OPERATIONS
 
 
 from batch_helpers import validate_batch_list

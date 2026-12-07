@@ -58,144 +58,28 @@ import theater_map  # noqa: E402
 import watch_llm_play  # noqa: E402
 import world_intel  # noqa: E402
 
-PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "hoi4-agent-bridge", "version": "1.2.0"}
-
-_SOLO_ONLY_OPS = sorted(batch_helpers.REQUIRES_INITIAL_REVISION_OPERATIONS & batch_helpers.TERMINAL_BATCH_OPERATIONS)
-_INDEX0_ONLY_OPS = sorted(batch_helpers.REQUIRES_INITIAL_REVISION_OPERATIONS - batch_helpers.TERMINAL_BATCH_OPERATIONS)
-_TERMINAL_ONLY_OPS = sorted(batch_helpers.TERMINAL_BATCH_OPERATIONS - batch_helpers.REQUIRES_INITIAL_REVISION_OPERATIONS - {"campaign.load"})
-_AUTO_QUOTE_SPECS = {
-    "decisions.select": {
-        "quote_op": "decisions.describe",
-        "state_key": "decision_details",
-        "target_mode": "param",
-        "target_field": "decision_id",
-    },
-    "air.assign_region": {
-        "quote_op": "air.region_options",
-        "state_key": "air_region_options",
-        "target_mode": "unit",
-        "target_field": "wing_id",
-    },
-    "navy.add_fleet_region": {
-        "quote_op": "navy.fleet_region_options",
-        "state_key": "navy_region_options",
-        "target_mode": "unit",
-        "target_field": "fleet_id",
-    },
-    "diplomacy.justify_state": {
-        "quote_op": "diplomacy.justification_options",
-        "state_key": "war_justification_options",
-        "target_mode": "param",
-        "target_field": "target_country_id",
-    },
-    "diplomacy.declare_war": {
-        "quote_op": "diplomacy.declaration_options",
-        "state_key": "declaration_options",
-        "target_mode": "param",
-        "target_field": "target_country_id",
-    },
-    "military.army_leader_assign": {
-        "quote_op": "military.army_leader_options",
-        "state_key": "army_leader_options",
-        "target_mode": "param",
-        "target_field": "army_index",
-    },
-    "military.frontline_create": {
-        "quote_op": "military.frontline_options",
-        "state_key": "frontline_options",
-        "target_mode": "param",
-        "target_field": "army_index",
-    },
-    "military.offensive_create": {
-        "quote_op": "military.offensive_options",
-        "state_key": "offensive_options",
-        "target_mode": "param",
-        "target_field": "army_index",
-    },
-    "military.offensive_create_selected": {
-        "quote_op": "military.offensive_options",
-        "state_key": "offensive_options",
-        "target_mode": "param",
-        "target_field": "army_index",
-    },
-    "military.move": {
-        "quote_op": "military.order_options",
-        "state_key": "ordinary_order_options",
-        "target_mode": "unit",
-        "target_field": "unit",
-    },
-    "military.attack": {
-        "quote_op": "military.order_options",
-        "state_key": "ordinary_order_options",
-        "target_mode": "unit",
-        "target_field": "unit",
-    },
-}
-_INSPECT_DOMAIN_ALIASES = {
-    "units": ("military", "units"),
-    "armies": ("military", "armies"),
-    "frontlines": ("military", "frontlines"),
-    "map": ("military", "frontlines"),
-    "diplomacy": ("world", None),
-    "market": ("politics", "market"),
-    "designer": ("production", "designer"),
-    "occupation": ("politics", "occupation"),
-    "intelligence": ("politics", "intelligence"),
-    "intel": ("politics", "intelligence"),
-    "mio_traits": ("production", "mio_traits"),
-    "bop": ("politics", "balance_of_power"),
-    "balance_of_power": ("politics", "balance_of_power"),
-    "autonomy": ("politics", "autonomy"),
-    "subjects": ("politics", "autonomy"),
-    "cryptology": ("politics", "intelligence"),
-}
-_TOOL_NAME_SUGGESTIONS = {
-    "hoi4_observe": "hoi4_observe_digest",
-    "hoi4_status": "hoi4_observe_digest",
-    "hoi4_digest": "hoi4_observe_digest",
-    "hoi4_inspect": "hoi4_inspect_domain",
-    "hoi4_advance": "hoi4_act (with operation='time.wait', days=...)",
-    "hoi4_wait": "hoi4_act (with operation='time.wait', days=...)",
-    "hoi4_calc": "hoi4_calculate",
-    "hoi4_batch": "hoi4_act_batch",
-}
-_BATCH_QUOTE_DEPS = {
-    **{op: spec["quote_op"] for op, spec in _AUTO_QUOTE_SPECS.items()},
-    "military.frontline_create": "military.frontline_options",
-    "military.offensive_create": "military.offensive_options",
-    "military.offensive_create_selected": "military.offensive_options",
-    "military.move": "military.order_options",
-    "military.attack": "military.order_options",
-}
-_QUOTE_DEPENDENT_ERRORS = frozenset({
-    "FRONTLINE_OPTIONS_REQUIRED_OR_STALE",
-    "OFFENSIVE_OPTIONS_REQUIRED_OR_STALE",
-    "ARMY_LEADER_OPTIONS_REQUIRED_OR_STALE",
-    "DECISION_DESCRIPTION_REQUIRED_OR_STALE_OR_INELIGIBLE",
-    "AIR_REGION_OPTIONS_REQUIRED_OR_STALE",
-    "NAVY_REGION_OPTIONS_REQUIRED_OR_STALE",
-    "DECLARATION_QUOTE_REQUIRED_OR_STALE_OR_INELIGIBLE",
-    "WAR_JUSTIFICATION_OPTIONS_REQUIRED_OR_STALE_OR_INELIGIBLE",
-    "ORDER_OPTIONS_REQUIRED_OR_STALE_OR_WRONG_UNIT",
-})
-_PLAN_UPDATE_FIELDS = (
-    "overall_strategy",
-    "focus_roadmap",
-    "focus_queue",
-    "research_priorities",
-    "pp_spending_plan",
-    "pp_triggers",
-    "doctrine_and_template_plan",
-    "industrial_plan",
-    "military_and_frontline_plan",
-    "diplomacy_and_war_plan",
-    "war_plan",
-    "guarded_states",
-    "lure_states",
-    "custom_interval_days",
-    "custom_next_review_date",
+import mcp_fast_batch  # noqa: E402
+import mcp_schemas  # noqa: E402
+from mcp_schemas import (  # noqa: E402
+    PROMPT_SPECS,
+    PROTOCOL_VERSION,
+    RESOURCE_SPECS,
+    SERVER_INFO,
+    TOOL_SPECS,
+    _AUTO_QUOTE_SPECS,
+    _BATCH_QUOTE_DEPS,
+    _INDEX0_ONLY_OPS,
+    _INSPECT_DOMAIN_ALIASES,
+    _PLAN_UPDATE_FIELDS,
+    _PROMPT_BY_NAME,
+    _QUOTE_DEPENDENT_ERRORS,
+    _RESOURCE_BY_URI,
+    _SOLO_ONLY_OPS,
+    _TERMINAL_ONLY_OPS,
+    _TOOL_NAME_SUGGESTIONS,
+    _render_prompt,
 )
+import mcp_wait_loop  # noqa: E402
 
 
 def _process_creation_time(pid):
@@ -282,665 +166,6 @@ def _partition_mcp_chunks(decisions):
     return chunks
 
 
-TOOL_SPECS = [
-    {
-        "name": "hoi4_launch_test_game",
-        "description": (
-            "Stage a fresh isolated singleplayer HOI4 instance under test/reports/, "
-            "launch it paused, and open an active RecoverablePlayerSession with a slim initial digest (~5 KB). "
-            "Fails if any hoi4.exe process is already running or if run_dir exists."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "run_dir": {"type": "string", "description": "Fresh subdirectory path under test/reports/"},
-                "tag": {"type": "string", "default": "GER", "description": "Starting country tag (e.g. GER, SOV, USA)"},
-                "game_dir": {"type": "string", "description": "Optional base HOI4 installation directory"},
-                "carrier_build": {"type": "boolean", "default": True},
-                "hidden_desktop": {"type": "boolean", "default": False, "description": "Launch on a separate, non-interactive Windows desktop."},
-                "nosound": {"type": "boolean", "default": False, "description": "Mute all private audio settings and launch with -nosound."},
-                "ready_timeout": {"type": "number", "default": 120.0},
-                "max_actions": {"type": ["integer", "null"], "default": None, "minimum": 1, "maximum": 1000000},
-                "max_hours": {"type": ["integer", "null"], "default": None, "minimum": 1, "maximum": 10000000},
-                "max_seconds": {"type": ["integer", "null"], "default": None, "minimum": 1, "maximum": 8640000},
-                "allow_campaign_load": {"type": "boolean", "default": False},
-                "guard_mode": {
-                    "type": "string",
-                    "enum": ["advisory", "guided"],
-                    "default": "advisory",
-                    "description": "Guard mode: 'advisory' (default; only pending events & capitulation block time.wait, strategic/calculator guidance emits non-blocking staff_notes) or 'guided' (opt-in strict setup/briefing/plan gates).",
-                },
-            },
-            "required": ["run_dir"],
-        },
-    },
-    {
-        "name": "hoi4_attach_session",
-        "description": (
-            "Attach a RecoverablePlayerSession to an already-running singleplayer HOI4 instance "
-            "(auto-attaches to `hoi4mcpagent/bridge.cfg` / `test/reports/real_host` when `host` is omitted or `'auto'`/`'real'`, "
-            "or a private staged host directory) and return a slim initial digest + opening world intel + briefing. "
-            "Defaults to guard_mode='advisory' (pass guard_mode='guided' for strict pre-wait setup/plan gates). "
-            "See docs/agent-play-guide.md for attach setup and singleplayer/live-deploy rules."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "host": {
-                    "type": ["string", "null"],
-                    "description": "Host directory path (optional; omit or pass 'auto'/'real' to use test/reports/real_host)",
-                },
-                "pid": {
-                    "type": ["integer", "null"],
-                    "description": "Target running hoi4.exe PID (optional; auto-detects when exactly one hoi4.exe is running)",
-                },
-                "output_dir": {
-                    "type": ["string", "null"],
-                    "description": "Fresh session output report directory (optional; auto-creates under test/reports/real_sessions/)",
-                },
-                "max_actions": {"type": ["integer", "null"], "default": None, "minimum": 1, "maximum": 1000000},
-                "max_hours": {"type": ["integer", "null"], "default": None, "minimum": 1, "maximum": 10000000},
-                "max_seconds": {"type": ["integer", "null"], "default": None, "minimum": 1, "maximum": 8640000},
-                "allow_campaign_load": {"type": "boolean", "default": False},
-                "guard_mode": {
-                    "type": "string",
-                    "enum": ["advisory", "guided"],
-                    "default": "advisory",
-                    "description": "Guard mode: 'advisory' (default) or 'guided' (opt-in strict gates).",
-                },
-            },
-            "required": [],
-        },
-    },
-    {
-        "name": "hoi4_observe_digest",
-        "description": (
-            "Return the structured digest (digest_version='1.2': meta, alerts, delta/diff, loop_intervention, and memory_summary) "
-            "without spending any action budget. detail='slim' (~3-5 KB, omits unchanged 71-item allowed_operations after first turn), "
-            "detail='delta' (~0.5-1 KB ultra-compact meta/alerts/diff without domains), or detail='full' (all static tables). "
-            "Pass full_refresh=true to run a fresh live capture from HOI4 (resyncs stale session world/action_revision "
-            "without resetting budgets AND preserves valid cached_options when world/action_revision still match)."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "max_candidates": {"type": "integer", "default": 16, "minimum": 1, "maximum": 128},
-                "full_refresh": {
-                    "type": "boolean",
-                    "default": False,
-                    "description": (
-                        "When true, executes session.refresh_full() to capture live HOI4 state (recovering from "
-                        "OBSERVATION_STALE_NO_RESEND without resetting turn or budgets while preserving matching-revision "
-                        "cached_options) and returns non-delta sections."
-                    ),
-                },
-                "detail": {
-                    "type": "string",
-                    "enum": ["slim", "delta", "full"],
-                    "default": "slim",
-                    "description": "Digest verbosity: 'slim' (~3-5 KB, default), 'delta' (~0.5-1 KB alerts+diff only), or 'full' (all static tables).",
-                },
-            },
-        },
-    },
-    {
-        "name": "hoi4_inspect_domain",
-        "description": (
-            "Bounded read-only drill-down (~1-8 KB) into one domain from the active session state "
-            f"({', '.join(ALL_SECTIONS)}) without spending actions. "
-            "Supports subtopic filter_id values: "
-            "focus=('tree','tree:<page>','all' for the ENTIRE country National Focus Tree, 'branch:<root_or_shortcut>', or focus key/id/keyword for ancestor_path, rewards, and native description/tooltip via focus.describe), "
-            "military=('theater_map' or 'theater_map:<auto|war|homeland|all>' for pure-text 2D ASCII map + quadrant balance, 'frontlines'/'gaps' for ordered province chains & 漏防 & logistics overload/refill, 'map_graph', 'borders[:TAG]', 'enclaves', 'path[:_own]:<src>:<dst>', 'template_calc[:role]', 'province:<id>', 'state:<id_or_name>', 'commanders','templates','armies','units','units:page:<N>','units:unassigned','units:moving','units:no_order','units:army:<idx>','air','navy','supply_nodes', or unit/army ID), "
-            "politics=('advisors','ideas','doctrines','decisions','laws','diplomacy','targets','market','occupation','intelligence','balance_of_power','autonomy', or tag/id), "
-            "world=('summary','majors','secondaries','all','<TAG>' for runtime ideology/faction/spirits/modifiers/researched techs + opening baseline), "
-            "research=('special_projects' or tech id/name), production=('mios','mio_traits','designer','designer:tank|air|navy','choices','trade', or line/eq)."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "domain": {"type": "string", "enum": list(ALL_SECTIONS)},
-                "filter_id": {"type": "string", "description": "Optional subtopic name or id/tag/keyword filter"},
-                "detail": {"type": "string", "enum": ["compact", "raw"], "default": "compact"},
-            },
-            "required": ["domain"],
-        },
-    },
-    {
-        "name": "hoi4_plan",
-        "description": (
-            "Read or update the dual-cadence Global Strategic Plan without spending any action budget. "
-            "Maintains two independent, non-conflicting schedules: (1) mandatory opening global audit + default "
-            "6-month (180-day) comprehensive global planning review, and (2) an optional LLM-defined custom "
-            "review cadence (custom_interval_days and/or custom_next_review_date) that coexists alongside "
-            "the default 6-month schedule without resetting or delaying it."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["get", "update"],
-                    "description": "Defaults to 'update' if any plan or schedule field is provided, otherwise 'get'.",
-                },
-                "overall_strategy": {"type": "string", "description": "High-level grand strategy & next 6-month objectives"},
-                "focus_roadmap": {"type": "array", "items": {"type": "string"}, "description": "Ordered National Focus keys/names"},
-                "focus_queue": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "maxItems": 16,
-                    "description": "Optional auto-advance National Focus queue: when the active focus completes during time.wait, the head focus is automatically selected via focus.select if selectable_now=true and waiting seamlessly resumes.",
-                },
-                "research_priorities": {"type": "array", "items": {"type": "string"}, "description": "Ordered tech priorities"},
-                "pp_spending_plan": {"type": "string", "description": "Political Power spending sequence: laws -> political/military advisors -> industrial/design concerns -> ~50 PP justification reserve (avoid hoarding PP)"},
-                "pp_triggers": {
-                    "type": "array",
-                    "description": "Optional Political Power thresholds causing time.wait to auto-cap & pause cleanly when reached (int threshold or {threshold, label, once}).",
-                    "items": {"type": ["integer", "object"]},
-                },
-                "doctrine_and_template_plan": {"type": "string", "description": "Officer Corps grand/sub-doctrines and division template evolution plan"},
-                "industrial_plan": {"type": "string", "description": "Civ->Mil transition timing, factory targets, and trade plan"},
-                "military_and_frontline_plan": {"type": "string", "description": "Templates, army counts, frontline coverage, and anti-gap plan"},
-                "diplomacy_and_war_plan": {"type": "string", "description": "War timing, why each war, alliance roadmap (prose)"},
-                "war_plan": {
-                    "type": "array",
-                    "maxItems": 8,
-                    "description": (
-                        "Structured planned wars. In opt-in guard_mode='guided', diplomacy.justify_state requires an entry "
-                        "with casus_belli='justify' and diplomacy.declare_war requires an entry for the target "
-                        "(PLAN_DEVIATION_WAR_REQUIRES_PLAN_UPDATE); in default guard_mode='advisory', mismatches emit "
-                        "non-blocking staff_notes. Prefer focus-granted wargoals over manual justification."
-                    ),
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "target_tag": {"type": "string"},
-                            "casus_belli": {"type": "string", "enum": list(plan_guard.WAR_CASUS_BELLI_KINDS)},
-                            "focus_key": {"type": "string", "description": "Required when casus_belli='focus'"},
-                            "expected_enemies": {"type": "array", "items": {"type": "string"}, "description": "Tags expected to join against you (guarantors, faction members); [] if none"},
-                            "not_before": {"type": "string", "description": "Optional YYYY-MM-DD"},
-                            "rationale": {"type": "string"},
-                        },
-                        "required": ["target_tag", "casus_belli", "expected_enemies"],
-                    },
-                },
-                "custom_interval_days": {
-                    "type": "integer",
-                    "description": "Optional LLM-chosen recurring review interval in game days (7..720, or 0 to clear); coexists independently with the default 180-day schedule.",
-                },
-                "custom_next_review_date": {
-                    "type": "string",
-                    "description": "Optional one-shot YYYY-MM-DD game date for a custom strategic checkpoint (or '' to clear); coexists with default 180-day schedule.",
-                },
-                "guarded_states": {
-                    "type": "array",
-                    "items": {"type": ["integer", "string"]},
-                    "description": (
-                        "Optional monthly (30-day) or proactive list of state IDs or localized state names to defend in full. "
-                        "During active war, ALL enemy-bordering frontline states are also auto-watched for territory loss UNLESS explicitly listed in `lure_states`. "
-                        "Validation rule (Berlin->Moscow): non-core states must form a contiguous chain anchored from homeland cores "
-                        "without skipping intermediate states; disconnected player core states are kept (exempt), while "
-                        "disconnected non-core states are automatically dropped. Inspect choices via hoi4_inspect_domain('military', 'defense')."
-                    ),
-                },
-                "lure_states": {
-                    "type": "array",
-                    "items": {"type": ["integer", "string"]},
-                    "description": (
-                        "Optional elastic-defense / lure-and-snipe ('引蛇出洞') list of state IDs or names intentionally left open "
-                        "behind a concave fallback line to stretch and thin enemy divisions before counter-blitzing VPs. "
-                        "Excluded from wartime territory_lost wait interruptions and unguarded_enemy_front alerts (pass [] to clear)."
-                    ),
-                },
-                "review_scope": {
-                    "type": "string",
-                    "enum": ["auto", "global", "custom"],
-                    "default": "auto",
-                    "description": "'auto' advances due schedule(s); 'custom' updates only custom timer without resetting the 180-day schedule; 'global' resets the 180-day schedule.",
-                },
-            },
-        },
-    },
-    {
-        "name": "hoi4_briefing",
-        "description": (
-            "Read the half-month global briefing (auto-generated on the 1st/15th of each game month and on attach; "
-            "Markdown + JSON under the run's briefings/ folder) without spending actions. "
-            "section='summary' (~2 KB, embeds `optimal_dashboard` across all 25 pure-runtime calculators) clears unread briefing state "
-            "(required before time.wait only in guard_mode='guided'); section='all' (~10 KB) gives the full country/plan view."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "section": {
-                    "type": "string",
-                    "enum": ["summary", "all"] + list(briefing.SECTION_ORDER),
-                    "default": "summary",
-                },
-            },
-        },
-    },
-    {
-        "name": "hoi4_act",
-        "description": (
-            "Validate and execute ONE semantic HOI4 action against the active session, returning a compact <1.5 KB "
-            "receipt (status, world, action_revision, date, alerts, diff, cached_options, and touched domain summary; "
-            "if time.wait advances 0h due to an interruption, status='noop_blocked' with decoded blocked_by hints; "
-            "world and action_revision are OPTIONAL and auto-filled from the live session snapshot). "
-            "Key parameter rules: production.assign(parameter=line_index, secondary=NEW TOTAL factories 0..15; REPLACES line.req, NEVER pass a delta); "
-            "production.create(parameter=<int token from domains.production.equipment_choices where mil_supported=true & already_producing=false>, secondary=0); "
-            "construction.queue(parameter=location_state_id, secondary=building_type); "
-            "military.train(parameter=template_index, secondary=deployment_province_or_0); "
-            "military.leader_recruit(parameter=1, secondary=0) recruits a new General (CP cost) and returns army/commander updates; "
-            "military.army_fill(parameter=army_index_or_0, secondary=max_divisions_to_add_or_0) fills free slots on existing eligible armies (respecting max_divisions; secondary=0 fills all free slots up to commander cap) before creating new ones; "
-            "military.frontline_delete(army_index, order_id) deletes frontlines, area-defense orders (native_type=5), AND fallback lines (fallback=true); "
-            "military.pull_reserve(unit=<id>, parameter=<optional_reserve_army_or_0>) safely cancels moving and moves/assigns an excess/frontline unit to reserve; "
-            "diplomacy.call_ally(parameter=<ally_country_id>, secondary=<enemy_country_id>) calls an eligible ally into war (non-blocking CALLABLE_ALLIES_NOT_CALLED advisory note when uncalled); "
-            "diplomacy.send_attache(parameter=<target_country_id_or_tag>, secondary=0|1|'send'|'recall'), "
-            "diplomacy.request_market_access(parameter=<target_country_id_or_tag>, secondary=0|1|'request'|'revoke'), "
-            "diplomacy.request_lend_lease(parameter=<donor_country_id_or_tag>, secondary=0|'fuel'|<archetype_key_or_index>), "
-            "market.purchase(parameter=<offer_index 1..256>, civs=<1..15>, amount=<units>) purchases equipment from live international market offers (auto_quote=true prefetches read-only market.observe when missing/stale); "
-            "equipment.create_variant(parameter=0|1, designer_spec={type/base_variant, name, modules:{slot:mod}, upgrades:{upg:lvl}, mio, mark_obsolete, replace_lines}) validates and creates a live NSB/BBA/MTG equipment variant (parameter=1 runs native zero-XP preview; auto_quote=true prefetches read-only equipment.designer_observe); "
-            "occupation.set_law(parameter=0|country_id_or_tag, secondary=law_index_or_key_or_0xffff), occupation.set_garrison_template(parameter=0|country_id_or_tag, secondary=template_index_or_name_or_0xffff); "
-            "mio.unlock_trait(parameter=mio_index_or_key, secondary=trait_index_or_key); research.start_special_project(parameter=facility_id, secondary=project_index_or_key); "
-            "intelligence.create_agency(), intelligence.upgrade_agency(parameter=upgrade_index_or_key), intelligence.recruit_operative(parameter=slot_index), intelligence.assign_operative_mission(unit=operative_hex16, mission=<name>, target=<state_or_tag>), intelligence.start_operation(intel_op_spec={op, target, auto_commence, auto_repeat, operatives}), intelligence.set_decryption(parameter=target_tag, secondary=1|0|'start'|'stop'), intelligence.activate_decryption(parameter=target_tag); "
-            "politics.change_subject_autonomy(parameter=subject_tag, secondary=0|1|'lower'|'annex'|'raise'|'free'); "
-            "military.naval_invasion_create(parameter=army_index, secondary=origin_port_prov, invasion_spec={targets:[coastal_prov,...], floating_harbor:bool, units:[...]}), military.paradrop_create(parameter=army_index, secondary=origin_airbase_prov, invasion_spec={target:dest_prov, units:[...]}); "
-            "air.mission_enable/disable(unit=wing_hex16, secondary=<bit_or_name: air_superiority|cas|interception|strategic_bomber|naval_bomber|paradrop|port_strike|attack_logistics|air_supply|recon|naval_patrol|...>); "
-            "peace.select_take_state / peace.select_puppet / peace.select_action(parameter=option_index_or_0x10000|staged_index, secondary=0|stackable_name:'demilitarized_zone'|'war_reparation'|'resource_rights'|'dismantle_military_industry') / peace.pass() selects any BBA peace demand and stackables or passes a round; "
-            "Plan-1 tactical/industrial/diplomacy ops: military.activate_ability(leader, 'force_attack'|'last_stand'|'staff_office_plan'|...), military.cancel_training(conveyor, line_plus1_or_0), military.template_duplicate(template), military.leader_learn_trait(leader, trait_key), production.swap_variant(line, variant), production.set_conversion(line, 1|0), production.create_naval(variant), production.assign_dockyards(line, 0..15), mio.set_policy(mio, policy|'clear'), navy.set_mission(unit, 0..9|'strike_force'|'convoy_raiding'|'naval_invasion_support'|...), navy.set_engagement(unit, 'never'|'low'|'medium'|'high'|'always'), navy.set_repair_mode(unit, 'low'|'high:split'), navy.refit_ship(unit, (ship_idx<<16)|variant_idx), air.deploy_wing(state_id, (count<<16)|variant_idx), air.rebase_wing(unit, state_id_or_0), air.disband_wing(unit), construction.queue_province(prov_id, 'naval_base'|'bunker'|'coastal_bunker'|'supply_node'), construction.build_railway(level_1_5, provinces=[...]), diplomacy.faction_action(tag_or_0, 'invite'|'join'|'leave'|'kick'|'create'|'dismantle'|'guarantee'|'nap'|'request_docking'|...), diplomacy.send_volunteers(tag, air_0_1, selected_units=[...]), diplomacy.recall_volunteers(tag), diplomacy.send_lend_lease(tag, send_ll_spec={mode, equipment/variant_index, amount}), market.sell(variant, price='low'|'normal'|'high'|'cancel'|'clear_all', amount=N), politics.release_nation(tag, 'puppet'|'free'|'return_territory'), intelligence.become_spymaster(); "
-            "semantic string aliases are auto-resolved against live state catalogs (focus.select focus_key/title, research tech names, construction state & building names e.g. 'civ'/'mil', production equipment/lines, politics laws/advisors/ideas, decision keys, country tags e.g. 'POL', leader names e.g. 'Fu Zuoyi', peace country/state names, time.wait days/'14d'/'24h', area_defense_create presets e.g. 'ports_vp'); "
-            "time.wait accepts >720h (or days/string duration) and auto-chunks cleanly up to budget; "
-            "research.assign_scientist(parameter=facility_id, secondary=scientist_id_or_0); "
-            "prerequisite *_options (declaration_options, justification_options, order_options, army_leader_options, frontline_options, offensive_options) "
-            "and decisions.describe populate cached_options in the receipt (and auto_quote=true safely prefetches missing/stale quotes for decisions.select, air.assign_region, navy.add_fleet_region, diplomacy.justify_state, diplomacy.declare_war, military.army_leader_assign, military.frontline_create, military.offensive_create(_selected), military.move, and military.attack in both hoi4_act and hoi4_act_batch). "
-            "Pass dry_run=true for zero-cost pre-flight semantic resolution, validation, and staff_notes preview without mutating state or spending budget. "
-            "In guard_mode='guided' (opt-in), time.wait requires resolving idle_civ_factories, idle_mil_factories, and unassigned_divisions first, and PLAN_DEVIATION_WAR_REQUIRES_PLAN_UPDATE, WAR_DECLARATION_WITHOUT_FRONTLINE (which also respects fallback/area-defense lines), and neutral military.plan_enable (OFFENSIVE_TARGET_NOT_AT_WAR) enforce gates "
-            "(in default guard_mode='advisory', only pending events and capitulation block time.wait while strategic/calculator/readiness notes attach to non-blocking `staff_notes`; pre-war offensive arrows are always allowed to build Planning Bonus); "
-            "use attention_preset='combat_watch' ONLY before battles start (in_combat=0) and 'standard' while battles are active. "
-            "If OBSERVATION_STALE_NO_RESEND occurs, the server safely auto-resyncs in-place (auto_resynced=true with refreshed world/action_revision, without resending) so you can directly re-issue your call (or call hoi4_observe_digest(full_refresh=true))."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "operation": {"type": "string", "description": "Operation name from digest.meta.allowed_operations"},
-                "parameter": {"type": ["integer", "string"], "default": 0, "description": "Primary integer ID or semantic name/alias (focus key/title, state, equipment, law/advisor/idea, decision, country tag, template, or '14d'/'24h')"},
-                "secondary": {"type": ["integer", "string"], "default": 0, "description": "Secondary integer parameter or semantic name/alias (building type e.g. 'civ'/'mil', tech name, state name, enemy tag, or area_defense preset 'ports_vp'); for production.assign pass NEW TOTAL factories (0..15), NOT an increment"},
-                "days": {"type": ["number", "integer"], "description": "Optional duration in days for time.wait/time.advance (converted to integer hours; mutually exclusive with non-zero parameter)"},
-                "focus_key": {"type": "string", "description": "Optional focus key string alias resolved cleanly for focus.select"},
-                "civs": {"type": "integer", "minimum": 1, "maximum": 15, "description": "Optional civilian factories (1..15; default 3 if omitted) for market.purchase, packed into secondary"},
-                "amount": {"type": "integer", "minimum": 1, "description": "Optional equipment unit amount (>=1) for market.purchase or market.sell, packed into secondary"},
-                "price": {"type": ["string", "integer"], "description": "Optional price tier ('low'|'normal'|'high'|'cancel'|'clear_all') for market.sell, packed with amount into secondary"},
-                "reason": {"type": "string", "default": "", "description": "Short rationale logged in trace (defaults to operation name if omitted)"},
-                "unit": {"type": "string", "description": "16-hex unit ID required for unit-targeted military/air/navy operations"},
-                "attention_preset": {"type": "string", "enum": ["standard", "combat_watch"], "description": "Only valid for time.wait/time.advance; cannot combine with explicit attention"},
-                "attention": {"type": "object", "description": "Explicit attention config dict for time.wait"},
-                "selected_units": {"type": "array", "items": {"type": "string"}, "description": "Unit ID list for military.offensive_create_selected or optional diplomacy.send_volunteers"},
-                "provinces": {"type": "array", "items": {"type": "integer"}, "description": "Province ID list for military.fallback_create or construction.build_railway"},
-                "states": {"type": "array", "items": {"type": ["integer", "string"]}, "description": "State IDs or names for military.area_defense_create (secondary bitmask or preset: 'ports_vp'=6, 'ports_coast_vp'=70)"},
-                "designer_spec": {"type": "object", "description": "Structured variant spec for equipment.create_variant ({type/base_variant, name, modules:{slot:mod}, upgrades:{upg:lvl}, mio, mark_obsolete, replace_lines})"},
-                "intel_op_spec": {"type": "object", "description": "Structured operation spec for intelligence.start_operation ({op, target, province, auto_commence, auto_repeat, operatives})"},
-                "invasion_spec": {"type": "object", "description": "Structured spec for military.naval_invasion_create ({targets:[prov,...], floating_harbor:bool, units:[...]}) or military.paradrop_create ({target:prov, units:[...]})"},
-                "send_ll_spec": {"type": "object", "description": "Structured spec for diplomacy.send_lend_lease ({mode:'once'|'monthly'|'monthly_pct'|'cancel', variant_index/equipment, amount})"},
-                "mission": {"type": ["string", "integer"], "description": "Optional mission name/ID (0..8, e.g. 'build_intel_network', 'root_out_resistance', 'counter_intelligence') for intelligence.assign_operative_mission"},
-                "target": {"type": ["string", "integer"], "description": "Optional target state ID/name or country ID/tag for intelligence.assign_operative_mission"},
-                "world": {"type": "integer", "description": "Optional; auto-filled from current session snapshot world incarnation"},
-                "action_revision": {"type": "integer", "description": "Optional; auto-filled from current session snapshot action_revision"},
-                "dry_run": {"type": "boolean", "default": False, "description": "When true, run zero-cost pre-flight resolution, validation, and staff_notes preview without mutating state or spending budget"},
-                "auto_quote": {"type": "boolean", "default": True, "description": "When true (and dry_run=false), safely prefetch missing/stale read-only *_options/decisions.describe quotes before executing dependent ops"},
-                "auto_resolve_flavor_events": {"type": "boolean", "default": True, "description": "When true (default) on time.wait, automatically acknowledge single-selectable-option zero-effect flavor news events, dismiss non-interactive info popups (can_accept!=true), and auto-start the next queued focus from hoi4_plan.focus_queue before resuming remaining wait hours."},
-                "return_mode": {"type": "string", "enum": ["compact", "digest"], "default": "compact"},
-            },
-            "required": ["operation"],
-        },
-    },
-    {
-        "name": "hoi4_act_batch",
-        "description": (
-            "Validate and execute 1..16 semantic actions in one MCP call, returning a compact <1.5 KB receipt "
-            "and stopping immediately on any rejection, interruption, or stop_code (world and action_revision are "
-            "OPTIONAL and auto-refreshed across chunks; duplicate events.dismiss_popup IDs are auto-coalesced). "
-            "Supports semantic aliases (focus_key, days/'14d', state/building/tech/law/country names, 'ports_vp') "
-            "and dry_run=true zero-cost pre-flight validation (marking quote-dependent follow-ups as depends_on_prior_step). "
-            "MCP auto-partitions SOLO-ONLY / INDEX-0-ONLY / TERMINAL-ONLY operations AND *_options -> create/assign "
-            "chains (e.g. [frontline_options(1,0), frontline_create(1,1)]) into sequential native chunks "
-            "(Underlying native rules: "
-            f"SOLO-ONLY: {', '.join(_SOLO_ONLY_OPS)}; "
-            f"INDEX-0-ONLY: {', '.join(_INDEX0_ONLY_OPS)}; "
-            f"TERMINAL-ONLY: {', '.join(_TERMINAL_ONLY_OPS)}; "
-            "NEVER batch: campaign.load). "
-            "For production.assign, secondary is the NEW TOTAL factories (0..15, NOT a delta) and net increases cannot exceed mil_free."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "decisions": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 16,
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "operation": {"type": "string"},
-                            "parameter": {"type": ["integer", "string"], "default": 0},
-                            "secondary": {"type": ["integer", "string"], "default": 0, "description": "For production.assign pass NEW TOTAL factories (0..15), NOT a delta; accepts semantic aliases where supported"},
-                            "days": {"type": ["number", "integer"], "description": "Optional duration in days for time.wait/time.advance"},
-                            "focus_key": {"type": "string", "description": "Optional focus key string alias for focus.select"},
-                            "civs": {"type": "integer", "minimum": 1, "maximum": 15, "description": "Optional civilian factories (1..15) for market.purchase"},
-                            "amount": {"type": "integer", "minimum": 1, "description": "Optional equipment units (>=1) for market.purchase or market.sell"},
-                            "price": {"type": ["string", "integer"]},
-                            "reason": {"type": "string", "default": ""},
-                            "unit": {"type": "string"},
-                            "attention_preset": {"type": "string", "enum": ["standard", "combat_watch"]},
-                            "attention": {"type": "object"},
-                            "selected_units": {"type": "array", "items": {"type": "string"}},
-                            "provinces": {"type": "array", "items": {"type": "integer"}},
-                            "states": {"type": "array", "items": {"type": ["integer", "string"]}},
-                            "designer_spec": {"type": "object"},
-                            "intel_op_spec": {"type": "object"},
-                            "invasion_spec": {"type": "object"},
-                            "send_ll_spec": {"type": "object"},
-                            "mission": {"type": ["string", "integer"]},
-                            "target": {"type": ["string", "integer"]},
-                            "world": {"type": "integer"},
-                            "action_revision": {"type": "integer"},
-                        },
-                        "required": ["operation"],
-                    },
-                },
-                "dry_run": {"type": "boolean", "default": False, "description": "When true, run zero-cost pre-flight resolution, validation, and staff_notes preview without mutating state or spending budget"},
-                "auto_quote": {"type": "boolean", "default": True, "description": "When true (and dry_run=false), safely prefetch missing/stale read-only *_options/decisions.describe/market.observe quotes before dependent batch ops (including military.move/attack)"},
-                "auto_resolve_flavor_events": {"type": "boolean", "default": True, "description": "When true (default) on time.wait steps in batch, auto-acknowledge single-option zero-effect flavor news, dismiss non-interactive info popups, and advance hoi4_plan.focus_queue without pausing."},
-                "return_mode": {"type": "string", "enum": ["compact", "digest"], "default": "compact"},
-            },
-            "required": ["decisions"],
-        },
-    },
-    {
-        "name": "hoi4_memory",
-        "description": (
-            "Read, search, or manage two-layer Campaign Memory (server-verified factual chronicle + "
-            "bounded LLM tactical notes persisted to campaign_memory.json) at zero action cost."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "enum": ["read", "add_note", "resolve_note", "search"],
-                    "default": "read",
-                },
-                "text": {"type": "string", "description": "Tactical note text (max 240 chars) for add_note"},
-                "category": {
-                    "type": "string",
-                    "enum": sorted(campaign_memory.VALID_CATEGORIES),
-                    "default": "general",
-                },
-                "target_id": {"type": ["string", "integer", "null"], "description": "Optional target ID/tag/state"},
-                "expires_date": {"type": "string", "description": "Optional YYYY-MM-DD expiration date"},
-                "note_id": {"type": "string", "description": "Note ID (e.g. N001) for resolve_note"},
-                "resolution": {"type": "string", "description": "Optional resolution outcome summary"},
-                "query": {"type": "string", "description": "Case-insensitive search query for action='search'"},
-                "include_resolved": {"type": "boolean", "default": False},
-                "limit": {"type": "integer", "default": 15, "minimum": 1, "maximum": 100},
-            },
-            "required": ["action"],
-        },
-    },
-    {
-        "name": "hoi4_macro",
-        "description": (
-            "Execute or dry-run a deterministic, non-cheating tactical macro workflow over validated native actions "
-            "(organize_command_hierarchy, garrison_unguarded_ports, cover_wartime_frontlines, dismiss_non_decision_popups, "
-            "apply_production_plan, prepare_border_frontline, assign_air_theater, tactical_strike_or_exploit, resolve_peace_conference)."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "macro": {
-                    "type": "string",
-                    "enum": list(mcp_macros.VALID_MACROS),
-                },
-                "params": {
-                    "type": "object",
-                    "default": {},
-                    "description": (
-                        "Macro-specific parameters: "
-                        "organize_command_hierarchy: auto_split_overcap? (bool, default true: splits >24-div armies before grouping & assigning FM+generals in fast single-capture passes); "
-                        "garrison_unguarded_ports: army_index (required non-frontline int; omit to list candidates), max_states? (int, default 4), settings_mask? (int, default 6=VP|PORTS); "
-                        "cover_wartime_frontlines: army_indices (non-empty list of ints); "
-                        "dismiss_non_decision_popups: none ({}); "
-                        "apply_production_plan: assignments? (dict {line_or_eq: total_factories}) OR use_calculator? (bool), target_days? (int), priority_weights? (dict); "
-                        "prepare_border_frontline: target_tag|target_country_id, army_indices (non-empty list of ints; single-capture fast pass); "
-                        "assign_air_theater: region_id (int), wing_ids (list[hex_id]|'idle_fighters'|'idle_all'), missions? (list['air_superiority'|'interception'|1|4], default ['air_superiority']); "
-                        "tactical_strike_or_exploit: target_province (int) OR multi-target blitz target_provinces (list[int], up to 12) / orders ([{target_province, max_units?, mode?, units?}]), mode? ('auto'|'move'|'attack', default 'auto'), units? (list[hex_id]), army_index? (int), from_provinces? (list[int]), max_units? (1..24), max_units_per_target? (1..6, default 2), min_org_pct? (float, default 30), wait_hours? (optional 1..72: blitz AND advance time in 1 turn returning inline wartime_tactical!); "
-                        "resolve_peace_conference: goal? ('balanced'|'annex_all'|'puppet_economy'|'take_navy', default 'balanced'), max_rounds? (1..8, default 6), dismiss_popups? (bool, default true)."
-                    ),
-                },
-                "dry_run": {"type": "boolean", "default": False, "description": "When true, preview planned_steps without mutating game state"},
-            },
-            "required": ["macro"],
-        },
-    },
-    {
-        "name": "hoi4_calculate",
-        "description": (
-            "Read-only exact pure-runtime mathematical calculators (ZERO action budget cost) using live game state and HOI4 defines. "
-            "Use instead of guessing for division templates (`template_optimizer`), frontline/port/supply allocation "
-            "(`frontline_allocator`), pre-attack combat odds without fog-of-war peeking (`combat_whatif`), "
-            "military factory line assignment (`production_allocator`), civ-to-mil build switch timing "
-            "(`industrial_planner`), resource import/refinery/cancel ROI (`trade_roi`), National Focus DAG closure "
-            "(`focus_scheduler`), ahead-of-time research timing (`research_scheduler`), PP law/advisor permutation "
-            "(`pp_scheduler`), backward war readiness deadlines (`war_countdown_planner`), fastest enemy knockout "
-            "routes/surrender limits/special peace paths (`capitulation_planner`), pure live-runtime wartime "
-            "pincer encirclement opportunities, cut-off pockets, and own neck risks (`encirclement_planner`), "
-            "peacetime expansion target ROI/faction chains/guarantee baits/multi-justify windows (`early_war_roi_planner`), "
-            "Army/Navy/Air XP chief/theorist vs zero-attrition/fuel-safe/attaché paths (`xp_optimizer`), "
-            "Lend-Lease donor ranking, aid popups, live international market offers, and buy-vs-build ROI (`aid_and_market_optimizer`), "
-            "per-state infrastructure ROI, Civ-to-Mil conversion timing & slot priority (`infrastructure_and_conversion_roi`), "
-            "trade/conscription/economy law tradeoffs & Total Mob manpower audit (`law_tradeoff_calculator`), "
-            "truck/train/convoy budget, hub motorization & low-supply cures (`supply_logistics_planner`), "
-            "NSB/BBA/MTG tank/air/navy blueprints & 4:1 fleet screening audit (`equipment_designer_optimizer`), "
-            "LaR occupation resistance/compliance laws & optimal garrison template solver (`occupation_garrison_optimizer`), "
-            "BBA peace conference warscore & stackable optimizer (`peace_conference_optimizer`), "
-            "TfV subject autonomy & convoy-dump annexation ROI (`puppet_and_annex_optimizer`), "
-            "LaR agency/collaboration/cryptology timing planner (`intel_and_collab_planner`), "
-            "AAT MIO trait tree & GdW Special Project ROI ranker (`mio_and_special_project_planner`), "
-            "dual-tier Main Force + industrial-tiered Line-Holder army downsizing & consolidation optimizer (`force_structure_optimizer`), "
-            "or `all_summary`. Returned `key_milestones` are automatically tracked in Campaign Memory."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "calculator": {
-                    "type": "string",
-                    "enum": list(hoi4_calculators.VALID_CALCULATORS),
-                },
-                "params": {
-                    "type": "object",
-                    "default": {},
-                    "description": (
-                        "Optional calculator parameters: template_optimizer (terrain, role, min_width, max_width, min_org, "
-                        "max_ic, min_piercing, max_xp, base_template_index), frontline_allocator (sector_weights, "
-                        "reserve_fraction, army_cap, include_port_garrison), combat_whatif (template_index|army_index, "
-                        "target_province, enemy_profile, attack_directions, attacker_divs, river_crossing, enemy_*), "
-                        "production_allocator (target_days, priority_weights), industrial_planner (target_war_date, "
-                        "months_until_war, consumer_goods_pct), trade_roi (resources, civ_daily_ic), "
-                        "focus_scheduler (target_focuses, target_date, prefer_compounding), "
-                        "research_scheduler (target_techs, horizon_days, ahead_reduction_years, banked_days), "
-                        "pp_scheduler (target_date, daily_pp_gain, candidates), "
-                        "war_countdown_planner (target_war_date, target_new_divisions, justify_days, redeployment_buffer_days), "
-                        "capitulation_planner (target_tag, collaboration_pct, assume_naval_capability, include_allies_front), "
-                        "encirclement_planner (target_tag, max_cut_size, max_front_depth, include_allies_front, min_pocket_size, max_opportunities), "
-                        "early_war_roi_planner (candidate_tags, include_overseas, max_targets, current_world_tension_pct, justify_base_days), "
-                        "xp_optimizer (target_domain, target_xp, target_army_xp, target_navy_xp, target_air_xp, prefer_zero_attrition), "
-                        "aid_and_market_optimizer (target_equipment, market_civ_cap, market_price_markup, include_training_deficit_signal), "
-                        "infrastructure_and_conversion_roi (target_war_date, planned_building_type, resource_weights, max_states, civ_total), "
-                        "law_tradeoff_calculator (target_divisions_to_raise, monthly_manpower_burn, foreign_resource_export_civs), "
-                        "supply_logistics_planner (truck_reserve_floor, max_recommendations, horizon_days, overseas_divisions), "
-                        "equipment_designer_optimizer (domain, tank_role, air_role, target_air_range_km, navy_role, enemy_expected_piercing), "
-                        "occupation_garrison_optimizer (goal='auto'|'maximize_compliance'|'minimize_garrison'|'suppress_resistance'), "
-                        "peace_conference_optimizer (goal='balanced'|'annex_all'|'puppet_economy'|'take_navy'), "
-                        "puppet_and_annex_optimizer (), intel_and_collab_planner (target_tag), mio_and_special_project_planner (), "
-                        "force_structure_optimizer (horizon_days, target_strength_pct, divs_per_front_tile, front_tiles, port_garrison_divs)."
-                    ),
-                },
-            },
-            "required": ["calculator"],
-        },
-    },
-    {
-        "name": "hoi4_finish_session",
-        "description": (
-            "Pause and finalize the active session report (session.json). Optionally closes "
-            "only a private test HOI4 process launched by this MCP server when close_game=true."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "reason": {"type": "string", "default": "MCP_SESSION_FINISHED"},
-                "close_game": {"type": "boolean", "default": False},
-            },
-        },
-    },
-]
-
-RESOURCE_SPECS = [
-    {
-        "uri": "hoi4://digest/slim",
-        "name": "Slim State Digest",
-        "description": "Compact current game state digest with alerts and domains (JSON).",
-        "mimeType": "application/json",
-    },
-    {
-        "uri": "hoi4://digest/delta",
-        "name": "Delta State Digest",
-        "description": "Ultra-minimal incremental digest with alerts and diff only (JSON).",
-        "mimeType": "application/json",
-    },
-    {
-        "uri": "hoi4://plan/current",
-        "name": "Current Strategic Plan",
-        "description": "Active dual-cadence strategic plan and schedule status (JSON).",
-        "mimeType": "application/json",
-    },
-    {
-        "uri": "hoi4://briefing/latest",
-        "name": "Latest Half-Month Briefing",
-        "description": "Latest generated half-month global intelligence briefing (Markdown).",
-        "mimeType": "text/markdown",
-    },
-    {
-        "uri": "hoi4://memory/chronicle",
-        "name": "Campaign Memory Chronicle & Notes",
-        "description": "Server-verified campaign chronicle and active tactical notes (Markdown).",
-        "mimeType": "text/markdown",
-    },
-    {
-        "uri": "hoi4://map/theater",
-        "name": "ASCII Theater Map",
-        "description": "Pure-text 2D theater map, quadrant balance, and defensive warnings (Markdown).",
-        "mimeType": "text/markdown",
-    },
-    {
-        "uri": "hoi4://world/opening",
-        "name": "Opening & Runtime World Intel",
-        "description": "Baseline and live world comparison across majors and neighbors (Markdown).",
-        "mimeType": "text/markdown",
-    },
-    {
-        "uri": "hoi4://calc/overview",
-        "name": "Mathematical Calculator Overview",
-        "description": "Quantitative baselines across all 19 pure-runtime calculators (production, industrial switch, trade ROI, frontlines, templates, combat, focus, research, PP, war countdown, capitulation, encirclement, early war ROI, XP, aid & market, infra/conversion ROI, law tradeoffs, supply logistics, equipment designer) (Markdown).",
-        "mimeType": "text/markdown",
-    },
-]
-_RESOURCE_BY_URI = {r["uri"]: r for r in RESOURCE_SPECS}
-
-PROMPT_SPECS = [
-    {
-        "name": "opening_grand_strategy",
-        "description": "Structured opening grand-strategy audit before unpausing day 1 (focus tree, world intel, economy, command hierarchy, and initial plan).",
-        "arguments": [
-            {"name": "country_tag", "description": "Optional player country tag (e.g. GER, SOV, CHI)", "required": False},
-            {"name": "goal", "description": "Optional campaign objective or war timeline", "required": False},
-        ],
-    },
-    {
-        "name": "wartime_frontline_audit",
-        "description": "Structured wartime frontline, theater map, unguarded port, and ally-call audit before advancing time.",
-        "arguments": [
-            {"name": "enemy_tag", "description": "Optional primary war opponent tag", "required": False},
-            {"name": "theater", "description": "Optional theater scope (auto|war|homeland|all)", "required": False},
-        ],
-    },
-    {
-        "name": "logistics_and_deficit_triage",
-        "description": "Triage equipment deficits, production lines, resource imports, supply nodes, and division template efficiency.",
-        "arguments": [
-            {"name": "focus_equipment", "description": "Optional equipment archetype to prioritize", "required": False},
-        ],
-    },
-    {
-        "name": "loop_recovery_critique",
-        "description": "Diagnose and recover from repeated rejections, 0h time.wait spins, commander/factory thrashing, or same-date stagnation.",
-        "arguments": [
-            {"name": "error_code", "description": "Optional error or loop_warning code", "required": False},
-            {"name": "operation", "description": "Optional failing operation name", "required": False},
-        ],
-    },
-]
-_PROMPT_BY_NAME = {p["name"]: p for p in PROMPT_SPECS}
-
-
-def _render_prompt(name, arguments=None):
-    """Render structured workflow prompt messages for `prompts/get`."""
-    spec = _PROMPT_BY_NAME.get(name)
-    if spec is None:
-        raise ValueError(f"UNKNOWN_PROMPT:{name}")
-    args = arguments if isinstance(arguments, dict) else {}
-    if name == "opening_grand_strategy":
-        tag = str(args.get("country_tag") or "your country").strip()
-        goal = str(args.get("goal") or "multi-year strategic build-up and favorable war readiness").strip()
-        text = (
-            f"Run the Opening Grand Strategy Audit for {tag} (goal: {goal}):\n"
-            "1. Read `hoi4://briefing/latest` (or `hoi4_briefing(section='all')`) and `hoi4://world/opening` to benchmark stronger neighbors and spirits.\n"
-            "2. Inspect the full National Focus Tree via `hoi4_inspect_domain(domain='focus', filter_id='all')` and `hoi4_inspect_domain(domain='research')`.\n"
-            "3. Inspect military theater layout via `hoi4_inspect_domain(domain='military', filter_id='theater_map')` (or read `hoi4://map/theater`) and template efficiency via `filter_id='template_calc'`.\n"
-            "4. Commit your full dual-cadence plan via `hoi4_plan` (`overall_strategy`, `focus_roadmap`, `research_priorities`, `pp_spending_plan`, `doctrine_and_template_plan`, `industrial_plan`, `military_and_frontline_plan`, `diplomacy_and_war_plan`, `war_plan`, `guarded_states`).\n"
-            "5. Resolve all setup gates (research slots, focus, civs, mils, `hoi4_macro(macro='organize_command_hierarchy')`, and `hoi4_memory(action='add_note')` for key reminders) before advancing time."
-        )
-    elif name == "wartime_frontline_audit":
-        enemy = str(args.get("enemy_tag") or "active war opponents").strip()
-        scope = str(args.get("theater") or "war").strip()
-        if scope not in theater_map.VALID_SCOPES:
-            scope = "war"
-        text = (
-            f"Run a Wartime Frontline & Theater Audit against {enemy}:\n"
-            f"1. Inspect the 2D theater map via `hoi4_inspect_domain(domain='military', filter_id='theater_map:{scope}')` (and `hoi4://map/theater`) for North/South/East/West force balance and `!` gaps / `P` unguarded ports.\n"
-            "2. Inspect `hoi4_inspect_domain(domain='military', filter_id='frontlines')` and `filter_id='defense'` for ordered frontline chains and contiguous `guarded_states`.\n"
-            "3. Verify `alerts.callable_allies_not_called` (`diplomacy.call_ally`), `alerts.armies_missing_frontline` (`hoi4_macro(macro='cover_wartime_frontlines')` with explicit `army_indices`), and `alerts.unguarded_coastal_ports` (`hoi4_macro(macro='garrison_unguarded_ports')` with a dedicated reserve army).\n"
-            "4. Keep reserve/training armies separate from real-enemy frontlines, verify `divisions_without_orders` is empty, and record tactical theater notes in `hoi4_memory`."
-        )
-    elif name == "logistics_and_deficit_triage":
-        eq = str(args.get("focus_equipment") or "highest-deficit equipment").strip()
-        text = (
-            f"Run Logistics & Equipment Deficit Triage (focus: {eq}):\n"
-            "1. Read `hoi4_observe_digest(detail='delta')` (or `hoi4://digest/delta`) for `equipment_deficits`, `resource_deficits`, `frontline_supply_overload`, and `idle_mil_factories`.\n"
-            "2. Inspect `hoi4_inspect_domain(domain='production', filter_id='choices')`, `filter_id='trade'`, and `hoi4_inspect_domain(domain='inventory')`.\n"
-            "3. Inspect `hoi4_inspect_domain(domain='military', filter_id='supply_nodes')` and `filter_id='template_calc'` to identify overloaded supply hubs (upgrade `supply.set_motorization` where needed) and training/template bottlenecks.\n"
-            "4. Reallocate military factories with `production.assign(parameter=line, secondary=NEW_TOTAL)` in one clean pass per line (never thrash repeatedly), import missing resources via `trade.import`, and save supply priorities via `hoi4_memory`."
-        )
-    else:
-        err = str(args.get("error_code") or "active loop_warning").strip()
-        op = str(args.get("operation") or "failing action").strip()
-        text = (
-            f"Execute Loop Recovery Critique for `{err}` on `{op}`:\n"
-            "1. STOP repeating the identical operation/parameters immediately.\n"
-            "2. Read `hoi4_observe_digest(full_refresh=True, detail='slim')` and `hoi4://memory/chronicle` to resynchronize `action_revision`, review `alerts.all_blocking_gates`, and recall prior decisions.\n"
-            "3. For `STALE`/`REVISION` errors: use the refreshed `action_revision`. For `NOOP_TIME_WAIT_SPIN`: clear `pending_events`, `pending_popups` (`hoi4_macro(macro='dismiss_non_decision_popups')`), `briefing_unread`, and all blocking setup/frontline gates first.\n"
-            "4. For `REPEAT_REJECTION_LOOP` or `COMMANDER_OR_FACTORY_THRASHING`: inspect the target domain (`hoi4_inspect_domain`) or query fresh `*_options` once, verify valid IDs/preconditions, and record the lesson via `hoi4_memory(action='add_note', category='hypothesis')`."
-        )
-    return spec["description"], [{"role": "user", "content": {"type": "text", "text": text}}]
 
 
 class Hoi4McpRuntime:
@@ -983,6 +208,22 @@ class Hoi4McpRuntime:
         self.guard_mode = "advisory"
         self.loop_detector = LoopDetector()
         self.memory = campaign_memory.CampaignMemory()
+        self._diag_warnings = []
+
+    def _record_diag(self, context, exc):
+        """Record a non-fatal helper exception without ever writing to MCP stdout."""
+        entry = {"context": str(context), "type": type(exc).__name__, "error": str(exc)[:240]}
+        self._diag_warnings.append(entry)
+        if len(self._diag_warnings) > 50:
+            del self._diag_warnings[:-50]
+        if os.environ.get("HOI4_MCP_DEBUG", "").strip().lower() in ("1", "true", "yes", "on"):
+            sys.stderr.write(f"[hoi4-mcp-diag] {entry['context']}: {entry['type']}: {entry['error']}\n")
+            sys.stderr.flush()
+
+    def recent_diagnostics(self, limit=20):
+        """Return recent bounded non-fatal diagnostic entries captured by this runtime."""
+        n = max(1, min(50, int(limit or 20)))
+        return list(self._diag_warnings[-n:])
 
     @staticmethod
     def _close_private_process(process):
@@ -1100,8 +341,8 @@ class Hoi4McpRuntime:
                     if poll_fn() is not None:
                         return False
                     return True
-                except Exception:
-                    pass
+                except Exception as exc:
+                    self._record_diag("host_alive.poll", exc)
         want = getattr(self, "_pid_ctime", None)
         if want is None:
             return None
@@ -1141,8 +382,8 @@ class Hoi4McpRuntime:
                 resp["map"]["_rev"] = cur_rev
                 st["map"] = resp["map"]
                 self._track_territory(st)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag("refresh.map", exc)
 
     def _refresh_world_if_available(self, session, *, force=False):
         st = getattr(session, "state", None)
@@ -1163,8 +404,8 @@ class Hoi4McpRuntime:
             if isinstance(resp, dict) and resp.get("code") == "OK" and isinstance(resp.get("world"), dict):
                 resp["world"]["_rev"] = cur_rev
                 st["world_live"] = resp["world"]
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag("refresh.world", exc)
 
     @staticmethod
     def _market_missing_or_stale(state):
@@ -1206,8 +447,8 @@ class Hoi4McpRuntime:
                 resp["market"].setdefault("action_revision", snap.get("action_revision"))
                 st["market"] = resp["market"]
                 return st["market"]
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag("refresh.market", exc)
         return None
 
     @staticmethod
@@ -1250,8 +491,8 @@ class Hoi4McpRuntime:
                 resp["designer"].setdefault("action_revision", snap.get("action_revision"))
                 st["designer"] = resp["designer"]
                 return st["designer"]
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag("refresh.designer", exc)
         return None
 
     @staticmethod
@@ -1294,8 +535,8 @@ class Hoi4McpRuntime:
                 resp[dest_key].setdefault("action_revision", snap.get("action_revision"))
                 st[dest_key] = resp[dest_key]
                 return st[dest_key]
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag(f"refresh.{dest_key}", exc)
         return None
 
     def _refresh_occupation_if_available(self, session, *, force=False):
@@ -1449,8 +690,8 @@ class Hoi4McpRuntime:
                         lr["state_name"] = entries[f"STATE_{sid}"]
                     if pid and not lr.get("province_name") and entries.get(f"VICTORY_POINTS_{pid}"):
                         lr["province_name"] = entries[f"VICTORY_POINTS_{pid}"]
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag("refresh.localization", exc)
 
     def _track_territory(self, st, *, forced_lost_province=None):
         """Diff runtime province control against the previous map; enemy captures raise a frontline review gate."""
@@ -1668,8 +909,8 @@ class Hoi4McpRuntime:
             if pruned:
                 try:
                     self.memory.save()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    self._record_diag("memory.save_after_prune", exc)
         date_iso, _ = campaign_memory._extract_state_date(state)
         due_ms = self.memory.due_milestones(date_iso) if date_iso else []
         if due_ms:
@@ -2022,8 +1263,8 @@ class Hoi4McpRuntime:
                         d_resp = hoi4_act_mod.act(host, pid, "focus.describe", hours=int(matched["focus"]), snapshot=snap)
                         if isinstance(d_resp, dict) and d_resp.get("code") == "OK" and isinstance(d_resp.get("focus"), dict) and isinstance(out_data, dict):
                             out_data["native_describe"] = d_resp["focus"]
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        self._record_diag("inspect.focus_describe", exc)
         return {
             "domain": domain,
             **({"aliased_from": aliased_from} if aliased_from else {}),
@@ -2588,27 +1829,27 @@ class Hoi4McpRuntime:
             adv = hoi4_calculators.build_action_advisory_note(state, op, param, sec, game_root=game_root)
             if adv:
                 notes.append(adv)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag("staff_notes.calc_advisory", exc)
         if include_plan_dev and self.guard_mode == "advisory":
             try:
                 pdev = plan_guard.evaluate_plan_deviation(state, dec)
                 if pdev:
                     notes.append(pdev)
-            except Exception:
-                pass
+            except Exception as exc:
+                self._record_diag("staff_notes.plan_deviation", exc)
         try:
             war_adv = episode.evaluate_war_declaration_readiness(state, dec)
             if war_adv:
                 notes.append(war_adv)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag("staff_notes.war_readiness", exc)
         try:
             off_adv = episode.evaluate_offensive_target_advisory(state, dec)
             if off_adv:
                 notes.append(off_adv)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag("staff_notes.offensive_advisory", exc)
         if op == "military.frontline_create" and isinstance(param, int) and isinstance(sec, int):
             fl_opts = state.get("frontline_options") if isinstance(state.get("frontline_options"), dict) else {}
             opt_row = next(
@@ -2687,8 +1928,8 @@ class Hoi4McpRuntime:
             try:
                 for wn in episode.collect_advisory_pre_wait_notes(session.state)[:4]:
                     _add_note(wn)
-            except Exception:
-                pass
+            except Exception as exc:
+                self._record_diag("staff_notes.pre_wait", exc)
         return notes
 
     def _format_action_result(
@@ -3013,105 +2254,7 @@ class Hoi4McpRuntime:
                 ]
 
     def _prepare_wait_decision(self, session, dec, raw):
-        """Auto-bypass unselectable focus_idle 0h deadlocks and cap wait hours to PP triggers."""
-        if dec.get("operation") not in ("time.wait", "time.advance"):
-            return
-        st = getattr(session, "state", None)
-        if not isinstance(st, dict):
-            return
-        raw_att = raw.get("attention") if isinstance(raw.get("attention"), dict) else None
-        explicit_focus_pref = raw_att is not None and "focus_idle" in raw_att
-        focus_sec = st.get("focus")
-        if (
-            not explicit_focus_pref
-            and isinstance(focus_sec, dict)
-            and focus_sec.get("available") is not False
-            and focus_sec.get("current") is None
-            and isinstance(focus_sec.get("candidates"), list)
-            and len(focus_sec["candidates"]) > 0
-            and not any(isinstance(c, dict) and c.get("selectable_now") is True for c in focus_sec["candidates"])
-        ):
-            if isinstance(dec.get("attention"), dict):
-                att = dict(dec["attention"])
-            else:
-                try:
-                    att = llm_player.resolve_attention_preset(st, "standard")
-                except Exception:
-                    att = {"research_idle": True, "focus_idle": False, "required_events": True, "units": []}
-            att["focus_idle"] = False
-            dec["attention"] = att
-            dec["operation"] = "time.wait"
-            self._last_wait_meta["auto_bypassed_focus_idle"] = "no_selectable_focus_available"
-
-        req_h = dec.get("parameter")
-        try:
-            import campaign_guards as cg
-            at_war_now = bool((((st.get("military") or {}).get("war_context") or {}).get("at_war")) or cg.at_war_ids(st))
-        except Exception:
-            at_war_now = bool(((st.get("military") or {}).get("war_context") or {}).get("at_war"))
-        tw_cap = (st.get("research") or {}).get("time_wait") or {}
-        def_plan = ((st.get("strategic_plan") or {}).get("defense_plan") or {})
-        def_configured = bool(isinstance(def_plan, dict) and def_plan.get("configured") is True)
-        cur_plan = ((st.get("strategic_plan") or {}).get("current_plan") or {})
-        lure_ids = {int(s) for s in (cur_plan.get("lure_state_ids") or ()) if isinstance(s, int) and s > 0}
-        front_ids = set(strategic_planner.active_frontline_state_ids(st)) if at_war_now else set()
-        if def_configured:
-            base_guarded = {int(s) for s in (def_plan.get("guarded_state_ids") or []) if isinstance(s, int) and s > 0}
-            eval_sids = {int(s) for s in (def_plan.get("evaluated_state_ids") or []) if isinstance(s, int) and s > 0}
-            new_front_ids = (front_ids - eval_sids) if base_guarded else set()
-            guarded_ids = sorted((base_guarded | new_front_ids) - lure_ids)
-        elif lure_ids:
-            # No explicit guarded_states list, but explicit lure_states exist: watch all controlled states EXCEPT lure_states.
-            m_obj = st.get("map") if isinstance(st.get("map"), dict) else {}
-            own_cid = int(
-                m_obj.get("own_country_id")
-                or ((((st.get("snapshot") or {}).get("state") or {}).get("player_country") or {}).get("id") or 0)
-            )
-            all_ctrl = {
-                int(p["s"]) for p in (m_obj.get("provinces") or [])
-                if isinstance(p, dict) and int(p.get("c") or 0) == own_cid and isinstance(p.get("s"), int) and p["s"] > 0
-            }
-            guarded_ids = sorted((all_ctrl | front_ids) - lure_ids)
-        else:
-            guarded_ids = sorted(front_ids)
-        write_guard_filter = def_configured or bool(lure_ids)
-        sess_host = getattr(session, "host", None)
-        sess_pid = getattr(session, "pid", None)
-        reports_dir = Path(sess_host) / "reports" if sess_host else None
-        if reports_dir is not None and reports_dir.is_dir() and isinstance(sess_pid, int) and sess_pid > 0:
-            guard_file = reports_dir / f"wait-guarded-states-{sess_pid}.txt"
-            try:
-                if write_guard_filter:
-                    guard_file.write_text(" ".join(str(s) for s in guarded_ids), encoding="ascii")
-                else:
-                    guard_file.unlink(missing_ok=True)
-            except OSError:
-                pass
-        if (
-            at_war_now
-            and tw_cap.get("territory_loss_watch_available") is True
-            and not (raw_att is not None and raw_att.get("watch_territory_loss") is False)
-            and not (write_guard_filter and not guarded_ids and (raw_att is None or raw_att.get("watch_territory_loss") is None))
-        ):
-            if isinstance(dec.get("attention"), dict):
-                att = dict(dec["attention"])
-            else:
-                try:
-                    att = llm_player.resolve_attention_preset(st, "standard")
-                except Exception:
-                    att = {"research_idle": True, "focus_idle": False, "required_events": True, "units": []}
-            att["watch_territory_loss"] = True
-            dec["attention"] = att
-            dec["operation"] = "time.wait"
-        if isinstance(req_h, int) and req_h > 1:
-            capped_h, pp_trig = strategic_planner.compute_pp_wait_cap(st, req_h)
-            if isinstance(pp_trig, dict) and isinstance(capped_h, int) and 1 <= capped_h < req_h:
-                self._last_wait_meta["pp_trigger_cap"] = {
-                    "requested_hours": req_h,
-                    "capped_hours": capped_h,
-                    **pp_trig,
-                }
-                dec["parameter"] = capped_h
+        return mcp_wait_loop.prepare_wait_decision(self, session, dec, raw)
 
     def _cascade_plan_enable_children(self, session, army_idx, order_id, reason):
         """Recursively enable remaining un-enabled non-auxiliary offensive descendants."""
@@ -3449,8 +2592,8 @@ class Hoi4McpRuntime:
                     self._refresh_map_if_available(session)
                     self._refresh_localization(session)
                     self.last_resynced_on_error = True
-                except Exception:
-                    pass
+                except Exception as exc:
+                    self._record_diag("step.error_resync", exc)
             raise
         new_steps = session.record["steps"][steps_before:]
         moved_world = any(
@@ -3488,8 +2631,8 @@ class Hoi4McpRuntime:
                 plan_ca["called_allies"] = called_list[-32:]
             if done_ops & cg.FRONTLINE_REVIEW_OPS:
                 self._clear_territory_review(session, sorted(done_ops & cg.FRONTLINE_REVIEW_OPS)[0])
-        except Exception:
-            pass
+        except Exception as exc:
+            self._record_diag("step.post_bookkeeping", exc)
         rejection = None
         if new_steps and new_steps[-1].get("status") == "locally_rejected":
             local_rejs = session.record.get("local_rejections") or []
@@ -3626,510 +2769,21 @@ class Hoi4McpRuntime:
         raise ValueError(f"UNKNOWN_MEMORY_ACTION:{action}")
 
     def _build_wartime_tactical_brief(self, state):
-        """Build an ultra-compact (~500B) inline wartime tactical brief for post-wait receipts so LLM skips extra inspect turns."""
-        if not isinstance(state, dict):
-            return None
-        try:
-            import campaign_guards as cg
-            at_war_now = bool((((state.get("military") or {}).get("war_context") or {}).get("at_war")) or cg.at_war_ids(state))
-        except Exception:
-            at_war_now = bool(((state.get("military") or {}).get("war_context") or {}).get("at_war"))
-        if not at_war_now:
-            return None
-        out = {}
-        try:
-            ft = extract_domain_detail(state, "military", filter_id="front_tactical")
-            if isinstance(ft, dict) and ft.get("available"):
-                empty_by_tgt = {}
-                openings = []
-                for row in (ft.get("front_provinces") or []):
-                    if not isinstance(row, dict):
-                        continue
-                    idle_u = row.get("idle_units") or []
-                    if not idle_u:
-                        continue
-                    adj_compact = []
-                    for e in (row.get("adj_enemies") or [])[:3]:
-                        if not isinstance(e, dict) or not e.get("target"):
-                            continue
-                        tgt = int(e["target"])
-                        vp = int(e.get("vp") or 0)
-                        vis = e.get("visible_enemy_divisions")
-                        flk = int(e.get("flank_dirs") or 1)
-                        bp = (e.get("battle") or {}).get("progress_pct") if isinstance(e.get("battle"), dict) else None
-                        entry = [tgt, vp, vis, flk]
-                        if bp is not None:
-                            entry.append(bp)
-                        adj_compact.append(entry)
-                        if e.get("empty_walkin") and not e.get("battle"):
-                            eb = empty_by_tgt.setdefault(tgt, {"target": tgt, "vp": vp, "state": e.get("state"), "units": []})
-                            for iu in idle_u:
-                                uid = iu[0] if isinstance(iu, list) and iu else None
-                                if uid and uid not in eb["units"] and len(eb["units"]) < 3:
-                                    eb["units"].append(uid)
-                    if adj_compact and len(openings) < 8:
-                        openings.append({
-                            "prov": row.get("prov"),
-                            "idle": len(idle_u),
-                            "enemies": adj_compact,
-                        })
-                if empty_by_tgt:
-                    ranked_e = sorted(empty_by_tgt.values(), key=lambda r: (-r["vp"], -len(r["units"]), r["target"]))[:6]
-                    out["empty_walkins"] = [{k: v for k, v in r.items() if v is not None} for r in ranked_e]
-                if openings:
-                    out["front_openings_cols"] = ["target", "vp", "vis_divs", "flanks", "battle_pct?"]
-                    out["front_openings"] = openings
-        except Exception:
-            pass
-        try:
-            cap = hoi4_calculators.run_calculator(state, "capitulation_planner", game_root=self._resolve_map_game_root())
-            if isinstance(cap, dict) and cap.get("available"):
-                top_vps = cap.get("priority_targets") or cap.get("top_vp_targets") or []
-                lim = cap.get("effective_surrender_limit")
-                cur_s = cap.get("current_surrender_progress")
-                if top_vps and isinstance(top_vps[0], dict):
-                    t0 = top_vps[0]
-                    proj = t0.get("cumulative_surrender_after") or t0.get("projected_surrender_after")
-                    imminent = bool(isinstance(proj, (int, float)) and isinstance(lim, (int, float)) and float(proj) >= float(lim))
-                    out["top_knockout_vp"] = {
-                        "target_tag": cap.get("target_tag"),
-                        "province": t0.get("province"),
-                        "name": t0.get("name"),
-                        "vp": t0.get("vp"),
-                        **({"cur_surrender_pct": round(float(cur_s) * 100.0, 1)} if isinstance(cur_s, (int, float)) else {}),
-                        **({"projected_after_pct": round(float(proj) * 100.0, 1)} if isinstance(proj, (int, float)) else {}),
-                        **({"imminent_knockout": True} if imminent else {}),
-                    }
-        except Exception:
-            pass
-        return out if out else None
+        return mcp_fast_batch.build_wartime_tactical_brief(self, state)
 
     def execute_fast_ops(self, op_specs):
-        """Execute a sequence of simple validated native ops with ONE final capture() instead of N full captures.
-
-        Each item in `op_specs`: dict(operation, parameter, secondary, unit?, reason?).
-        Returns None on lightweight mock sessions lacking low-level dispatch hooks.
-        """
-        session = self.session
-        if session is None or not all(
-            callable(getattr(session, attr, None))
-            for attr in ("_observe_fresh", "_dispatch_one", "_finish_capture", "pin")
-        ):
-            return None
-        if not isinstance(getattr(session, "record", None), dict) or not isinstance(getattr(session, "state", None), dict):
-            return None
-        if not op_specs or session.limit_reason():
-            return None
-        prev_state = session.state
-        try:
-            fresh0 = session._observe_fresh()
-            if session.pin(fresh0) != session.identity or not fresh0.get("time", {}).get("paused"):
-                return None
-            if fresh0.get("action_revision") != (session.state.get("snapshot") or {}).get("action_revision"):
-                with redirect_stdout(sys.stderr):
-                    session.refresh_full()
-                fresh0 = session._observe_fresh()
-        except Exception:
-            return None
-
-        executed_tuples = []
-        option_caches = {}
-        step_records = []
-        skipped = []
-        ok = True
-        for spec in op_specs:
-            if session.limit_reason():
-                skipped.append("budget_exhausted")
-                break
-            op = spec["operation"]
-            param = int(spec.get("parameter", 0))
-            sec = int(spec.get("secondary", 0))
-            unit = spec.get("unit")
-            reason = str(spec.get("reason") or f"macro_fast:{op}")
-            try:
-                fresh = fresh0 if not executed_tuples else session._observe_fresh()
-                if session.pin(fresh) != session.identity or not fresh.get("time", {}).get("paused"):
-                    skipped.append(f"session_state_changed:{op}")
-                    ok = False
-                    break
-                turn = session.record["actions"] + 1
-                dec = {
-                    "operation": op,
-                    "parameter": param,
-                    "secondary": sec,
-                    "world": fresh["world"]["incarnation"],
-                    "action_revision": fresh["action_revision"],
-                    "reason": reason,
-                }
-                if unit:
-                    dec["unit"] = unit
-                st, rec, hrs, intr = session._dispatch_one(
-                    turn, {"turn": turn, "decision": dec}, dec, op, param, sec, fresh
-                )
-                executed_tuples.append((st, rec, hrs, intr))
-                if op in batch_helpers.OPTION_RECEIPT_FIELDS and rec.get("code") == "OK":
-                    rk, sk = batch_helpers.OPTION_RECEIPT_FIELDS[op]
-                    if rk in rec:
-                        option_caches[sk] = rec[rk]
-                step_records.append({
-                    "operation": op,
-                    "parameter": param,
-                    "secondary": sec,
-                    **({"unit": unit} if unit else {}),
-                    "status": "ok",
-                    "action_revision": rec.get("action_revision"),
-                })
-            except ValueError as exc:
-                ok = False
-                skipped.append(f"{op}_failed:{param},{sec}:{exc}")
-                continue
-
-        if executed_tuples:
-            with redirect_stdout(sys.stderr):
-                session._finish_capture(executed_tuples, fresh0, 0, option_caches)
-            if getattr(session, "enforce_setup_alerts", False) and isinstance(session.state, dict):
-                session.state["enforce_setup_alerts"] = True
-            if isinstance(session.state, dict):
-                session.state["guard_mode"] = self.guard_mode
-            self._record_memory_transition(prev_state, session.state)
-        return {"ok": ok, "executed": step_records, "skipped": skipped, "captures_used": 1 if executed_tuples else 0}
+        return mcp_fast_batch.execute_fast_ops(self, op_specs)
 
     def execute_leader_assign_fast(self, army_indices, used_leaders, pick_fn):
-        """Execute N (military.army_leader_options -> military.army_leader_assign) pairs with ONE final capture()."""
-        session = self.session
-        if session is None or not all(
-            callable(getattr(session, attr, None))
-            for attr in ("_observe_fresh", "_dispatch_one", "_finish_capture", "pin")
-        ):
-            return None
-        if not army_indices or session.limit_reason():
-            return None
-        prev_state = session.state
-        try:
-            fresh0 = session._observe_fresh()
-            if session.pin(fresh0) != session.identity or not fresh0.get("time", {}).get("paused"):
-                return None
-            if fresh0.get("action_revision") != (session.state.get("snapshot") or {}).get("action_revision"):
-                with redirect_stdout(sys.stderr):
-                    session.refresh_full()
-                fresh0 = session._observe_fresh()
-        except Exception:
-            return None
-
-        executed_tuples = []
-        option_caches = {}
-        step_records = []
-        skipped = []
-        for a_idx in army_indices:
-            if session.limit_reason():
-                skipped.append("budget_exhausted")
-                break
-            try:
-                fresh = fresh0 if not executed_tuples else session._observe_fresh()
-                q_turn = session.record["actions"] + 1
-                q_dec = {
-                    "operation": "military.army_leader_options",
-                    "parameter": int(a_idx),
-                    "secondary": 0,
-                    "world": fresh["world"]["incarnation"],
-                    "action_revision": fresh["action_revision"],
-                    "reason": f"macro_fast_leader_quote:{a_idx}",
-                }
-                q_st, q_rec, q_h, q_int = session._dispatch_one(
-                    q_turn, {"turn": q_turn, "decision": q_dec}, q_dec, "military.army_leader_options", int(a_idx), 0, fresh
-                )
-                executed_tuples.append((q_st, q_rec, q_h, q_int))
-                opts = q_rec.get("military") if isinstance(q_rec.get("military"), dict) else {}
-                if q_rec.get("code") == "OK" and opts:
-                    option_caches["army_leader_options"] = opts
-                step_records.append({"operation": "military.army_leader_options", "parameter": int(a_idx), "secondary": 0, "status": "ok"})
-                cands = opts.get("candidates") if isinstance(opts, dict) else None
-                if not isinstance(cands, list):
-                    skipped.append(f"army_leader_options_empty:army={a_idx}")
-                    continue
-                best = pick_fn(cands, used_leaders)
-                if best is None:
-                    skipped.append(f"no_eligible_free_general:army={a_idx}")
-                    continue
-                b_idx = int(best["index"])
-                b_ldr = best.get("leader") or {}
-                b_id = str(b_ldr.get("id") or best.get("id") or "")
-                if b_id:
-                    used_leaders.add(b_id)
-                if session.limit_reason():
-                    skipped.append("budget_exhausted")
-                    break
-                fresh2 = session._observe_fresh()
-                a_turn = session.record["actions"] + 1
-                a_dec = {
-                    "operation": "military.army_leader_assign",
-                    "parameter": int(a_idx),
-                    "secondary": b_idx,
-                    "world": fresh2["world"]["incarnation"],
-                    "action_revision": fresh2["action_revision"],
-                    "reason": f"macro_fast_leader_assign:{a_idx}<-{b_idx}",
-                }
-                a_st, a_rec, a_h, a_int = session._dispatch_one(
-                    a_turn, {"turn": a_turn, "decision": a_dec}, a_dec, "military.army_leader_assign", int(a_idx), b_idx, fresh2
-                )
-                executed_tuples.append((a_st, a_rec, a_h, a_int))
-                step_records.append({
-                    "operation": "military.army_leader_assign",
-                    "parameter": int(a_idx),
-                    "secondary": b_idx,
-                    "leader_name": b_ldr.get("name"),
-                    "status": "ok",
-                })
-            except ValueError as exc:
-                skipped.append(f"army_leader_assign_failed:army={a_idx}:{exc}")
-                continue
-
-        if executed_tuples:
-            with redirect_stdout(sys.stderr):
-                session._finish_capture(executed_tuples, fresh0, 0, option_caches)
-            if getattr(session, "enforce_setup_alerts", False) and isinstance(session.state, dict):
-                session.state["enforce_setup_alerts"] = True
-            if isinstance(session.state, dict):
-                session.state["guard_mode"] = self.guard_mode
-            self._record_memory_transition(prev_state, session.state)
-        return {"executed": step_records, "skipped": skipped, "captures_used": 1 if executed_tuples else 0}
+        return mcp_fast_batch.execute_leader_assign_fast(self, army_indices, used_leaders, pick_fn)
 
     def execute_frontline_create_fast(self, army_indices, target_cid, target_tag, covered_sections, pick_fn, section_key_fn):
-        """Execute N (military.frontline_options -> military.frontline_create) pairs with ONE final capture()."""
-        session = self.session
-        if session is None or not all(
-            callable(getattr(session, attr, None))
-            for attr in ("_observe_fresh", "_dispatch_one", "_finish_capture", "pin")
-        ):
-            return None
-        if not army_indices or session.limit_reason():
-            return None
-        prev_state = session.state
-        try:
-            fresh0 = session._observe_fresh()
-            if session.pin(fresh0) != session.identity or not fresh0.get("time", {}).get("paused"):
-                return None
-            if fresh0.get("action_revision") != (session.state.get("snapshot") or {}).get("action_revision"):
-                with redirect_stdout(sys.stderr):
-                    session.refresh_full()
-                fresh0 = session._observe_fresh()
-        except Exception:
-            return None
-
-        executed_tuples = []
-        option_caches = {}
-        step_records = []
-        skipped = []
-        for a_idx in army_indices:
-            if session.limit_reason():
-                skipped.append("budget_exhausted")
-                break
-            try:
-                fresh = fresh0 if not executed_tuples else session._observe_fresh()
-                q_turn = session.record["actions"] + 1
-                q_dec = {
-                    "operation": "military.frontline_options",
-                    "parameter": int(a_idx),
-                    "secondary": 0,
-                    "world": fresh["world"]["incarnation"],
-                    "action_revision": fresh["action_revision"],
-                    "reason": f"macro_fast_frontline_quote:{a_idx}",
-                }
-                q_st, q_rec, q_h, q_int = session._dispatch_one(
-                    q_turn, {"turn": q_turn, "decision": q_dec}, q_dec, "military.frontline_options", int(a_idx), 0, fresh
-                )
-                executed_tuples.append((q_st, q_rec, q_h, q_int))
-                opts = q_rec.get("military") if isinstance(q_rec.get("military"), dict) else {}
-                if q_rec.get("code") == "OK" and opts:
-                    option_caches["frontline_options"] = opts
-                step_records.append({"operation": "military.frontline_options", "parameter": int(a_idx), "secondary": 0, "status": "ok"})
-                if not isinstance(opts, dict) or not isinstance(opts.get("options"), list):
-                    skipped.append(f"frontline_options_empty:army={a_idx}")
-                    continue
-                if opts.get("can_create") is False:
-                    skipped.append(f"frontline_create_not_allowed:army={a_idx}")
-                    continue
-                chosen = pick_fn(opts, session.state, target_cid, target_tag, covered_sections)
-                if chosen is None:
-                    skipped.append(f"no_uncovered_target_frontline:army={a_idx},target={target_tag or target_cid}")
-                    continue
-                covered_sections.add(section_key_fn(chosen))
-                if session.limit_reason():
-                    skipped.append("budget_exhausted")
-                    break
-                fresh2 = session._observe_fresh()
-                c_turn = session.record["actions"] + 1
-                c_idx = int(chosen["index"])
-                c_dec = {
-                    "operation": "military.frontline_create",
-                    "parameter": int(a_idx),
-                    "secondary": c_idx,
-                    "world": fresh2["world"]["incarnation"],
-                    "action_revision": fresh2["action_revision"],
-                    "reason": f"macro_fast_frontline_create:{a_idx}->{c_idx}",
-                }
-                c_st, c_rec, c_h, c_int = session._dispatch_one(
-                    c_turn, {"turn": c_turn, "decision": c_dec}, c_dec, "military.frontline_create", int(a_idx), c_idx, fresh2
-                )
-                executed_tuples.append((c_st, c_rec, c_h, c_int))
-                step_records.append({
-                    "operation": "military.frontline_create",
-                    "parameter": int(a_idx),
-                    "secondary": c_idx,
-                    "target_country_id": target_cid,
-                    "target_tag": target_tag,
-                    "states": chosen.get("state_names", []),
-                    "status": "ok",
-                })
-            except ValueError as exc:
-                skipped.append(f"frontline_create_failed:army={a_idx}:{exc}")
-                continue
-
-        if executed_tuples:
-            with redirect_stdout(sys.stderr):
-                session._finish_capture(executed_tuples, fresh0, 0, option_caches)
-            if getattr(session, "enforce_setup_alerts", False) and isinstance(session.state, dict):
-                session.state["enforce_setup_alerts"] = True
-            if isinstance(session.state, dict):
-                session.state["guard_mode"] = self.guard_mode
-            self._clear_territory_review(session, "macro.prepare_border_frontline")
-            self._record_memory_transition(prev_state, session.state)
-        return {"executed": step_records, "skipped": skipped, "captures_used": 1 if executed_tuples else 0}
+        return mcp_fast_batch.execute_frontline_create_fast(
+            self, army_indices, target_cid, target_tag, covered_sections, pick_fn, section_key_fn
+        )
 
     def execute_tactical_strike_fast(self, order_specs):
-        """Execute N (order_options -> move/attack) pairs with ONE final capture() instead of N*2 full captures.
-
-        Returns None when the session object is a lightweight mock lacking low-level dispatch hooks,
-        allowing `tactical_strike_or_exploit` to seamlessly fall back to standard `_exec_action`.
-        """
-        session = self.session
-        if session is None or not all(
-            callable(getattr(session, attr, None))
-            for attr in ("_observe_fresh", "_dispatch_one", "_finish_capture", "pin")
-        ):
-            return None
-        if not isinstance(getattr(session, "record", None), dict) or not isinstance(getattr(session, "state", None), dict):
-            return None
-        if session.limit_reason():
-            return None
-        prev_state = session.state
-        try:
-            fresh0 = session._observe_fresh()
-            if session.pin(fresh0) != session.identity or not fresh0.get("time", {}).get("paused"):
-                return None
-            if fresh0.get("action_revision") != (session.state.get("snapshot") or {}).get("action_revision"):
-                with redirect_stdout(sys.stderr):
-                    session.refresh_full()
-                fresh0 = session._observe_fresh()
-        except Exception:
-            return None
-
-        executed_tuples = []
-        option_caches = {}
-        step_records = []
-        skipped = []
-        ok = True
-        for spec in (order_specs or ()):
-            if session.limit_reason():
-                skipped.append("budget_exhausted")
-                break
-            uid = spec["unit"]
-            prov = spec["from_province"]
-            tgt = spec["target_province"]
-            org_pct = spec["org_pct"]
-            t_mode = spec["mode"]
-            try:
-                fresh = fresh0 if not executed_tuples else session._observe_fresh()
-                if session.pin(fresh) != session.identity or not fresh.get("time", {}).get("paused"):
-                    skipped.append(f"session_state_changed:{uid}")
-                    ok = False
-                    break
-                q_turn = session.record["actions"] + 1
-                q_dec = {
-                    "operation": "military.order_options",
-                    "parameter": 0,
-                    "secondary": 0,
-                    "unit": uid,
-                    "world": fresh["world"]["incarnation"],
-                    "action_revision": fresh["action_revision"],
-                    "reason": f"macro_tactical_fast_quote:{uid}",
-                }
-                q_step, q_rec, q_h, q_int = session._dispatch_one(
-                    q_turn, {"turn": q_turn, "decision": q_dec}, q_dec, "military.order_options", 0, 0, fresh
-                )
-                executed_tuples.append((q_step, q_rec, q_h, q_int))
-                opts = q_rec.get("military") if isinstance(q_rec.get("military"), dict) else {}
-                if q_rec.get("code") == "OK" and opts:
-                    option_caches["ordinary_order_options"] = opts
-                t_row = next(
-                    (r for r in (opts.get("options") or opts.get("targets") or []) if isinstance(r, dict) and r.get("target") == tgt),
-                    None,
-                )
-                if not t_row:
-                    skipped.append(f"target_not_adjacent:{uid}->{tgt}")
-                    continue
-                can_move = t_row.get("legal_move") is True
-                can_attack = t_row.get("legal_attack") is True
-                chosen_op = None
-                if t_mode == "move" and can_move:
-                    chosen_op = "military.move"
-                elif t_mode == "attack" and can_attack:
-                    chosen_op = "military.attack"
-                elif t_mode == "auto":
-                    chosen_op = "military.move" if can_move else ("military.attack" if can_attack else None)
-                if not chosen_op:
-                    hint_msg = "enemy_tile_requires_attack_use_mode_auto_or_attack" if (t_mode == "move" and can_attack) else f"move={can_move}:attack={can_attack}"
-                    skipped.append(f"order_not_legal:{uid}->{tgt}:{hint_msg}")
-                    continue
-                if session.limit_reason():
-                    skipped.append("budget_exhausted")
-                    break
-                fresh2 = session._observe_fresh()
-                a_turn = session.record["actions"] + 1
-                a_dec = {
-                    "operation": chosen_op,
-                    "parameter": 0,
-                    "secondary": tgt,
-                    "unit": uid,
-                    "world": fresh2["world"]["incarnation"],
-                    "action_revision": fresh2["action_revision"],
-                    "reason": f"tactical_strike_or_exploit:{chosen_op}->{tgt}",
-                }
-                a_step, a_rec, a_h, a_int = session._dispatch_one(
-                    a_turn, {"turn": a_turn, "decision": a_dec}, a_dec, chosen_op, 0, tgt, fresh2
-                )
-                executed_tuples.append((a_step, a_rec, a_h, a_int))
-                step_records.append({
-                    "operation": chosen_op,
-                    "parameter": 0,
-                    "secondary": tgt,
-                    "unit": uid,
-                    "from_province": prov,
-                    "org_pct": org_pct,
-                    "status": "ok",
-                    "action_revision": a_rec.get("action_revision"),
-                })
-            except ValueError as exc:
-                ok = False
-                skipped.append(f"fast_dispatch_failed:{uid}->{tgt}:{exc}")
-                continue
-
-        if executed_tuples:
-            with redirect_stdout(sys.stderr):
-                session._finish_capture(executed_tuples, fresh0, 0, option_caches)
-            if getattr(session, "enforce_setup_alerts", False) and isinstance(session.state, dict):
-                session.state["enforce_setup_alerts"] = True
-            if isinstance(session.state, dict):
-                session.state["guard_mode"] = self.guard_mode
-            if step_records:
-                self._clear_territory_review(session, "macro.tactical_strike_or_exploit")
-            self._record_memory_transition(prev_state, session.state)
-        return {
-            "ok": ok and bool(step_records),
-            "executed": step_records,
-            "skipped": skipped,
-            "captures_used": 1 if executed_tuples else 0,
-        }
+        return mcp_fast_batch.execute_tactical_strike_fast(self, order_specs)
 
     def run_macro_tool(self, *, macro, params=None, dry_run=False):
         """Execute or dry-run one deterministic non-cheating macro workflow."""
@@ -4355,8 +3009,8 @@ class Hoi4McpRuntime:
                                 "reason": str(exc),
                             })
                             continue
-                    except Exception:
-                        pass
+                    except Exception as inner_exc:
+                        self._record_diag("dry_run.justify_fallback", inner_exc)
                 reason_str = str(exc)
                 try:
                     fb = decision_feedback.build_rejection_feedback(session.state, raw_copy if isinstance(raw_copy, dict) else None, reason_str)
@@ -4422,8 +3076,8 @@ class Hoi4McpRuntime:
                 try:
                     for wn in episode.collect_advisory_pre_wait_notes(session.state)[:4]:
                         _add_note(wn)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    self._record_diag("dry_run.pre_wait_notes", exc)
 
         has_rejected = any(c.get("status") == "rejected" for c in checks)
         out = {
@@ -4442,235 +3096,19 @@ class Hoi4McpRuntime:
 
     @staticmethod
     def _is_pure_flavor_event(ev):
-        """Return (True, option_index) ONLY when an event has exactly 1 selectable option with zero mechanical effects."""
-        if not isinstance(ev, dict) or ev.get("requires_choice") is not True:
-            return False, None
-        ev_id = ev.get("id")
-        if type(ev_id) is not int or ev_id <= 0:
-            return False, None
-        opts = [o for o in (ev.get("options") or []) if isinstance(o, dict)]
-        sel = [o for o in opts if o.get("can_select") is True]
-        if len(sel) != 1:
-            return False, None
-        opt0 = sel[0]
-        if type(opt0.get("index")) is not int:
-            return False, None
-        raw_eff = opt0.get("effects_text") if "effects_text" in opt0 else opt0.get("effects")
-        eff_clean = re.sub(r"§[A-Za-z0-9!]", "", str(raw_eff or "")).strip().lower()
-        if eff_clean in ("", "-", "none", "no effect", "no effects", "无效果", "没有效果"):
-            return True, opt0["index"]
-        return False, None
+        return mcp_wait_loop.is_pure_flavor_event(ev)
 
     @staticmethod
     def _is_auto_dismissible_popup(popup):
-        """Return True ONLY for non-interactive informational popups (never diplomatic/Lend-Lease can_accept offers)."""
-        if not isinstance(popup, dict):
-            return False
-        pid_val = popup.get("id")
-        if type(pid_val) is not int or pid_val <= 0:
-            return False
-        if popup.get("can_accept") is True:
-            return False
-        return True
+        return mcp_wait_loop.is_auto_dismissible_popup(popup)
 
     def _try_auto_resolve_wait_interruptions(self, session, *, allow_flavor=True):
-        """Auto-clear zero-effect flavor news, info popups, and advance focus_queue if cleanly safe.
-
-        Returns (can_resume_wait: bool, extra_steps: list).
-        NEVER auto-clicks multi-option events, events with non-empty effects, or can_accept diplomatic popups.
-        """
-        extra_steps = []
-        did_action = False
-        st = session.state
-        intr = st.get("interruption") if isinstance(st.get("interruption"), dict) else {}
-        intr_code = intr.get("code")
-        intr_mask = int(intr.get("reason_mask") or 0)
-        if intr_code == "PEACE_REQUIRED":
-            return False, extra_steps
-
-        if allow_flavor:
-            ev_dom = st.get("events") if isinstance(st.get("events"), dict) else {}
-            pending_evs = [e for e in (ev_dom.get("events") or []) if isinstance(e, dict) and e.get("requires_choice") is True]
-            open_pops = [p for p in (ev_dom.get("popups") or []) if isinstance(p, dict) and type(p.get("id")) is int and p.get("id") > 0]
-
-            flavor_choices = []
-            for e in pending_evs:
-                is_flav, opt_idx = self._is_pure_flavor_event(e)
-                if not is_flav:
-                    return False, extra_steps
-                flavor_choices.append((e["id"], opt_idx, str(e.get("title") or "")))
-
-            if any(p.get("can_accept") is True for p in open_pops):
-                return False, extra_steps
-
-            cur_allowed = (((st.get("snapshot") or {}).get("capabilities") or {}).get("actions") or {}).get("allowed") or []
-            if flavor_choices and "events.choose" in cur_allowed:
-                for ev_id, opt_idx, ev_title in flavor_choices:
-                    snap_now = session.state["snapshot"]
-                    dec = {
-                        "operation": "events.choose",
-                        "parameter": int(ev_id),
-                        "secondary": int(opt_idx),
-                        "world": snap_now["world"]["incarnation"],
-                        "action_revision": snap_now["action_revision"],
-                        "reason": f"auto_flavor_event:{ev_id}",
-                    }
-                    sc, c_steps, rej = self._step_payload_once(session, {"turn": session.record["actions"] + 1, "decision": dec})
-                    extra_steps.extend(c_steps)
-                    if sc is not None or rej is not None:
-                        return False, extra_steps
-                    did_action = True
-                    self._last_wait_meta.setdefault("auto_resolved_flavor_events", []).append({
-                        "id": ev_id,
-                        "option": opt_idx,
-                        "title": ev_title[:80],
-                    })
-
-            ev_dom2 = session.state.get("events") if isinstance(session.state.get("events"), dict) else {}
-            cur_allowed2 = (((session.state.get("snapshot") or {}).get("capabilities") or {}).get("actions") or {}).get("allowed") or []
-            if ev_dom2.get("dismiss_popup_available") is True and "events.dismiss_popup" in cur_allowed2:
-                seen_pids = set()
-                for p in (ev_dom2.get("popups") or []):
-                    if not self._is_auto_dismissible_popup(p):
-                        if isinstance(p, dict) and p.get("can_accept") is True:
-                            return False, extra_steps
-                        continue
-                    pid_val = int(p["id"])
-                    if pid_val in seen_pids:
-                        continue
-                    seen_pids.add(pid_val)
-                    snap_now = session.state["snapshot"]
-                    dec = {
-                        "operation": "events.dismiss_popup",
-                        "parameter": pid_val,
-                        "secondary": 0,
-                        "world": snap_now["world"]["incarnation"],
-                        "action_revision": snap_now["action_revision"],
-                        "reason": f"auto_info_popup:{p.get('kind') or pid_val}",
-                    }
-                    sc, c_steps, rej = self._step_payload_once(session, {"turn": session.record["actions"] + 1, "decision": dec})
-                    extra_steps.extend(c_steps)
-                    if sc is not None or rej is not None:
-                        return False, extra_steps
-                    did_action = True
-                    self._last_wait_meta.setdefault("auto_dismissed_popups", []).append({
-                        "id": pid_val,
-                        "kind": p.get("kind"),
-                        "title": str(p.get("title") or "")[:80],
-                    })
-
-        foc_dom = session.state.get("focus") if isinstance(session.state.get("focus"), dict) else {}
-        sp_cur = ((session.state.get("strategic_plan") or {}).get("current_plan") or {})
-        f_queue = sp_cur.get("focus_queue") if isinstance(sp_cur.get("focus_queue"), list) else []
-        done_f_keys = {str(x).strip().lower() for x in ((session.state.get("strategic_plan") or {}).get("completed_focuses") or ()) if x}
-        while f_queue and str(f_queue[0]).strip().lower() in done_f_keys:
-            f_queue.pop(0)
-        if foc_dom.get("available") is True and foc_dom.get("current") is None and f_queue:
-            cur_allowed3 = (((session.state.get("snapshot") or {}).get("capabilities") or {}).get("actions") or {}).get("allowed") or []
-            if "focus.select" in cur_allowed3:
-                loc_map = ((session.state.get("localization") or {}).get("entries") or {})
-                head_q = str(f_queue[0]).strip()
-                head_low = head_q.lower()
-                matched = None
-                for cand in (foc_dom.get("candidates") or []):
-                    if not isinstance(cand, dict) or cand.get("selectable_now") is not True:
-                        continue
-                    ck = str(cand.get("name") or cand.get("key") or "").strip().lower()
-                    loc_nm = clean_text(loc_map.get(cand.get("name") or cand.get("key") or "") or "").strip().lower()
-                    cid = cand.get("focus")
-                    if (head_low and head_low in (ck, loc_nm)) or (head_q.isdigit() and cid == int(head_q)):
-                        matched = cand
-                        break
-                if matched is not None and type(matched.get("focus")) is int:
-                    snap_now = session.state["snapshot"]
-                    dec = {
-                        "operation": "focus.select",
-                        "parameter": int(matched["focus"]),
-                        "secondary": 0,
-                        "world": snap_now["world"]["incarnation"],
-                        "action_revision": snap_now["action_revision"],
-                        "reason": f"auto_focus_queue:{matched.get('name') or head_q}",
-                    }
-                    sc, c_steps, rej = self._step_payload_once(session, {"turn": session.record["actions"] + 1, "decision": dec})
-                    extra_steps.extend(c_steps)
-                    if sc is not None or rej is not None:
-                        return False, extra_steps
-                    cur_q_now = ((session.state.get("strategic_plan") or {}).get("current_plan") or {}).get("focus_queue")
-                    if isinstance(cur_q_now, list) and cur_q_now:
-                        cur_q_now.pop(0)
-                    if isinstance(getattr(session, "record", None), dict) and isinstance(session.state.get("strategic_plan"), dict):
-                        session.record["strategic_plan"] = session.state["strategic_plan"]
-                        if hasattr(session, "persist"):
-                            session.persist()
-                    did_action = True
-                    self._last_wait_meta.setdefault("auto_selected_focuses", []).append({
-                        "focus": int(matched["focus"]),
-                        "key": matched.get("name") or head_q,
-                    })
-                else:
-                    self._last_wait_meta["focus_queue_blocked"] = {"head": head_q, "reason": "NOT_CURRENTLY_SELECTABLE"}
-                    return False, extra_steps
-
-        if not did_action:
-            return False, extra_steps
-
-        ev_after = session.state.get("events") if isinstance(session.state.get("events"), dict) else {}
-        if any(isinstance(e, dict) and e.get("requires_choice") is True for e in (ev_after.get("events") or [])):
-            return False, extra_steps
-        if any(isinstance(p, dict) and p.get("can_accept") is True for p in (ev_after.get("popups") or [])):
-            return False, extra_steps
-        if (session.state.get("politics") or {}).get("peace", {}).get("pending") is True:
-            return False, extra_steps
-        if intr_code == "ATTENTION_REQUIRED" and (intr_mask & (1 | 8 | 16 | 32 | 64)):
-            return False, extra_steps
-        if intr_code == "ATTENTION_REQUIRED" and (intr_mask & 2) and (session.state.get("focus") or {}).get("current") is None:
-            return False, extra_steps
-        session.state.pop("interruption", None)
-        return True, extra_steps
+        return mcp_wait_loop.try_auto_resolve_wait_interruptions(self, session, allow_flavor=allow_flavor)
 
     def _execute_wait_chunks(self, session, raw, total_hours, *, auto_resolve_flavor=True):
-        """Execute a time.wait (chunking >720h and optionally auto-resuming past zero-effect flavor events & focus_queue)."""
-        remaining_h = int(total_hours)
-        all_steps, chunks, stop_code, rejection = [], 0, None, None
-        auto_resumes = 0
-        max_auto_resumes = 16
-        while remaining_h > 0:
-            chunk_h = min(720, remaining_h)
-            cur_snap = session.state["snapshot"]
-            chunk_raw = dict(raw, parameter=chunk_h)
-            chunk_raw.pop("days", None)
-            chunk_raw.pop("auto_resolve_flavor_events", None)
-            chunk_dec = self._normalize_decision(chunk_raw, cur_snap)
-            self._prepare_wait_decision(session, chunk_dec, chunk_raw)
-            actual_h = int(chunk_dec["parameter"])
-            chunk_turn = session.record["actions"] + 1
-            stop_code, c_steps, rejection = self._step_payload_once(session, {"turn": chunk_turn, "decision": chunk_dec})
-            all_steps.extend(c_steps)
-            chunks += 1
-            st0 = c_steps[-1] if c_steps else {}
-            elapsed = int(st0.get("after_raw", 0) or 0) - int(st0.get("before_raw", 0) or 0)
-            remaining_h = max(0, remaining_h - max(0, elapsed))
-            if rejection is not None or self._last_wait_meta.get("pp_trigger_cap"):
-                break
-            if stop_code is not None and stop_code not in ("EVENT_REQUIRED", "ATTENTION_REQUIRED"):
-                break
-            has_intr = isinstance(session.state.get("interruption"), dict) or stop_code in ("EVENT_REQUIRED", "ATTENTION_REQUIRED")
-            if has_intr or elapsed < actual_h:
-                if auto_resumes < max_auto_resumes:
-                    can_resume, auto_steps = self._try_auto_resolve_wait_interruptions(
-                        session, allow_flavor=auto_resolve_flavor
-                    )
-                    if auto_steps:
-                        all_steps.extend(auto_steps)
-                    if can_resume:
-                        stop_code = None
-                        auto_resumes += 1
-                        if remaining_h > 0:
-                            continue
-                break
-            if elapsed <= 0:
-                break
-        return all_steps, chunks, stop_code, rejection
+        return mcp_wait_loop.execute_wait_chunks(
+            self, session, raw, total_hours, auto_resolve_flavor=auto_resolve_flavor
+        )
 
     def act_single(self, args, *, return_mode=None, dry_run=None, auto_quote=None):
         session = self._require_session()
@@ -5292,8 +3730,8 @@ class Hoi4McpRuntime:
         if self.memory is not None:
             try:
                 self.memory.save()
-            except Exception:
-                pass
+            except Exception as exc:
+                self._record_diag("finish_session.memory_save", exc)
         if self._host_alive() is False:
             session.record["status"] = "host_gone"
             if hasattr(session, "persist"):

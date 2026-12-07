@@ -182,8 +182,8 @@ void OfficerReadMioNames(uintptr_t org,std::string& keyOut,std::string& nameOut)
         OfficerReadNativeString(org+0x60,nameOut);
         if(keyOut.empty()) {
             uint32_t tok=0; int32_t maxTok=0; uintptr_t arr=0;
-            if(Read((void*)(org+0x38),&tok,4) && Read(g_base+0x3695a04u,&maxTok,4) &&
-               Ptr(g_base+0x3695a30u,arr) && arr && (int32_t)tok>=0 && (int32_t)tok<=maxTok) {
+            if(Read((void*)(org+0x38),&tok,4) && Read(g_base+kRva1201_GlobalTokenTableMax,&maxTok,4) &&
+               Ptr(g_base+kRva1201_GlobalTokenTablePtr,arr) && arr && (int32_t)tok>=0 && (int32_t)tok<=maxTok) {
                 OfficerReadNativeString(arr+(size_t)(int32_t)tok*0x20u,keyOut);
             }
         }
@@ -444,11 +444,11 @@ void ProductionMioJson(FILE* f,const ConstructionView& view) {
         if(is1201)Read((void*)(org+0x134),&availPts,4);
         std::string key,name;OfficerReadMioNames(org,key,name);
         bool unlocked=is1201
-            ? (((unsigned char (__fastcall*)(void*,void*))(g_base+0xe2c1c0u))((void*)org,nullptr)!=0 &&
-               ((unsigned char (__fastcall*)(void*))(g_base+0xe2c230u))((void*)org)!=0)
+            ? (((unsigned char (__fastcall*)(void*,void*))(g_base+kRva1201_MioIsAvailable))((void*)org,nullptr)!=0 &&
+               ((unsigned char (__fastcall*)(void*))(g_base+kRva1201_MioIsVisible))((void*)org)!=0)
             : (((unsigned char (__fastcall*)(void*,void*))(g_base+A1194(0xe28af0)))((void*)org,nullptr)!=0 &&
                ((unsigned char (__fastcall*)(void*))(g_base+A1194(0xe28b60)))((void*)org)!=0);
-        bool hasCap=((unsigned char (__fastcall*)(void*))(g_base+(is1201?0xe2b8b0u:A1194(0xe281e0))))((void*)org)!=0;
+        bool hasCap=((unsigned char (__fastcall*)(void*))(g_base+(is1201?kRva1201_MioHasCapacity:A1194(0xe281e0))))((void*)org)!=0;
         fprintf(f,"%s{\"id\":%u,\"mio_id\":\"%016llx\",\"key\":",emitted?",":"",i,idPtr);ResearchJsonString(f,key);
         fprintf(f,",\"name\":");ResearchJsonString(f,name);
         fprintf(f,",\"size\":%d,\"assigned_tasks\":%d,\"available_trait_points\":%d,\"unlocked\":%s,\"has_capacity\":%s}",

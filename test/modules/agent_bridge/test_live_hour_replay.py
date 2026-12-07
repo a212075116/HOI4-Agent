@@ -5,22 +5,25 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
-parser = argparse.ArgumentParser()
-parser.add_argument("--source-root", type=Path, default=ROOT)
-parser.add_argument("--output", type=Path, required=True)
-args = parser.parse_args()
-root, output = args.source_root.resolve(), args.output.resolve()
-output.mkdir(parents=True, exist_ok=True)
-source = (root / "src/plugin/SDK_RVA/gamedate/gamedate.c").read_text(encoding="ascii")
-start = source.index("int GameDate_DecodeRaw(")
-body = source.index("{", start)
-level, end = 1, body + 1
-while level:
-    level += (source[end] == "{") - (source[end] == "}")
-    end += 1
-calendar = re.search(r"static const int kGregorianMonthDayCounts\[12\] = \{[^;]+;", source)[0]
-base = re.search(r"#define GD_BASE_HOURS[^\n]+", source)[0]
-fixture = r'''
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source-root", type=Path, default=ROOT)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    root, output = args.source_root.resolve(), args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    source = (root / "src/plugin/SDK_RVA/gamedate/gamedate.c").read_text(encoding="ascii")
+    start = source.index("int GameDate_DecodeRaw(")
+    body = source.index("{", start)
+    level, end = 1, body + 1
+    while level:
+        level += (source[end] == "{") - (source[end] == "}")
+        end += 1
+    calendar = re.search(r"static const int kGregorianMonthDayCounts\[12\] = \{[^;]+;", source)[0]
+    base = re.search(r"#define GD_BASE_HOURS[^\n]+", source)[0]
+    fixture = r'''
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdint.h>
@@ -120,23 +123,25 @@ int main(void){
  return g_view->snapshot.year==1936&&g_view->snapshot.month==1&&g_view->snapshot.day==1&&g_view->snapshot.hour==12?0:1;
 }
 '''
-for key, value in {"ADAPTER": (root / "src/plugin/adapter/native_adapter.h").as_posix(), "OBSERVER_HEADER": (root / "src/plugin/agent_bridge/observation.h").as_posix(), "OBSERVER_SOURCE": (root / "src/plugin/agent_bridge/observation.c").as_posix(), "CALENDAR": calendar, "BASE": base, "DECODE": source[start:end]}.items():
-    if key in ("CALENDAR", "BASE", "DECODE"):
-        fixture = fixture.replace("\n" + key + "\n", "\n" + value + "\n")
-    else:
-        fixture = fixture.replace(chr(34) + key + chr(34), chr(34) + value + chr(34))
-(output / "fixture.c").write_text(fixture, encoding="ascii")
-vc = "C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Auxiliary/Build/vcvars64.bat"
-command = 'cmd /d /s /c "' + f'"{vc}" >nul && cl /nologo /TC /O2 fixture.c /Fe:fixture.exe /Fo:fixture.obj /link advapi32.lib' + '"'
+    for key, value in {"ADAPTER": (root / "src/plugin/adapter/native_adapter.h").as_posix(), "OBSERVER_HEADER": (root / "src/plugin/agent_bridge/observation.h").as_posix(), "OBSERVER_SOURCE": (root / "src/plugin/agent_bridge/observation.c").as_posix(), "CALENDAR": calendar, "BASE": base, "DECODE": source[start:end]}.items():
+        if key in ("CALENDAR", "BASE", "DECODE"):
+            fixture = fixture.replace("\n" + key + "\n", "\n" + value + "\n")
+        else:
+            fixture = fixture.replace(chr(34) + key + chr(34), chr(34) + value + chr(34))
+    (output / "fixture.c").write_text(fixture, encoding="ascii")
+    vc = "C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Auxiliary/Build/vcvars64.bat"
+    command = 'cmd /d /s /c "' + f'"{vc}" >nul && cl /nologo /TC /O2 fixture.c /Fe:fixture.exe /Fo:fixture.obj /link advapi32.lib' + '"'
+
+    def run(cmd):
+        p = subprocess.run(cmd, cwd=output, capture_output=True, timeout=120)
+        return dict(command=cmd, exit=p.returncode, stdout=p.stdout.decode("utf-8", "replace"), stderr=p.stderr.decode("utf-8", "replace"))
+
+    build = run(command)
+    result = run([str(output / "fixture.exe")]) if build["exit"] == 0 else build
+    (output / "result.json").write_text(json.dumps({"build": build, "result": result}, indent=2), encoding="utf-8")
+    print(json.dumps(result, indent=2))
+    raise SystemExit(result["exit"])
 
 
-def run(command):
-    p = subprocess.run(command, cwd=output, capture_output=True, timeout=120)
-    return dict(command=command, exit=p.returncode, stdout=p.stdout.decode("utf-8", "replace"), stderr=p.stderr.decode("utf-8", "replace"))
-
-
-build = run(command)
-result = run([str(output / "fixture.exe")]) if build["exit"] == 0 else build
-(output / "result.json").write_text(json.dumps({"build": build, "result": result}, indent=2), encoding="utf-8")
-print(json.dumps(result, indent=2))
-raise SystemExit(result["exit"])
+if __name__ == "__main__":
+    main()

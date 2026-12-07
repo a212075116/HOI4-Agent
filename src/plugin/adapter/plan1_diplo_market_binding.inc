@@ -12,14 +12,14 @@ static bool Plan1Diplo1201Ready() {
     if (!ResearchType(vt, ".?AVCReleaseCountryCommand@@") || vt != 0x2a17428u) return false;
     if (!ResearchType(vt, ".?AVCBecomeSpyMasterCommand@@") || vt != 0x2aac140u) return false;
     const DWORD funcs[] = {
-        0x118c9f0u, 0x11c5b00u, 0x11c5c70u, 0x25a39acu, 0x22c79f0u, 0xc09940u,
+        kRva1201_DiploWrapActionToCmd, kRva1201_DiploActionIsAvailable, 0x11c5c70u, kRva1201_OperatorNew, 0x22c79f0u, 0xc09940u,
         0x169c600u, 0x169cc20u, 0x169c880u, 0x169cae0u, 0x169c9c0u, 0x169c750u, 0x169c4b0u,
-        0x1184d90u, 0x11854b0u, 0x1b36870u, 0x1b369a0u, 0x12b450u,
-        0x1186300u, 0x11ccee0u, 0x15bf070u, 0x7227d0u, 0x11c4d30u,
-        0x11857d0u, 0x2d6000u, 0x2288010u,
-        0x1599a40u, 0x10963c0u, 0x1095df0u,
-        0x11d3390u, 0x11f4c10u, 0x729810u,
-        0x1abab00u, 0x1abf280u, 0x10619e0u, 0x1186a50u
+        0x1184d90u, 0x11854b0u, 0x1b36870u, 0x1b369a0u, kRva1201_StringAssign,
+        kRva1201_VolSendActionCtor, kRva1201_VolSendActionSetUnits, kRva1201_VolGetMaxDivisions, kRva1201_VolGetSentCount, kRva1201_VolUnitIsEligible,
+        kRva1201_VolRecallActionCtor, kRva1201_VolRecallActionSetUnits, kRva1201_PdxRefResolve,
+        kRva1201_SendLendLeaseActionCtor, kRva1201_EquipAmountListAdd, kRva1201_EquipAmountListCtor,
+        kRva1201_ReleaseCountryCmdCtor, 0x11f4c10u, kRva1201_CountryCanRelease,
+        kRva1201_IntelBecomeSpyMasterCmdCtor, 0x1abf280u, kRva1201_IntelCanBecomeSpyMaster, kRva1201_IntelBecomeSpyMasterActionCtor
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 12)) return false;
@@ -30,13 +30,13 @@ static bool Plan1Diplo1201Ready() {
 static bool MarketSell1201Ready() {
     if (!Plan1Diplo1201Ready()) return false;
     unsigned dlcBits = 0;
-    if (!Read(g_base + 0x33e3b18u, &dlcBits, 4) || ((dlcBits & 0x400u) == 0)) return false;
+    if (!Read(g_base + kRva1201_GlobalDlcBitmask, &dlcBits, 4) || ((dlcBits & 0x400u) == 0)) return false;
     DWORD vt = 0;
     if (!ResearchType(vt, ".?AVCMarketStockpileEquipmentTransferCommand@NInternationalMarket@@") || vt != 0x2abc650u) return false;
     if (!ResearchType(vt, ".?AVCOverrideMarketEquipmentPriceLevelsCommand@NInternationalMarket@@") || vt != 0x2abc4c0u) return false;
     if (!ResearchType(vt, ".?AVCMarketStockpileClearCommand@NInternationalMarket@@") || vt != 0x2b32458u) return false;
-    return TimeCode(0x1bb19f0u, 12) && TimeCode(0x1bb1e90u, 12) && TimeCode(0x1bb1370u, 12) &&
-           TimeCode(0x20c6a10u, 12) && TimeCode(0x1095df0u, 12) && TimeCode(0x10963c0u, 12);
+    return TimeCode(kRva1201_MarketSellTransferCmdCtor, 12) && TimeCode(0x1bb1e90u, 12) && TimeCode(kRva1201_MarketOverridePriceCmdCtor, 12) &&
+           TimeCode(kRva1201_MarketClearStockpileCmdCtor, 12) && TimeCode(kRva1201_EquipAmountListCtor, 12) && TimeCode(kRva1201_EquipAmountListAdd, 12);
 }
 
 // Helper: wrap a newly allocated CDiplomaticAction* via 0x118c9f0 and enqueue via 0x22c79f0.
@@ -44,7 +44,7 @@ static bool MarketSell1201Ready() {
 static int Plan1WrapAndSubmitDiploActionPod(void* actionPtr) {
     if (!actionPtr) return 0;
     __try {
-        if (!((unsigned char(__fastcall*)(void*))(g_base + 0x11c5b00u))(actionPtr)) {
+        if (!((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DiploActionIsAvailable))(actionPtr)) {
             ((void(__fastcall*)(void*, unsigned))(*(void***)actionPtr)[0])(actionPtr, 1u);
             return 0;
         }
@@ -55,7 +55,7 @@ static int Plan1WrapAndSubmitDiploActionPod(void* actionPtr) {
         }
         void* outCmd = nullptr;
         void* inOutAct = actionPtr;
-        ((void**(__fastcall*)(void**, void**))(g_base + 0x118c9f0u))(&outCmd, &inOutAct);
+        ((void**(__fastcall*)(void**, void**))(g_base + kRva1201_DiploWrapActionToCmd))(&outCmd, &inOutAct);
         if (!outCmd) return 0;
         return OfficerCommandQueueSubmit(outCmd, 0x2a0c168u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -120,7 +120,7 @@ static int Plan1SubmitSimpleDiploPod(unsigned actionCode, uint32_t fromId, uint3
     if (actionCode >= 15u) return 0;
     const ActionSpec& sp = kSpecs[actionCode];
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(sp.sz);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(sp.sz);
         if (!mem) return 0;
         void* act = ((void*(__fastcall*)(void*))(g_base + sp.ctor))(mem);
         if (!act) return 0;
@@ -131,7 +131,7 @@ static int Plan1SubmitSimpleDiploPod(unsigned actionCode, uint32_t fromId, uint3
         *(unsigned char*)((BYTE*)act + 0x72u) = sp.sendFlag;
         if (sp.setFacName) {
             static const char kDefName[] = "Coalition";
-            ((void*(__fastcall*)(void*, const char*, size_t))(g_base + 0x12b450u))((BYTE*)act + 0x78u, kDefName, sizeof(kDefName) - 1);
+            ((void*(__fastcall*)(void*, const char*, size_t))(g_base + kRva1201_StringAssign))((BYTE*)act + 0x78u, kDefName, sizeof(kDefName) - 1);
         }
         return Plan1WrapAndSubmitDiploActionPod(act);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -160,10 +160,10 @@ static int VolReadCapsPod(uintptr_t senderObj, uintptr_t targetObj, uint32_t tar
     *outMax = 0; *outSent = 0;
     if (!senderObj || !targetObj) return 0;
     __try {
-        *outMax = ((int32_t(__fastcall*)(const void*, const void*, int32_t*, int32_t*))(g_base + 0x15bf070u))(
+        *outMax = ((int32_t(__fastcall*)(const void*, const void*, int32_t*, int32_t*))(g_base + kRva1201_VolGetMaxDivisions))(
             (const void*)senderObj, (const void*)targetObj, nullptr, nullptr);
         uint32_t tid = targetId;
-        *outSent = ((int32_t(__fastcall*)(const void*, const uint32_t*))(g_base + 0x7227d0u))(
+        *outSent = ((int32_t(__fastcall*)(const void*, const uint32_t*))(g_base + kRva1201_VolGetSentCount))(
             (const void*)senderObj, &tid);
         return 1;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -174,7 +174,7 @@ static int VolReadCapsPod(uintptr_t senderObj, uintptr_t targetObj, uint32_t tar
 static bool VolUnitEligiblePod(uintptr_t unitObj) {
     if (!unitObj) return false;
     __try {
-        return ((unsigned char(__fastcall*)(const void*))(g_base + 0x11c4d30u))((const void*)unitObj) != 0;
+        return ((unsigned char(__fastcall*)(const void*))(g_base + kRva1201_VolUnitIsEligible))((const void*)unitObj) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -182,9 +182,9 @@ static bool VolUnitEligiblePod(uintptr_t unitObj) {
 
 static int VolSubmitSendPod(uint32_t fromId, uint32_t toId, uintptr_t* unitPtrs, unsigned unitCount, unsigned char airVol) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0xb8u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0xb8u);
         if (!mem) return 0;
-        void* act = ((void*(__fastcall*)(void*))(g_base + 0x1186300u))(mem);
+        void* act = ((void*(__fastcall*)(void*))(g_base + kRva1201_VolSendActionCtor))(mem);
         if (!act) return 0;
         *(uint32_t*)((BYTE*)act + 0x14u) = fromId;
         *(uint32_t*)((BYTE*)act + 0x18u) = fromId;
@@ -194,7 +194,7 @@ static int VolSubmitSendPod(uint32_t fromId, uint32_t toId, uintptr_t* unitPtrs,
         *(unsigned char*)((BYTE*)act + 0xb0u) = airVol ? 1u : 0u;
         if (unitCount > 0 && unitPtrs) {
             FrontNativeArray arr = { unitPtrs, unitCount, unitCount, 0 };
-            ((void(__fastcall*)(void*, const void*))(g_base + 0x11ccee0u))(act, &arr);
+            ((void(__fastcall*)(void*, const void*))(g_base + kRva1201_VolSendActionSetUnits))(act, &arr);
         }
         return Plan1WrapAndSubmitDiploActionPod(act);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -204,16 +204,16 @@ static int VolSubmitSendPod(uint32_t fromId, uint32_t toId, uintptr_t* unitPtrs,
 
 static int VolSubmitRecallPod(uint32_t fromId, uint32_t toId, const uint64_t* armyRefs, unsigned count) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0xc0u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0xc0u);
         if (!mem) return 0;
-        void* act = ((void*(__fastcall*)(void*))(g_base + 0x11857d0u))(mem);
+        void* act = ((void*(__fastcall*)(void*))(g_base + kRva1201_VolRecallActionCtor))(mem);
         if (!act) return 0;
         *(uint32_t*)((BYTE*)act + 0x14u) = fromId;
         *(uint32_t*)((BYTE*)act + 0x18u) = fromId;
         *(uint32_t*)((BYTE*)act + 0x1cu) = toId;
         *(uint32_t*)((BYTE*)act + 0x20u) = toId;
         *(unsigned char*)((BYTE*)act + 0x72u) = 1u;
-        ((void(__fastcall*)(void*, int, const uint64_t*, unsigned))(g_base + 0x2d6000u))((BYTE*)act + 0x78u, 0, armyRefs, count);
+        ((void(__fastcall*)(void*, int, const uint64_t*, unsigned))(g_base + kRva1201_VolRecallActionSetUnits))((BYTE*)act + 0x78u, 0, armyRefs, count);
         return Plan1WrapAndSubmitDiploActionPod(act);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -277,7 +277,7 @@ static int DiplomacySendVolunteers(unsigned targetCid, unsigned airFlag, const c
 static uintptr_t VolResolveArmyPod(uint64_t ref) {
     __try {
         uint64_t r = ref;
-        uintptr_t p = (uintptr_t)((void*(__fastcall*)(const uint64_t*))(g_base + 0x2288010u))(&r);
+        uintptr_t p = (uintptr_t)((void*(__fastcall*)(const uint64_t*))(g_base + kRva1201_PdxRefResolve))(&r);
         return p ? (p - 0x10u) : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -309,9 +309,9 @@ static int DiplomacyRecallVolunteers(unsigned targetCid) {
 static int SendLendLeaseSubmitPod(uint32_t fromId, uint32_t toId, int mode, uintptr_t equipPtr, int64_t amountRaw) {
     // mode: 0=once (+0x108), 1=monthly_fixed (+0x88), 2=monthly_pct (+0xc8), 3=cancel (empty + bSend=0)
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x148u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x148u);
         if (!mem) return 0;
-        void* act = ((void*(__fastcall*)(void*))(g_base + 0x1599a40u))(mem);
+        void* act = ((void*(__fastcall*)(void*))(g_base + kRva1201_SendLendLeaseActionCtor))(mem);
         if (!act) return 0;
         *(uint32_t*)((BYTE*)act + 0x14u) = fromId;
         *(uint32_t*)((BYTE*)act + 0x18u) = fromId;
@@ -320,7 +320,7 @@ static int SendLendLeaseSubmitPod(uint32_t fromId, uint32_t toId, int mode, uint
         *(unsigned char*)((BYTE*)act + 0x72u) = (mode == 3) ? 0u : 1u;
         if (mode != 3 && equipPtr && amountRaw > 0) {
             size_t off = (mode == 0) ? 0x108u : (mode == 1 ? 0x88u : 0xc8u);
-            ((void(__fastcall*)(void*, const void*, int64_t))(g_base + 0x10963c0u))((BYTE*)act + off, (const void*)equipPtr, amountRaw);
+            ((void(__fastcall*)(void*, const void*, int64_t))(g_base + kRva1201_EquipAmountListAdd))((BYTE*)act + off, (const void*)equipPtr, amountRaw);
         }
         return Plan1WrapAndSubmitDiploActionPod(act);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -382,19 +382,19 @@ static int MarketSellSubmitPod(uint32_t ownerTag, uintptr_t equipPtr, int64_t qt
     __try {
         __declspec(align(16)) unsigned char stkRes[0x40] = {};
         __declspec(align(16)) unsigned char stkRel[0x40] = {};
-        ((void(__fastcall*)(void*))(g_base + 0x1095df0u))(stkRes);
-        ((void(__fastcall*)(void*))(g_base + 0x1095df0u))(stkRel);
-        ((void(__fastcall*)(void*, const void*, int64_t))(g_base + 0x10963c0u))(
+        ((void(__fastcall*)(void*))(g_base + kRva1201_EquipAmountListCtor))(stkRes);
+        ((void(__fastcall*)(void*))(g_base + kRva1201_EquipAmountListCtor))(stkRel);
+        ((void(__fastcall*)(void*, const void*, int64_t))(g_base + kRva1201_EquipAmountListAdd))(
             isRelease ? stkRel : stkRes, (const void*)equipPtr, qtyRaw);
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0xb0u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0xb0u);
         if (!mem) return 0;
         // NOTE: 0x1bb19f0 takes ownerTag BY VALUE and frees/zeroes stkRes & stkRel buffers!
-        void* cmd = ((void*(__fastcall*)(void*, uint32_t, void*, void*))(g_base + 0x1bb19f0u))(mem, ownerTag, stkRes, stkRel);
+        void* cmd = ((void*(__fastcall*)(void*, uint32_t, void*, void*))(g_base + kRva1201_MarketSellTransferCmdCtor))(mem, ownerTag, stkRes, stkRel);
         if (!OfficerCommandQueueSubmit(cmd, 0x2abc650u)) return 0;
         if (!isRelease && priceLevel >= 0 && priceLevel <= 2) {
-            void* pmem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x40u);
+            void* pmem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x40u);
             if (pmem) {
-                void* pcmd = ((void*(__fastcall*)(void*, uint32_t, const void*, int32_t))(g_base + 0x1bb1370u))(
+                void* pcmd = ((void*(__fastcall*)(void*, uint32_t, const void*, int32_t))(g_base + kRva1201_MarketOverridePriceCmdCtor))(
                     pmem, ownerTag, (const void*)equipPtr, priceLevel);
                 OfficerCommandQueueSubmit(pcmd, 0x2abc4c0u);
             }
@@ -407,9 +407,9 @@ static int MarketSellSubmitPod(uint32_t ownerTag, uintptr_t equipPtr, int64_t qt
 
 static int MarketClearAllPod(uint32_t ownerTag) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x30u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x30u);
         if (!mem) return 0;
-        void* cmd = ((void*(__fastcall*)(void*, uint32_t))(g_base + 0x20c6a10u))(mem, ownerTag);
+        void* cmd = ((void*(__fastcall*)(void*, uint32_t))(g_base + kRva1201_MarketClearStockpileCmdCtor))(mem, ownerTag);
         return OfficerCommandQueueSubmit(cmd, 0x2b32458u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -437,7 +437,7 @@ static bool ReleaseCanReleasePod(uintptr_t ownerObj, uint32_t subjTag, unsigned 
     if (!ownerObj || !subjTag) return false;
     __try {
         uint32_t t = subjTag;
-        return ((unsigned char(__fastcall*)(const void*, const uint32_t*, void*, unsigned char))(g_base + 0x729810u))(
+        return ((unsigned char(__fastcall*)(const void*, const uint32_t*, void*, unsigned char))(g_base + kRva1201_CountryCanRelease))(
             (const void*)ownerObj, &t, nullptr, bReturn) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -446,10 +446,10 @@ static bool ReleaseCanReleasePod(uintptr_t ownerObj, uint32_t subjTag, unsigned 
 
 static int ReleaseSubmitPod(uint32_t ownerId, uint32_t subjId, unsigned char bReturn, unsigned char bAsPuppet, unsigned char bRetainCores) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!mem) return 0;
         uint32_t oc = ownerId, sc = subjId;
-        void* cmd = ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*))(g_base + 0x11d3390u))(mem, &oc, &sc);
+        void* cmd = ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*))(g_base + kRva1201_ReleaseCountryCmdCtor))(mem, &oc, &sc);
         if (!cmd || !ResearchObject((uintptr_t)cmd, 0x2a17428u)) return 0;
         *(unsigned char*)((BYTE*)cmd + 0x30u) = bReturn;
         *(unsigned char*)((BYTE*)cmd + 0x31u) = bAsPuppet;
@@ -544,7 +544,7 @@ static uint32_t IntelReadFactionSpyMaster(uintptr_t countryObj) {
 static bool IntelCanBecomeSpyMasterPod(uintptr_t agencyPtr) {
     if (!agencyPtr) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*, unsigned char, void*, int32_t))(g_base + 0x10619e0u))(
+        return ((unsigned char(__fastcall*)(void*, unsigned char, void*, int32_t))(g_base + kRva1201_IntelCanBecomeSpyMaster))(
             (void*)agencyPtr, 0u, nullptr, 0) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -554,16 +554,16 @@ static bool IntelCanBecomeSpyMasterPod(uintptr_t agencyPtr) {
 static int IntelSubmitBecomeSpyMasterPod(uint32_t ownerId, uint32_t existingSmId) {
     __try {
         if (existingSmId == 0u) {
-            void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x30u);
+            void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x30u);
             if (!mem) return 0;
             uint32_t oc = ownerId;
-            void* cmd = ((void*(__fastcall*)(void*, const uint32_t*))(g_base + 0x1abab00u))(mem, &oc);
+            void* cmd = ((void*(__fastcall*)(void*, const uint32_t*))(g_base + kRva1201_IntelBecomeSpyMasterCmdCtor))(mem, &oc);
             return OfficerCommandQueueSubmit(cmd, 0x2aac140u) ? 1 : 0;
         }
         // Existing faction Spy Master: submit CTransferSpyMasterAction (VT 0x2a103d0, ctor 0x1186a50)
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x78u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x78u);
         if (!mem) return 0;
-        void* act = ((void*(__fastcall*)(void*))(g_base + 0x1186a50u))(mem);
+        void* act = ((void*(__fastcall*)(void*))(g_base + kRva1201_IntelBecomeSpyMasterActionCtor))(mem);
         if (!act) return 0;
         *(uint32_t*)((BYTE*)act + 0x14u) = ownerId;
         *(uint32_t*)((BYTE*)act + 0x18u) = ownerId;

@@ -13,13 +13,13 @@ static bool InvasionParadrop1201Ready() {
     if (!ResearchType(vt, ".?AVCOrderSetParadropTargetCommand@@") || vt != 0x2a8b280u) return false;
     if (!ResearchType(vt, ".?AVCOrderInstance@@") || vt != 0x2a07488u) return false;
     const DWORD funcs[] = {
-        0x18ce020u, 0x18e2eb0u, 0x18de020u,
-        0x18c9960u, 0x18e1620u, 0x18d5c90u,
-        0x18ce210u, 0x18e3100u, 0x18de2d0u,
-        0x18ce3f0u, 0x18e3390u, 0x18de5b0u,
-        0x10b52e0u, 0x10c21b0u, 0x10bfce0u,
-        0x73bd70u, 0x73bdc0u, 0x73a940u, 0x74b550u,
-        0x734280u, 0x749190u, 0xef0e80u, 0x5a63d0u, 0xa27e70u, 0x25a39acu
+        kRva1201_InvCreateSourceCmdCtor, 0x18e2eb0u, 0x18de020u,
+        kRva1201_InvAddTargetCmdCtor, 0x18e1620u, 0x18d5c90u,
+        kRva1201_ParaCreateSourceCmdCtor, 0x18e3100u, 0x18de2d0u,
+        kRva1201_ParaAddTargetCmdCtor, 0x18e3390u, 0x18de5b0u,
+        kRva1201_InvOrderRequiredHours, kRva1201_InvOrderIsReady, kRva1201_InvOrderHasHarbor,
+        kRva1201_InvCountryNavalDivCap, kRva1201_InvCountryNavalPlanCap, kRva1201_InvCountryNavalTotalCap, kRva1201_InvCountryNavalCapReached,
+        kRva1201_InvCountryAirPlanCap, kRva1201_InvCountryAirCapReached, kRva1201_InvProvinceHasNavalBase, kRva1201_ModifierGetFixed, kRva1201_InvStateIsImpassable, kRva1201_OperatorNew
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 12)) return false;
@@ -32,16 +32,16 @@ static bool InvReadCapacitiesPod(uintptr_t countryObj, int* navPlanCap, int* nav
     *navPlanCap = *navDivCap = *navTotCap = *navReached = 0;
     *airPlanCap = *airDivCap = *airReached = 0;
     __try {
-        *navDivCap = ((int(__fastcall*)(void*))(g_base + 0x73bd70u))((void*)countryObj);
-        *navPlanCap = ((int(__fastcall*)(void*))(g_base + 0x73bdc0u))((void*)countryObj);
-        *navTotCap = ((int(__fastcall*)(void*))(g_base + 0x73a940u))((void*)countryObj);
-        *navReached = ((unsigned char(__fastcall*)(void*))(g_base + 0x74b550u))((void*)countryObj) ? 1 : 0;
-        *airPlanCap = ((int(__fastcall*)(void*))(g_base + 0x734280u))((void*)countryObj);
-        *airReached = ((unsigned char(__fastcall*)(void*))(g_base + 0x749190u))((void*)countryObj) ? 1 : 0;
+        *navDivCap = ((int(__fastcall*)(void*))(g_base + kRva1201_InvCountryNavalDivCap))((void*)countryObj);
+        *navPlanCap = ((int(__fastcall*)(void*))(g_base + kRva1201_InvCountryNavalPlanCap))((void*)countryObj);
+        *navTotCap = ((int(__fastcall*)(void*))(g_base + kRva1201_InvCountryNavalTotalCap))((void*)countryObj);
+        *navReached = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_InvCountryNavalCapReached))((void*)countryObj) ? 1 : 0;
+        *airPlanCap = ((int(__fastcall*)(void*))(g_base + kRva1201_InvCountryAirPlanCap))((void*)countryObj);
+        *airReached = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_InvCountryAirCapReached))((void*)countryObj) ? 1 : 0;
         int baseAirDiv = 0;
-        Read(g_base + 0x33e803cu, &baseAirDiv, 4);
+        Read(g_base + kRva1201_InvGlobalBaseAirDivCap, &baseAirDiv, 4);
         int64_t modAirDiv = 0;
-        ((void*(__fastcall*)(void*, int64_t*, int))(g_base + 0x5a63d0u))((void*)(countryObj + 0x5b8u), &modAirDiv, 0x186);
+        ((void*(__fastcall*)(void*, int64_t*, int))(g_base + kRva1201_ModifierGetFixed))((void*)(countryObj + 0x5b8u), &modAirDiv, 0x186);
         *airDivCap = baseAirDiv + (int)(modAirDiv / 100000);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -52,9 +52,9 @@ static bool InvReadCapacitiesPod(uintptr_t countryObj, int* navPlanCap, int* nav
 static bool InvReadOrderMetaPod(uintptr_t orderObj, int* reqHours, int* isReady, int* hasHarbor) {
     *reqHours = 0; *isReady = 0; *hasHarbor = 0;
     __try {
-        *reqHours = ((int(__fastcall*)(void*))(g_base + 0x10b52e0u))((void*)orderObj);
-        *isReady = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0x10c21b0u))((void*)orderObj, nullptr) ? 1 : 0;
-        *hasHarbor = ((unsigned char(__fastcall*)(void*))(g_base + 0x10bfce0u))((void*)orderObj) ? 1 : 0;
+        *reqHours = ((int(__fastcall*)(void*))(g_base + kRva1201_InvOrderRequiredHours))((void*)orderObj);
+        *isReady = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_InvOrderIsReady))((void*)orderObj, nullptr) ? 1 : 0;
+        *hasHarbor = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_InvOrderHasHarbor))((void*)orderObj) ? 1 : 0;
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -64,7 +64,7 @@ static bool InvReadOrderMetaPod(uintptr_t orderObj, int* reqHours, int* isReady,
 static bool InvProvHasNavalBasePod(uintptr_t provObj) {
     if (!provObj) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*))(g_base + 0xef0e80u))((void*)provObj) != 0;
+        return ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_InvProvinceHasNavalBase))((void*)provObj) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -73,7 +73,7 @@ static bool InvProvHasNavalBasePod(uintptr_t provObj) {
 static bool InvStateImpassablePod(uintptr_t stateObj) {
     if (!stateObj) return true;
     __try {
-        return ((unsigned char(__fastcall*)(void*))(g_base + 0xa27e70u))((void*)stateObj) != 0;
+        return ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_InvStateIsImpassable))((void*)stateObj) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return true;
     }
@@ -136,11 +136,11 @@ static void OrderInvasionParadropExtraJson(FILE* f, uintptr_t orderObj, unsigned
 static int InvSubmitSourceCmdPod(uintptr_t groupObj, unsigned originProv, unsigned char floatingHarbor,
                                  uintptr_t* unitPtrs, unsigned unitCount) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x60u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x60u);
         if (!mem) return 0;
         FrontNativeArray arr = { unitPtrs, unitCount, unitCount, 0 };
         typedef void* (__fastcall* CtorFn)(void*, void*, unsigned, unsigned char, const void*, unsigned, unsigned);
-        void* cmd = ((CtorFn)(g_base + 0x18ce020u))(
+        void* cmd = ((CtorFn)(g_base + kRva1201_InvCreateSourceCmdCtor))(
             mem, (void*)groupObj, originProv, floatingHarbor, unitCount ? &arr : nullptr, 0u, 0u);
         if (!cmd || !ResearchObject((uintptr_t)cmd, 0x2a8ad40u)) return 0;
         return ExerciseSubmit(cmd, 0x2a8ad40u, 0x18e2eb0u);
@@ -151,10 +151,10 @@ static int InvSubmitSourceCmdPod(uintptr_t groupObj, unsigned originProv, unsign
 
 static int InvSubmitAddTargetCmdPod(uintptr_t groupObj, unsigned orderId, unsigned targetProv) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!mem) return 0;
         typedef void* (__fastcall* CtorFn)(void*, void*, unsigned, unsigned);
-        void* cmd = ((CtorFn)(g_base + 0x18c9960u))(mem, (void*)groupObj, orderId, targetProv);
+        void* cmd = ((CtorFn)(g_base + kRva1201_InvAddTargetCmdCtor))(mem, (void*)groupObj, orderId, targetProv);
         if (!cmd || !ResearchObject((uintptr_t)cmd, 0x2a8aec0u)) return 0;
         return ExerciseSubmit(cmd, 0x2a8aec0u, 0x18e1620u);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -164,11 +164,11 @@ static int InvSubmitAddTargetCmdPod(uintptr_t groupObj, unsigned orderId, unsign
 
 static int ParaSubmitSourceCmdPod(uintptr_t groupObj, unsigned originProv, uintptr_t* unitPtrs, unsigned unitCount) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x50u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x50u);
         if (!mem) return 0;
         FrontNativeArray arr = { unitPtrs, unitCount, unitCount, 0 };
         typedef void* (__fastcall* CtorFn)(void*, void*, unsigned, unsigned, const void*);
-        void* cmd = ((CtorFn)(g_base + 0x18ce210u))(
+        void* cmd = ((CtorFn)(g_base + kRva1201_ParaCreateSourceCmdCtor))(
             mem, (void*)groupObj, originProv, 0u, unitCount ? &arr : nullptr);
         if (!cmd || !ResearchObject((uintptr_t)cmd, 0x2a8b1c0u)) return 0;
         return ExerciseSubmit(cmd, 0x2a8b1c0u, 0x18e3100u);
@@ -179,10 +179,10 @@ static int ParaSubmitSourceCmdPod(uintptr_t groupObj, unsigned originProv, uintp
 
 static int ParaSubmitTargetCmdPod(uintptr_t groupObj, unsigned orderId, unsigned targetProv) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!mem) return 0;
         typedef void* (__fastcall* CtorFn)(void*, void*, unsigned, unsigned);
-        void* cmd = ((CtorFn)(g_base + 0x18ce3f0u))(mem, (void*)groupObj, orderId, targetProv);
+        void* cmd = ((CtorFn)(g_base + kRva1201_ParaAddTargetCmdCtor))(mem, (void*)groupObj, orderId, targetProv);
         if (!cmd || !ResearchObject((uintptr_t)cmd, 0x2a8b280u)) return 0;
         return ExerciseSubmit(cmd, 0x2a8b280u, 0x18e3390u);
     } __except (EXCEPTION_EXECUTE_HANDLER) {

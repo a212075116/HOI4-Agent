@@ -880,6 +880,7 @@ class McpServerTests(unittest.TestCase):
             launch_fn=lambda paths, tag: proc_a,
             wait_ready_fn=lambda proc, timeout=120.0: None,
             close_proc_fn=fake_close_ok,
+            existing_pids_fn=lambda: [],
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -928,6 +929,7 @@ class McpServerTests(unittest.TestCase):
             launch_fn=lambda paths, tag: proc_a_stuck,
             wait_ready_fn=lambda proc, timeout=120.0: None,
             close_proc_fn=fake_close_stuck,
+            existing_pids_fn=lambda: [],
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -3946,6 +3948,78 @@ class McpServerTests(unittest.TestCase):
         episode.project_snapshot_capabilities(st)
         self.assertNotIn("equipment.create_variant", st["snapshot"]["capabilities"]["actions"]["allowed"])
         self.assertNotIn("equipment.designer_observe", st["snapshot"]["capabilities"]["actions"]["allowed"])
+
+    def test_mcp_schema_module_parity_and_25_calc_description(self):
+        import mcp_schemas
+
+        self.assertIs(mcp_server.TOOL_SPECS, mcp_schemas.TOOL_SPECS)
+        self.assertIs(mcp_server.RESOURCE_SPECS, mcp_schemas.RESOURCE_SPECS)
+        self.assertIs(mcp_server.PROMPT_SPECS, mcp_schemas.PROMPT_SPECS)
+        self.assertIs(mcp_server._RESOURCE_BY_URI, mcp_schemas._RESOURCE_BY_URI)
+        self.assertIs(mcp_server._PROMPT_BY_NAME, mcp_schemas._PROMPT_BY_NAME)
+        self.assertIs(mcp_server._render_prompt, mcp_schemas.render_prompt)
+        calc_res = mcp_schemas._RESOURCE_BY_URI["hoi4://calc/overview"]
+        self.assertIn("25 pure-runtime calculators", calc_res["description"])
+
+    def test_runtime_diagnostics_record_without_stdout_pollution(self):
+        import io
+        import os
+
+        rt = self._runtime()
+        rt.attach_session("h", 42, "out")
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+
+        # Default mode (HOI4_MCP_DEBUG unset): records in ring buffer, writes NOTHING to stdout or stderr
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("HOI4_MCP_DEBUG", None)
+            with mock.patch.object(sys, "stdout", out_buf), mock.patch.object(sys, "stderr", err_buf):
+                with mock.patch.object(rt.memory, "save", side_effect=OSError("simulated_disk_full")):
+                    rt.finish_session(reason="TEST_DIAG")
+        self.assertEqual(out_buf.getvalue(), "")
+        self.assertEqual(err_buf.getvalue(), "")
+        diags = rt.recent_diagnostics()
+        self.assertTrue(any(d["context"] == "finish_session.memory_save" and d["type"] == "OSError" for d in diags))
+
+        # Debug mode (HOI4_MCP_DEBUG=1): emits diagnostic strictly to stderr, NEVER stdout, and caps ring buffer at 50
+        out_buf2 = io.StringIO()
+        err_buf2 = io.StringIO()
+        with mock.patch.dict(os.environ, {"HOI4_MCP_DEBUG": "1"}, clear=False):
+            with mock.patch.object(sys, "stdout", out_buf2), mock.patch.object(sys, "stderr", err_buf2):
+                for idx in range(60):
+                    rt._record_diag(f"test.burst.{idx}", RuntimeError(f"boom_{idx}"))
+        self.assertEqual(out_buf2.getvalue(), "")
+        self.assertIn("[hoi4-mcp-diag] test.burst.59: RuntimeError: boom_59", err_buf2.getvalue())
+        self.assertEqual(len(rt._diag_warnings), 50)
+        self.assertEqual(rt.recent_diagnostics(limit=2)[-1]["context"], "test.burst.59")
+
+    def test_stdio_subprocess_jsonrpc_zero_stdout_noise_under_debug(self):
+        import os
+        import subprocess
+
+        reqs = "\n".join(json.dumps(r) for r in (
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+            {"jsonrpc": "2.0", "id": 3, "method": "resources/list", "params": {}},
+            {"jsonrpc": "2.0", "id": 4, "method": "prompts/list", "params": {}},
+        )) + "\n"
+        env = dict(os.environ, HOI4_MCP_DEBUG="1")
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "mcp_server.py")],
+            input=reqs,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=30,
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        out_lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
+        self.assertEqual(len(out_lines), 4, msg=f"Unexpected stdout: {proc.stdout!r}")
+        replies = [json.loads(ln) for ln in out_lines]
+        self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4])
+        self.assertEqual(len(replies[1]["result"]["tools"]), 12)
+        self.assertEqual(len(replies[2]["result"]["resources"]), 8)
+        self.assertEqual(len(replies[3]["result"]["prompts"]), 4)
 
 
 if __name__ == "__main__":

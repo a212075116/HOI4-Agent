@@ -81,11 +81,11 @@ AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI
 # 编译 Release x64（产物输出至本仓库 build/Release/，不触碰游戏目录）
 msbuild hoi4mcpagent.sln /p:Configuration=Release /p:Platform=x64
 
-# 校验禁视觉边界与项目静态不变量（429 项检查）
-python tools/check_project.py
+# 一键运行全部离线校验（check_project 429 项 + 1.20.1.0/MCP 契约 + 全部 739+ 单元测试 + 19 项顶层契约测试 + ASCII/文档规范）
+python tools/verify_all.py
 
-# 运行离线单元测试（715+ 项）
-python -m unittest discover -s test/modules/agent_bridge -p "test_*.py"
+# 如需连同 MSBuild Release x64 编译及原生 C 夹具一并验证：
+python tools/verify_all.py --build
 ```
 
 ### 3. 配置 MCP Server（推荐接入方式）

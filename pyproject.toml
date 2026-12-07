@@ -1,0 +1,34 @@
+[project]
+name = "hoi4-agent-bridge"
+version = "1.2.0"
+description = "Non-vision, non-cheat structured state and semantic action bridge + Stdio MCP Server for Hearts of Iron IV (1.20.1.0 Full-DLC)."
+readme = "README.md"
+license = { text = "GPL-3.0-only" }
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["test/modules/agent_bridge"]
+python_files = ["test_*.py"]
+markers = [
+  "offline: pure offline unit and contract tests (default CI gate)",
+  "live: requires a running HOI4 singleplayer process",
+  "native_fixture: requires compiled C/C++ fixture binaries",
+]
+filterwarnings = [
+  "ignore::ResourceWarning",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 140
+exclude = ["build", "test/reports", "sources", "tools/hoi4_reverse_db"]
+
+[tool.ruff.lint]
+select = ["E9", "F63", "F7", "F82"]

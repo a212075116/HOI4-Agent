@@ -364,11 +364,17 @@ def _guard_feedback(state, decision, reason):
             "Pick an unassigned commander from free_candidates (or explicitly unassign first with secondary=0)."
         )
     elif reason == "ARMY_ASSIGN_UNIT_MOVING_CANCEL_FIRST":
+        tgt_army = (decision or {}).get("secondary") or 0
+        u_id = (decision or {}).get("unit")
         info["hint"] = (
-            "The division is moving; HOI4 refuses to regroup moving units. Call military.cancel(unit=<id>) first, then retry "
-            "(for unassigned divisions, military.army_fill auto-cancels and assigns in one call)."
+            "The division is moving; HOI4 refuses to regroup moving units. Use military.pull_reserve(parameter=<target_army>, unit=<id>) "
+            "to auto-cancel and reassign in ONE step (or call military.cancel(unit=<id>) first; for unassigned divisions use military.army_fill)."
         )
-        info["fix"] = {"operation": "military.cancel", "unit": (decision or {}).get("unit")}
+        info["fix"] = (
+            {"operation": "military.pull_reserve", "parameter": tgt_army, "secondary": 0, "unit": u_id}
+            if tgt_army
+            else {"operation": "military.cancel", "unit": u_id}
+        )
     elif reason == "ARMY_ASSIGN_UNIT_IN_COMBAT":
         u_id = (decision or {}).get("unit")
         mil = (state.get("military") or {})

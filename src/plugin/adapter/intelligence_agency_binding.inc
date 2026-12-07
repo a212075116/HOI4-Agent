@@ -22,7 +22,7 @@ static const char* const kIntelMissionNames[9] = {
 bool Intelligence1201Ready() {
     if (!AgentVersion1201(g_sha.c_str()) || !ResearchBindings() || !WorldDiplomacyBindings()) return false;
     unsigned dlcBits = 0;
-    if (!Read(g_base + 0x33e3b18u, &dlcBits, 4) || ((dlcBits & 0x20u) == 0)) return false;
+    if (!Read(g_base + kRva1201_GlobalDlcBitmask, &dlcBits, 4) || ((dlcBits & 0x20u) == 0)) return false;
     DWORD vt = 0;
     if (!ResearchType(vt, ".?AVCIntelligenceAgency@@") || vt != 0x2a031a0u) return false;
     if (!ResearchType(vt, ".?AVCAgencyUpgradeDatabase@@") || vt != 0x2861760u) return false;
@@ -39,13 +39,13 @@ bool Intelligence1201Ready() {
     if (!ResearchType(vt, ".?AVCStartStopDecryptionCommand@@") || vt != 0x2aac2c0u) return false;
     if (!ResearchType(vt, ".?AVCActivateActiveDecryptionBonuses@@") || vt != 0x2aac380u) return false;
     const DWORD funcs[] = {
-        0x1066150u, 0x1065550u, 0x1065ee0u, 0x66ccc0u, 0x66d360u, 0x5a63d0u, 0xedc9e0u,
-        0x128bdc0u, 0x1265550u, 0x1494430u, 0x1497ab0u, 0xad19b0u, 0xad17e0u, 0x14a0e10u, 0x1abfe10u,
-        0x1abadc0u, 0x1abfa80u, 0x1abae30u, 0x1abfbb0u, 0x1abaeb0u, 0x1ac0a40u,
-        0x1abb450u, 0x1ac1b50u, 0x1abb580u, 0x1abab30u, 0x1abf510u, 0xfb0830u,
-        0x1497730u, 0x14977d0u, 0x1497030u, 0x1496090u, 0x1496f60u, 0x1497a10u, 0x1497b10u, 0x1497ae0u, 0x14979e0u,
-        0x1abb4c0u, 0x1ac2190u, 0x1abaac0u, 0x1abf090u,
-        0x25a39acu, 0x25a39e8u, 0x11f780u, 0x742820u, 0xc0a4e0u
+        kRva1201_IntelGetUpgradeLevel, kRva1201_IntelGetUpgradeDays, kRva1201_IntelGetOperativeSlotDays, kRva1201_IntelUpgradeIsAvailable, kRva1201_IntelUpgradeIsVisible, kRva1201_ModifierGetFixed, kRva1201_IntelGetFreeCivFactories,
+        kRva1201_IntelGetSpyNetwork, kRva1201_IntelSpyNetworkStrength, kRva1201_IntelGetCollaboration, kRva1201_IntelCryptoIsActive, kRva1201_IntelOpDefIsAvailable, kRva1201_IntelOpDefCanPrepare, kRva1201_IntelOpInstHasResources, kRva1201_IntelOpInstCanLaunch,
+        kRva1201_IntelCreateAgencyCmdCtor, kRva1201_IntelCreateAgencyCmdCheck, kRva1201_IntelUpgradeAgencyCmdCtor, kRva1201_IntelUpgradeAgencyCmdCheck, kRva1201_IntelRecruitOpCmdCtor, kRva1201_IntelRecruitOpCmdCheck,
+        kRva1201_IntelAssignMissionCmdCtor, kRva1201_IntelAssignMissionCmdCheck, kRva1201_IntelCmdScalarDtor, kRva1201_IntelStartOpCmdCtor, kRva1201_IntelStartOpCmdCheck, kRva1201_IntelStartOpCmdDtor,
+        kRva1201_IntelCryptoEncryptionLevel, kRva1201_IntelCryptoEntryRequired, kRva1201_IntelCryptoDecryptionPower, kRva1201_IntelCryptoActiveCount, 0x1496f60u, 0x1497a10u, kRva1201_IntelCryptoEntryIsFull, kRva1201_IntelCryptoIsDecrypted, kRva1201_IntelCryptoIsDecrypting,
+        kRva1201_IntelCryptoSetTargetCmdCtor, 0x1ac2190u, kRva1201_IntelCryptoActivateCmdCtor, 0x1abf090u,
+        kRva1201_OperatorNew, kRva1201_OperatorDelete, kRva1201_StringArrayDtor, kRva1201_IntelGetStrategicOpMgr, 0xc0a4e0u
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 12)) return false;
@@ -59,13 +59,13 @@ static bool IntelCallUpgradeInfoPod(uintptr_t agency, uintptr_t upg, uint32_t ow
     *outLevel = 0; *outCivCost = 0; *outVisible = 0; *outAvail = 0; *outDays = 30;
     __try {
         int32_t tag = (int32_t)ownerTag;
-        *outLevel = ((int32_t(__fastcall*)(void*, void*))(g_base + 0x1066150u))((void*)agency, (void*)upg);
-        *outVisible = ((unsigned char(__fastcall*)(void*, const int32_t*))(g_base + 0x66d360u))((void*)upg, &tag) ? 1 : 0;
-        *outAvail = ((unsigned char(__fastcall*)(void*, const int32_t*))(g_base + 0x66ccc0u))((void*)upg, &tag) ? 1 : 0;
+        *outLevel = ((int32_t(__fastcall*)(void*, void*))(g_base + kRva1201_IntelGetUpgradeLevel))((void*)agency, (void*)upg);
+        *outVisible = ((unsigned char(__fastcall*)(void*, const int32_t*))(g_base + kRva1201_IntelUpgradeIsVisible))((void*)upg, &tag) ? 1 : 0;
+        *outAvail = ((unsigned char(__fastcall*)(void*, const int32_t*))(g_base + kRva1201_IntelUpgradeIsAvailable))((void*)upg, &tag) ? 1 : 0;
         int64_t civRaw = 0;
-        ((void(__fastcall*)(void*, int64_t*, int32_t))(g_base + 0x5a63d0u))((void*)(upg + 0x160u), &civRaw, 0x68);
+        ((void(__fastcall*)(void*, int64_t*, int32_t))(g_base + kRva1201_ModifierGetFixed))((void*)(upg + 0x160u), &civRaw, 0x68);
         *outCivCost = (int32_t)(civRaw / 100000ll);
-        *outDays = ((int32_t(__fastcall*)(void*, void*))(g_base + 0x1065550u))((void*)agency, nullptr);
+        *outDays = ((int32_t(__fastcall*)(void*, void*))(g_base + kRva1201_IntelGetUpgradeDays))((void*)agency, nullptr);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -75,15 +75,15 @@ static bool IntelCallUpgradeInfoPod(uintptr_t agency, uintptr_t upg, uint32_t ow
 static bool IntelCallAgencyMetaPod(uintptr_t agency, uintptr_t countryPtr, int32_t* outUpgradeDays, int32_t* outSlotDays, int32_t* outFreeCivs, int* outCryptoActive) {
     *outUpgradeDays = 30; *outSlotDays = 30; *outFreeCivs = 0; *outCryptoActive = 0;
     __try {
-        *outUpgradeDays = ((int32_t(__fastcall*)(void*, void*))(g_base + 0x1065550u))((void*)agency, nullptr);
-        *outSlotDays = ((int32_t(__fastcall*)(void*))(g_base + 0x1065ee0u))((void*)agency);
+        *outUpgradeDays = ((int32_t(__fastcall*)(void*, void*))(g_base + kRva1201_IntelGetUpgradeDays))((void*)agency, nullptr);
+        *outSlotDays = ((int32_t(__fastcall*)(void*))(g_base + kRva1201_IntelGetOperativeSlotDays))((void*)agency);
         uintptr_t prod = 0;
         if (Ptr((void*)(countryPtr + 0xf68u), prod) && prod) {
-            *outFreeCivs = ((int32_t(__fastcall*)(void*))(g_base + 0xedc9e0u))((void*)prod);
+            *outFreeCivs = ((int32_t(__fastcall*)(void*))(g_base + kRva1201_IntelGetFreeCivFactories))((void*)prod);
         }
         uintptr_t crypto = 0;
         if (Ptr((void*)(agency + 0x138u), crypto) && crypto) {
-            *outCryptoActive = ((unsigned char(__fastcall*)(void*))(g_base + 0x1497ab0u))((void*)crypto) ? 1 : 0;
+            *outCryptoActive = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_IntelCryptoIsActive))((void*)crypto) ? 1 : 0;
         }
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -95,19 +95,19 @@ static bool IntelCallNetAndCollabPod(uintptr_t countryPtr, uint32_t targetTag, d
     *outNetPct = 0.0; *outCollabPct = 0.0;
     __try {
         int32_t t = (int32_t)targetTag;
-        uintptr_t stratOp = (uintptr_t)((void*(__fastcall*)(void*))(g_base + 0x742820u))((void*)countryPtr);
+        uintptr_t stratOp = (uintptr_t)((void*(__fastcall*)(void*))(g_base + kRva1201_IntelGetStrategicOpMgr))((void*)countryPtr);
         if (stratOp) {
-            uintptr_t net = (uintptr_t)((void*(__fastcall*)(void*, const int32_t*))(g_base + 0x128bdc0u))((void*)stratOp, &t);
+            uintptr_t net = (uintptr_t)((void*(__fastcall*)(void*, const int32_t*))(g_base + kRva1201_IntelGetSpyNetwork))((void*)stratOp, &t);
             if (net) {
                 int64_t rawNet = 0;
-                ((int64_t*(__fastcall*)(void*, int64_t*))(g_base + 0x1265550u))((void*)net, &rawNet);
+                ((int64_t*(__fastcall*)(void*, int64_t*))(g_base + kRva1201_IntelSpyNetworkStrength))((void*)net, &rawNet);
                 *outNetPct = (double)rawNet / 100000.0;
             }
         }
         uintptr_t collab = 0;
         if (Ptr((void*)(countryPtr + 0xfd8u), collab) && collab) {
             int64_t rawCol = 0;
-            ((int64_t*(__fastcall*)(void*, int64_t*, const int32_t*))(g_base + 0x1494430u))((void*)collab, &rawCol, &t);
+            ((int64_t*(__fastcall*)(void*, int64_t*, const int32_t*))(g_base + kRva1201_IntelGetCollaboration))((void*)collab, &rawCol, &t);
             *outCollabPct = (double)rawCol / 1000.0;
         }
         return true;
@@ -120,10 +120,10 @@ static bool CryptoReadHeaderPod(uintptr_t cryptoPtr, int* outAct, int* outEncLv,
     *outAct = 0; *outEncLv = 0; *outPowRaw = 0; *outActCnt = 0;
     if (!cryptoPtr) return false;
     __try {
-        *outAct = ((unsigned char(__fastcall*)(void*))(g_base + 0x1497ab0u))((void*)cryptoPtr) ? 1 : 0;
-        *outEncLv = ((int32_t(__fastcall*)(void*))(g_base + 0x1497730u))((void*)cryptoPtr);
-        ((int64_t*(__fastcall*)(void*, int64_t*, void*))(g_base + 0x1497030u))((void*)cryptoPtr, outPowRaw, nullptr);
-        *outActCnt = ((int32_t(__fastcall*)(void*))(g_base + 0x1496090u))((void*)cryptoPtr);
+        *outAct = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_IntelCryptoIsActive))((void*)cryptoPtr) ? 1 : 0;
+        *outEncLv = ((int32_t(__fastcall*)(void*))(g_base + kRva1201_IntelCryptoEncryptionLevel))((void*)cryptoPtr);
+        ((int64_t*(__fastcall*)(void*, int64_t*, void*))(g_base + kRva1201_IntelCryptoDecryptionPower))((void*)cryptoPtr, outPowRaw, nullptr);
+        *outActCnt = ((int32_t(__fastcall*)(void*))(g_base + kRva1201_IntelCryptoActiveCount))((void*)cryptoPtr);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -134,8 +134,8 @@ static bool CryptoReadEntryPod(uintptr_t dsPtr, int64_t* outReqRaw, int* outIsFu
     *outReqRaw = 0; *outIsFull = 0;
     if (!dsPtr) return false;
     __try {
-        ((int64_t*(__fastcall*)(void*, int64_t*))(g_base + 0x14977d0u))((void*)dsPtr, outReqRaw);
-        *outIsFull = ((unsigned char(__fastcall*)(void*))(g_base + 0x1497b10u))((void*)dsPtr) ? 1 : 0;
+        ((int64_t*(__fastcall*)(void*, int64_t*))(g_base + kRva1201_IntelCryptoEntryRequired))((void*)dsPtr, outReqRaw);
+        *outIsFull = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_IntelCryptoEntryIsFull))((void*)dsPtr) ? 1 : 0;
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -146,8 +146,8 @@ static bool IntelCallOpInstanceChecksPod(uintptr_t inst, uint32_t ownerTag, int*
     *outHasRes = 0; *outCanLaunch = 0;
     __try {
         int32_t tag = (int32_t)ownerTag;
-        *outHasRes = ((unsigned char(__fastcall*)(void*))(g_base + 0x14a0e10u))((void*)inst) ? 1 : 0;
-        *outCanLaunch = ((unsigned char(__fastcall*)(void*, const int32_t*, void*, unsigned char))(g_base + 0x1abfe10u))(
+        *outHasRes = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_IntelOpInstHasResources))((void*)inst) ? 1 : 0;
+        *outCanLaunch = ((unsigned char(__fastcall*)(void*, const int32_t*, void*, unsigned char))(g_base + kRva1201_IntelOpInstCanLaunch))(
             (void*)inst, &tag, nullptr, 0) ? 1 : 0;
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -159,10 +159,10 @@ static bool IntelCallOpDefChecksPod(uintptr_t opDef, uint32_t ownerTag, uint32_t
     *outAvail = 0; *outCanPrep = 0;
     __try {
         int32_t o = (int32_t)ownerTag, t = (int32_t)targetTag;
-        *outAvail = ((unsigned char(__fastcall*)(void*, const int32_t*, const int32_t*, void*))(g_base + 0xad19b0u))(
+        *outAvail = ((unsigned char(__fastcall*)(void*, const int32_t*, const int32_t*, void*))(g_base + kRva1201_IntelOpDefIsAvailable))(
             (void*)opDef, &o, &t, nullptr) ? 1 : 0;
         if (*outAvail) {
-            *outCanPrep = ((unsigned char(__fastcall*)(void*, const int32_t*, const int32_t*, unsigned char, void*))(g_base + 0xad17e0u))(
+            *outCanPrep = ((unsigned char(__fastcall*)(void*, const int32_t*, const int32_t*, unsigned char, void*))(g_base + kRva1201_IntelOpDefCanPrepare))(
                 (void*)opDef, &o, &t, 0, nullptr) ? 1 : 0;
         }
         return true;
@@ -205,7 +205,7 @@ static void IntelEmitOperativeJson(FILE* f, uintptr_t op, const ResearchView& ow
     uint64_t opInstRef = 0;
     Read((void*)(op + 0xf80u), &opInstRef, 8);
     uint64_t nullRef = 0;
-    Read(g_base + 0x33f1730u, &nullRef, 8);
+    Read(g_base + kRva1201_GlobalNullRef, &nullRef, 8);
     bool busyOnOp = (opInstRef != 0 && opInstRef != nullRef);
 
     fprintf(f, "{\"id\":\"%016llx\",\"name\":", (unsigned long long)refVal);
@@ -287,8 +287,8 @@ static bool IntelligenceJson(const char* path, uint64_t world, uint64_t revision
     Read((void*)(agency + 0x10cu), &usableSlots, 4);
     Read((void*)(agency + 0x110u), &elapsedSlotDays, 4);
     int32_t creationDays = 30, creationCivs = 5;
-    Read(g_base + 0x33e66fcu, &creationDays, 4);
-    Read(g_base + 0x33e6810u, &creationCivs, 4);
+    Read(g_base + kRva1201_IntelGlobalCreationDays, &creationDays, 4);
+    Read(g_base + kRva1201_IntelGlobalCreationCivs, &creationCivs, 4);
     int32_t upgDays = 30, slotDays = 30, freeCivs = 0, cryptoActive = 0;
     IntelCallAgencyMetaPod(agency, own.owner, &upgDays, &slotDays, &freeCivs, &cryptoActive);
 
@@ -380,7 +380,7 @@ static bool IntelligenceJson(const char* path, uint64_t world, uint64_t revision
     // Upgrades catalog from CAgencyUpgradeDatabase + 0x40 (1..count-1)
     fprintf(f, ",\"upgrades\":[");
     uintptr_t uDb = 0;
-    if (Ptr(g_base + 0x33e3680u, uDb) && uDb && ResearchObject(uDb, 0x2861760u)) {
+    if (Ptr(g_base + kRva1201_IntelGlobalUpgradeDb, uDb) && uDb && ResearchObject(uDb, 0x2861760u)) {
         uintptr_t uData = 0; unsigned uCap = 0, uCnt = 0;
         if (Ptr((void*)(uDb + 0x40u), uData) && Read((void*)(uDb + 0x48u), &uCap, 4) &&
             Read((void*)(uDb + 0x4cu), &uCnt, 4) && uCnt <= 256 && uCap >= uCnt && (!uCnt || uData)) {
@@ -552,7 +552,7 @@ static bool IntelligenceJson(const char* path, uint64_t world, uint64_t revision
     // Operations catalog from COperationsDatabase + 0x60
     fprintf(f, ",\"operations_catalog\":[");
     uintptr_t opDb = 0;
-    if (Ptr(g_base + 0x33e3870u, opDb) && opDb && ResearchObject(opDb, 0x279cdf0u)) {
+    if (Ptr(g_base + kRva1201_IntelGlobalOperationDb, opDb) && opDb && ResearchObject(opDb, 0x279cdf0u)) {
         uintptr_t oData = 0; unsigned oCap = 0, oCnt = 0;
         if (Ptr((void*)(opDb + 0x60u), oData) && Read((void*)(opDb + 0x68u), &oCap, 4) &&
             Read((void*)(opDb + 0x6cu), &oCnt, 4) && oCnt <= 256 && oCap >= oCnt && (!oCnt || oData)) {
@@ -603,10 +603,10 @@ static int IntelSubmitCreateAgencyPod(uint32_t ownerTag) {
     void* cmd = nullptr;
     __try {
         int32_t tag = (int32_t)ownerTag;
-        cmd = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x30u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x30u);
         if (!cmd) return 0;
-        ((void*(__fastcall*)(void*, const int32_t*))(g_base + 0x1abadc0u))(cmd, &tag);
-        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + 0x1abfa80u))(cmd, nullptr)) {
+        ((void*(__fastcall*)(void*, const int32_t*))(g_base + kRva1201_IntelCreateAgencyCmdCtor))(cmd, &tag);
+        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_IntelCreateAgencyCmdCheck))(cmd, nullptr)) {
             ((void(__fastcall*)(void*, uint32_t))(*(void***)cmd)[0])(cmd, 1);
             return 0;
         }
@@ -647,10 +647,10 @@ static int IntelSubmitUpgradeAgencyPod(uint32_t ownerTag, uintptr_t upgPtr) {
     void* cmd = nullptr;
     __try {
         int32_t tag = (int32_t)ownerTag;
-        cmd = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!cmd) return 0;
-        ((void*(__fastcall*)(void*, const int32_t*, void*))(g_base + 0x1abae30u))(cmd, &tag, (void*)upgPtr);
-        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + 0x1abfbb0u))(cmd, nullptr)) {
+        ((void*(__fastcall*)(void*, const int32_t*, void*))(g_base + kRva1201_IntelUpgradeAgencyCmdCtor))(cmd, &tag, (void*)upgPtr);
+        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_IntelUpgradeAgencyCmdCheck))(cmd, nullptr)) {
             ((void(__fastcall*)(void*, uint32_t))(*(void***)cmd)[0])(cmd, 1);
             return 0;
         }
@@ -677,7 +677,7 @@ static int IntelligenceUpgradeAgency(unsigned upgradeIndex) {
     if (!upgradeIndex || !Intelligence1201Ready() || !NativeAdapter_TimeCanControl() || !ResearchCurrent(own)) return 0;
     uintptr_t uDb = 0, uData = 0, upg = 0;
     unsigned uCnt = 0;
-    if (!Ptr(g_base + 0x33e3680u, uDb) || !uDb || !ResearchObject(uDb, 0x2861760u)) return 0;
+    if (!Ptr(g_base + kRva1201_IntelGlobalUpgradeDb, uDb) || !uDb || !ResearchObject(uDb, 0x2861760u)) return 0;
     if (!Ptr((void*)(uDb + 0x40u), uData) || !Read((void*)(uDb + 0x4cu), &uCnt, 4) || upgradeIndex >= uCnt) return 0;
     if (!Ptr((void*)(uData + (size_t)upgradeIndex * 8), upg) || !upg || !ResearchObject(upg, 0x2861690u)) return 0;
     g_intelExpectedUpgPtr = upg;
@@ -697,10 +697,10 @@ static int IntelSubmitRecruitOperativePod(uint32_t ownerTag, uintptr_t candPtr) 
     void* cmd = nullptr;
     __try {
         int32_t tag = (int32_t)ownerTag;
-        cmd = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!cmd) return 0;
-        ((void*(__fastcall*)(void*, const int32_t*, void*))(g_base + 0x1abaeb0u))(cmd, &tag, (void*)candPtr);
-        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + 0x1ac0a40u))(cmd, nullptr)) {
+        ((void*(__fastcall*)(void*, const int32_t*, void*))(g_base + kRva1201_IntelRecruitOpCmdCtor))(cmd, &tag, (void*)candPtr);
+        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_IntelRecruitOpCmdCheck))(cmd, nullptr)) {
             ((void(__fastcall*)(void*, uint32_t))(*(void***)cmd)[0])(cmd, 1);
             return 0;
         }
@@ -747,19 +747,19 @@ static int IntelligenceOperativeRecruitedCheck(unsigned opsBefore) {
 static int IntelSubmitAssignMissionPod(uint32_t ownerTag, uint64_t opRef, int32_t missionEnum, int32_t targetCountry, uintptr_t targetStatePtr) {
     void* cmd = nullptr;
     __try {
-        cmd = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x68u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x68u);
         if (!cmd) return 0;
-        ((void*(__fastcall*)(void*))(g_base + 0x1abb450u))(cmd);
+        ((void*(__fastcall*)(void*))(g_base + kRva1201_IntelAssignMissionCmdCtor))(cmd);
         *(int32_t*)((char*)cmd + 0x28u) = (int32_t)ownerTag;
         // Allocate 1x 8-byte CRef<COperativeLeader> via HOI4 default CPdxArray allocator at +0x40
         void* alloc = *(void**)((char*)cmd + 0x40u);
         if (!alloc) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1abb580u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_IntelCmdScalarDtor))(cmd, 1);
             return 0;
         }
         void* buf = ((void*(__fastcall*)(void*, size_t, size_t))(*(void***)alloc)[1])(alloc, 8u, 8u);
         if (!buf) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1abb580u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_IntelCmdScalarDtor))(cmd, 1);
             return 0;
         }
         *(uint64_t*)buf = opRef;
@@ -772,18 +772,18 @@ static int IntelSubmitAssignMissionPod(uint32_t ownerTag, uint64_t opRef, int32_
         *(uintptr_t*)((char*)cmd + 0x58u) = targetStatePtr;
         *(uintptr_t*)((char*)cmd + 0x60u) = 0;
 
-        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + 0x1ac1b50u))(cmd, nullptr)) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1abb580u))(cmd, 1);
+        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_IntelAssignMissionCmdCheck))(cmd, nullptr)) {
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_IntelCmdScalarDtor))(cmd, 1);
             return 0;
         }
         uintptr_t app = 0;
         if (!Ptr(g_base + NativeAdapter_Symbol(NSY_APP), app) || !app) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1abb580u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_IntelCmdScalarDtor))(cmd, 1);
             return 0;
         }
         void* client = ((void*(__fastcall*)(void*))(*(void***)app)[17])((void*)app);
         if (!client) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0x1abb580u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_IntelCmdScalarDtor))(cmd, 1);
             return 0;
         }
         return ((unsigned char(__fastcall*)(void*, void*, unsigned char))(g_base + g_research.queue))(client, cmd, 0) ? 1 : 0;
@@ -884,7 +884,7 @@ static int IntelSubmitCreateOperationPod(
     void* cmd = nullptr;
     __try {
         IntelPdxArrayHdr arr = {};
-        ((void(__fastcall*)(void*))(g_base + 0x11f780u))(&arr);
+        ((void(__fastcall*)(void*))(g_base + kRva1201_StringArrayDtor))(&arr);
         if (assignCount > 0 && assignOps && arr.alloc) {
             void* buf = ((void*(__fastcall*)(void*, size_t, size_t))(*(void***)arr.alloc)[1])(
                 arr.alloc, (size_t)assignCount * sizeof(IntelAssignOp12), 8u);
@@ -894,29 +894,29 @@ static int IntelSubmitCreateOperationPod(
             arr.cap = (int32_t)assignCount;
             arr.count = (int32_t)assignCount;
         }
-        cmd = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x58u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x58u);
         if (!cmd) {
             if (arr.data && arr.alloc) ((void(__fastcall*)(void*, void*))(*(void***)arr.alloc)[2])(arr.alloc, arr.data);
             return 0;
         }
         int32_t oTag = (int32_t)ownerTag, tTag = (int32_t)targetTag;
-        ((void*(__fastcall*)(void*, uint32_t, const int32_t*, const int32_t*, void*, unsigned char, unsigned char, const void*))(g_base + 0x1abab30u))(
+        ((void*(__fastcall*)(void*, uint32_t, const int32_t*, const int32_t*, void*, unsigned char, unsigned char, const void*))(g_base + kRva1201_IntelStartOpCmdCtor))(
             cmd, opToken, &oTag, &tTag, (void*)targetProvOrNull, autoCommence ? 1 : 0, autoRepeat ? 1 : 0, &arr);
         if (arr.data && arr.alloc) {
             ((void(__fastcall*)(void*, void*))(*(void***)arr.alloc)[2])(arr.alloc, arr.data);
         }
-        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + 0x1abf510u))(cmd, nullptr)) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0xfb0830u))(cmd, 1);
+        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_IntelStartOpCmdCheck))(cmd, nullptr)) {
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_IntelStartOpCmdDtor))(cmd, 1);
             return 0;
         }
         uintptr_t app = 0;
         if (!Ptr(g_base + NativeAdapter_Symbol(NSY_APP), app) || !app) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0xfb0830u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_IntelStartOpCmdDtor))(cmd, 1);
             return 0;
         }
         void* client = ((void*(__fastcall*)(void*))(*(void***)app)[17])((void*)app);
         if (!client) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + 0xfb0830u))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_IntelStartOpCmdDtor))(cmd, 1);
             return 0;
         }
         return ((unsigned char(__fastcall*)(void*, void*, unsigned char))(g_base + g_research.queue))(client, cmd, 0) ? 1 : 0;
@@ -978,7 +978,7 @@ static int IntelligenceStartOperation(const char* specPath, unsigned* opsBefore)
     // Resolve COperation* token from COperationsDatabase + 0x60
     uintptr_t opDb = 0, oData = 0; unsigned oCnt = 0;
     uint32_t opToken = 0; int32_t reqOps = 0;
-    if (!Ptr(g_base + 0x33e3870u, opDb) || !opDb || !ResearchObject(opDb, 0x279cdf0u)) return 0;
+    if (!Ptr(g_base + kRva1201_IntelGlobalOperationDb, opDb) || !opDb || !ResearchObject(opDb, 0x279cdf0u)) return 0;
     if (!Ptr((void*)(opDb + 0x60u), oData) || !Read((void*)(opDb + 0x6cu), &oCnt, 4) || oCnt > 256) return 0;
     for (unsigned i = 0; i < oCnt; ++i) {
         uintptr_t opDef = 0; uint32_t tok = 0; std::string ok;
@@ -995,7 +995,7 @@ static int IntelligenceStartOperation(const char* specPath, unsigned* opsBefore)
     uintptr_t agency = 0;
     if (opRefs.empty() && reqOps > 0 && Ptr((void*)(own.owner + 0xfc0u), agency) && agency) {
         uintptr_t opData = 0; unsigned opCnt = 0;
-        uint64_t nullRef = 0; Read(g_base + 0x33f1730u, &nullRef, 8);
+        uint64_t nullRef = 0; Read(g_base + kRva1201_GlobalNullRef, &nullRef, 8);
         if (Ptr((void*)(agency + 0xf0u), opData) && Read((void*)(agency + 0xfcu), &opCnt, 4) && opCnt <= 64) {
             for (unsigned i = 0; i < opCnt && (int)opRefs.size() < reqOps; ++i) {
                 uintptr_t op = 0; uint64_t rv = 0, instRef = 0; int32_t stEnum = 0;
@@ -1036,12 +1036,12 @@ static unsigned g_cryptoWantDecrypt = 0;
 static int CryptoCheckActiveAndSubmitPod(uintptr_t cryptoPtr, uint32_t ownerCid, uint32_t targetCid, unsigned enable) {
     __try {
         if (enable) {
-            if (!((unsigned char(__fastcall*)(void*))(g_base + 0x1497ab0u))((void*)cryptoPtr)) return 0;
+            if (!((unsigned char(__fastcall*)(void*))(g_base + kRva1201_IntelCryptoIsActive))((void*)cryptoPtr)) return 0;
         }
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!mem) return 0;
         uint32_t oc = ownerCid, tc = targetCid;
-        void* cmd = ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*, unsigned char))(g_base + 0x1abb4c0u))(
+        void* cmd = ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*, unsigned char))(g_base + kRva1201_IntelCryptoSetTargetCmdCtor))(
             mem, &oc, &tc, enable ? 1u : 0u);
         return OfficerCommandQueueSubmit(cmd, 0x2aac2c0u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -1053,9 +1053,9 @@ static int CryptoCheckStatePod(uintptr_t cryptoPtr, uint32_t targetCid, int want
     __try {
         uint32_t tc = targetCid;
         if (wantBonus) {
-            return ((unsigned char(__fastcall*)(void*, const uint32_t*))(g_base + 0x14979e0u))((void*)cryptoPtr, &tc) ? 1 : 0;
+            return ((unsigned char(__fastcall*)(void*, const uint32_t*))(g_base + kRva1201_IntelCryptoIsDecrypting))((void*)cryptoPtr, &tc) ? 1 : 0;
         }
-        return ((unsigned char(__fastcall*)(void*, const uint32_t*))(g_base + 0x1497ae0u))((void*)cryptoPtr, &tc) ? 1 : 0;
+        return ((unsigned char(__fastcall*)(void*, const uint32_t*))(g_base + kRva1201_IntelCryptoIsDecrypted))((void*)cryptoPtr, &tc) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return -1;
     }
@@ -1063,10 +1063,10 @@ static int CryptoCheckStatePod(uintptr_t cryptoPtr, uint32_t targetCid, int want
 
 static int CryptoSubmitActivatePod(uint32_t ownerCid, uint32_t targetCid) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x30u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x30u);
         if (!mem) return 0;
         uint32_t oc = ownerCid, tc = targetCid;
-        void* cmd = ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*))(g_base + 0x1abaac0u))(mem, &oc, &tc);
+        void* cmd = ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*))(g_base + kRva1201_IntelCryptoActivateCmdCtor))(mem, &oc, &tc);
         return OfficerCommandQueueSubmit(cmd, 0x2aac380u) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;

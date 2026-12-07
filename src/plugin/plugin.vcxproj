@@ -95,7 +95,9 @@
     <ClInclude Include="agent_bridge\observation.h" />
     <ClInclude Include="agent_bridge\lifecycle_diagnostic.inc" />
     <ClInclude Include="agent_bridge\action_protocol.h" />
+    <ClInclude Include="agent_bridge\opcodes_gen.h" />
     <ClInclude Include="agent_bridge\actions.inc" />
+    <ClInclude Include="adapter\offsets_1201.h" />
     <ClInclude Include="adapter\time_binding.inc" />
     <ClInclude Include="adapter\research_binding.inc" />
     <ClInclude Include="adapter\construction_binding.inc" />

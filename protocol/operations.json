@@ -1,0 +1,1209 @@
+{
+  "schema": 1,
+  "description": "Single source of truth for all HOI4-Agent-Bridge native protocol opcodes (1..151).",
+  "operations": [
+    {
+      "opcode": 1,
+      "c_macro": "AA_PAUSE",
+      "name": "time.pause",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 2,
+      "c_macro": "AA_ADVANCE",
+      "name": "time.advance",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 3,
+      "c_macro": "AA_RESEARCH_QUERY",
+      "name": "research.observe"
+    },
+    {
+      "opcode": 4,
+      "c_macro": "AA_RESEARCH_START",
+      "name": "research.start",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 5,
+      "c_macro": "AA_CONSTRUCTION_QUERY",
+      "name": "construction.observe"
+    },
+    {
+      "opcode": 6,
+      "c_macro": "AA_CONSTRUCTION_QUEUE",
+      "name": "construction.queue",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 7,
+      "c_macro": "AA_PRODUCTION_QUERY",
+      "name": "production.observe"
+    },
+    {
+      "opcode": 8,
+      "c_macro": "AA_PRODUCTION_ASSIGN",
+      "name": "production.assign",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 9,
+      "c_macro": "AA_PRODUCTION_CREATE",
+      "name": "production.create",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 10,
+      "c_macro": "AA_FOCUS_QUERY",
+      "name": "focus.observe"
+    },
+    {
+      "opcode": 11,
+      "c_macro": "AA_FOCUS_SELECT",
+      "name": "focus.select",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 12,
+      "c_macro": "AA_MILITARY_QUERY",
+      "name": "military.observe"
+    },
+    {
+      "opcode": 13,
+      "c_macro": "AA_MILITARY_REDEPLOY",
+      "name": "military.redeploy",
+      "episode_allowed": true,
+      "unit_op": true,
+      "legacy_v1_allowed": true
+    },
+    {
+      "opcode": 14,
+      "c_macro": "AA_INVENTORY_QUERY",
+      "name": "inventory.observe"
+    },
+    {
+      "opcode": 15,
+      "c_macro": "AA_CAMPAIGN_SAVE",
+      "name": "campaign.save",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 16,
+      "c_macro": "AA_CAMPAIGN_LOAD",
+      "name": "campaign.load",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 17,
+      "c_macro": "AA_MILITARY_MOVE",
+      "name": "military.move",
+      "episode_allowed": true,
+      "unit_op": true,
+      "legacy_v1_allowed": true,
+      "requires_initial_revision": true
+    },
+    {
+      "opcode": 18,
+      "c_macro": "AA_MILITARY_ATTACK",
+      "name": "military.attack",
+      "episode_allowed": true,
+      "unit_op": true,
+      "legacy_v1_allowed": true,
+      "requires_initial_revision": true
+    },
+    {
+      "opcode": 19,
+      "c_macro": "AA_MILITARY_CANCEL",
+      "name": "military.cancel",
+      "episode_allowed": true,
+      "unit_op": true,
+      "legacy_v1_allowed": true
+    },
+    {
+      "opcode": 20,
+      "c_macro": "AA_POLITICS_QUERY",
+      "name": "politics.observe"
+    },
+    {
+      "opcode": 21,
+      "c_macro": "AA_POLITICS_SELECT",
+      "name": "politics.select_law",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 22,
+      "c_macro": "AA_CAMPAIGN_QUERY",
+      "name": "campaign.observe"
+    },
+    {
+      "opcode": 23,
+      "c_macro": "AA_EVENTS_QUERY",
+      "name": "events.observe"
+    },
+    {
+      "opcode": 24,
+      "c_macro": "AA_EVENTS_CHOOSE",
+      "name": "events.choose",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 25,
+      "c_macro": "AA_ADVISORS_APPOINT",
+      "name": "politics.appoint_advisor",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 26,
+      "c_macro": "AA_TRADE_IMPORT",
+      "name": "trade.import",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 27,
+      "c_macro": "AA_TRADE_MODIFY",
+      "name": "trade.modify",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 28,
+      "c_macro": "AA_TRADE_CANCEL",
+      "name": "trade.cancel",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 29,
+      "c_macro": "AA_TRAINING_START",
+      "name": "military.train",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 30,
+      "c_macro": "AA_DEPLOYMENT_START",
+      "name": "military.deploy",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 31,
+      "c_macro": "AA_ARMY_CREATE",
+      "name": "military.army_create",
+      "episode_allowed": true,
+      "unit_op": true,
+      "terminal_in_batch": true
+    },
+    {
+      "opcode": 32,
+      "c_macro": "AA_EXERCISE_START",
+      "name": "military.exercise",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 33,
+      "c_macro": "AA_DIPLOMACY_IMPROVE",
+      "name": "diplomacy.improve_relations",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 34,
+      "c_macro": "AA_DIPLOMACY_STOP",
+      "name": "diplomacy.stop_improving",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 35,
+      "c_macro": "AA_MILITARY_ACCESS",
+      "name": "diplomacy.request_military_access",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 36,
+      "c_macro": "AA_AIR_TRAINING",
+      "name": "air.training",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 37,
+      "c_macro": "AA_AIR_ASSIGN",
+      "name": "air.assign_region",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true
+    },
+    {
+      "opcode": 38,
+      "c_macro": "AA_AIR_ENABLE",
+      "name": "air.mission_enable",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 39,
+      "c_macro": "AA_AIR_DISABLE",
+      "name": "air.mission_disable",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 40,
+      "c_macro": "AA_AIR_OPTIONS",
+      "name": "air.region_options",
+      "episode_allowed": true,
+      "unit_op": true,
+      "option_receipt_field": [
+        "air",
+        "air_region_options"
+      ]
+    },
+    {
+      "opcode": 41,
+      "c_macro": "AA_NAVY_ADD_REGION",
+      "name": "navy.add_fleet_region",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true
+    },
+    {
+      "opcode": 42,
+      "c_macro": "AA_NAVY_SET_TYPE",
+      "name": "navy.set_mission",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 43,
+      "c_macro": "AA_NAVY_OPTIONS",
+      "name": "navy.fleet_region_options",
+      "episode_allowed": true,
+      "unit_op": true,
+      "option_receipt_field": [
+        "navy",
+        "navy_region_options"
+      ]
+    },
+    {
+      "opcode": 44,
+      "c_macro": "AA_NAVY_RETURN_HOME",
+      "name": "navy.return_home",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 45,
+      "c_macro": "AA_DECISION_DESCRIBE",
+      "name": "decisions.describe",
+      "episode_allowed": true,
+      "revision_recoverable": true,
+      "option_receipt_field": [
+        "decisions",
+        "decision_details"
+      ]
+    },
+    {
+      "opcode": 46,
+      "c_macro": "AA_DECISION_SELECT",
+      "name": "decisions.select",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 47,
+      "c_macro": "AA_WAR_OPTIONS",
+      "name": "diplomacy.justification_options",
+      "episode_allowed": true,
+      "revision_recoverable": true,
+      "option_receipt_field": [
+        "diplomacy",
+        "war_justification_options"
+      ]
+    },
+    {
+      "opcode": 48,
+      "c_macro": "AA_WAR_JUSTIFY",
+      "name": "diplomacy.justify_state",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 49,
+      "c_macro": "AA_WAIT",
+      "name": "time.wait",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 50,
+      "c_macro": "AA_ARMY_ASSIGN",
+      "name": "military.army_assign",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 51,
+      "c_macro": "AA_ARMY_TRAINING",
+      "name": "military.army_training",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 52,
+      "c_macro": "AA_ARMY_LEADER_OPTIONS",
+      "name": "military.army_leader_options",
+      "episode_allowed": true,
+      "revision_recoverable": true,
+      "option_receipt_field": [
+        "military",
+        "army_leader_options"
+      ]
+    },
+    {
+      "opcode": 53,
+      "c_macro": "AA_ARMY_LEADER_ASSIGN",
+      "name": "military.army_leader_assign",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 54,
+      "c_macro": "AA_FRONTLINE_OPTIONS",
+      "name": "military.frontline_options",
+      "episode_allowed": true,
+      "revision_recoverable": true,
+      "option_receipt_field": [
+        "military",
+        "frontline_options"
+      ]
+    },
+    {
+      "opcode": 55,
+      "c_macro": "AA_FRONTLINE_CREATE",
+      "name": "military.frontline_create",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 56,
+      "c_macro": "AA_FRONTLINE_DELETE",
+      "name": "military.frontline_delete",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 57,
+      "c_macro": "AA_PLAN_ENABLE",
+      "name": "military.plan_enable",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 58,
+      "c_macro": "AA_PLAN_DISABLE",
+      "name": "military.plan_disable",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 59,
+      "c_macro": "AA_OFFENSIVE_OPTIONS",
+      "name": "military.offensive_options",
+      "episode_allowed": true,
+      "revision_recoverable": true,
+      "option_receipt_field": [
+        "military",
+        "offensive_options"
+      ]
+    },
+    {
+      "opcode": 60,
+      "c_macro": "AA_OFFENSIVE_CREATE",
+      "name": "military.offensive_create",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 61,
+      "c_macro": "AA_OFFENSIVE_DELETE",
+      "name": "military.offensive_delete",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 62,
+      "c_macro": "AA_WAR_CANCEL",
+      "name": "diplomacy.cancel_justification",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 63,
+      "c_macro": "AA_PLAN_ASSIGN",
+      "name": "military.plan_assign",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 64,
+      "c_macro": "AA_DECLARE_OPTIONS",
+      "name": "diplomacy.declaration_options",
+      "episode_allowed": true,
+      "revision_recoverable": true,
+      "option_receipt_field": [
+        "diplomacy",
+        "declaration_options"
+      ]
+    },
+    {
+      "opcode": 65,
+      "c_macro": "AA_DECLARE_WAR",
+      "name": "diplomacy.declare_war",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 66,
+      "c_macro": "AA_OFFENSIVE_SELECTED",
+      "name": "military.offensive_create_selected",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true
+    },
+    {
+      "opcode": 67,
+      "c_macro": "AA_ORDER_OPTIONS",
+      "name": "military.order_options",
+      "episode_allowed": true,
+      "unit_op": true,
+      "option_receipt_field": [
+        "military",
+        "ordinary_order_options"
+      ]
+    },
+    {
+      "opcode": 68,
+      "c_macro": "AA_SUPPLY_MOTOR_SET",
+      "name": "supply.set_motorization",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 69,
+      "c_macro": "AA_TEMPLATE_SUPPORT_DIAG",
+      "name": null
+    },
+    {
+      "opcode": 70,
+      "c_macro": "AA_PEACE_SELECT",
+      "name": "peace.select_take_state",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 71,
+      "c_macro": "AA_PEACE_SUBMIT",
+      "name": "peace.submit",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 72,
+      "c_macro": "AA_PEACE_DONE",
+      "name": "peace.done",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 73,
+      "c_macro": "AA_RESEARCH_REPLACE",
+      "name": "research.replace",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 74,
+      "c_macro": "AA_RESEARCH_CLOSE_SCREEN",
+      "name": "research.close_screen",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 75,
+      "c_macro": "AA_EVENTS_DISMISS_POPUP",
+      "name": "events.dismiss_popup",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 76,
+      "c_macro": "AA_POLITICS_SELECT_IDEA",
+      "name": "politics.select_idea",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 77,
+      "c_macro": "AA_POLITICS_REPLACE_IDEA",
+      "name": "politics.replace_idea",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 78,
+      "c_macro": "AA_DOCTRINE_UNLOCK_GRAND",
+      "name": "officer_corps.unlock_grand_doctrine",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 79,
+      "c_macro": "AA_DOCTRINE_UNLOCK_SUB",
+      "name": "officer_corps.unlock_sub_doctrine",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 80,
+      "c_macro": "AA_PRODUCTION_SET_MIO",
+      "name": "production.set_mio",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 81,
+      "c_macro": "AA_TEMPLATE_UPDATE",
+      "name": "military.template_update",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 82,
+      "c_macro": "AA_ARMY_CREATE_ALL",
+      "name": "military.army_create_all",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 83,
+      "c_macro": "AA_ARMY_SPLIT_HALF",
+      "name": "military.army_split_half",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 84,
+      "c_macro": "AA_LEADER_PROMOTE",
+      "name": "military.leader_promote",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 85,
+      "c_macro": "AA_ARMY_GROUP_CREATE",
+      "name": "military.army_group_create",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 86,
+      "c_macro": "AA_ARMY_GROUP_ASSIGN",
+      "name": "military.army_group_assign",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 87,
+      "c_macro": "AA_ARMY_GROUP_LEADER_ASSIGN",
+      "name": "military.army_group_leader_assign",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 88,
+      "c_macro": "AA_RESEARCH_ASSIGN_SCIENTIST",
+      "name": "research.assign_scientist",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 89,
+      "c_macro": "AA_LEADER_RECRUIT",
+      "name": "military.leader_recruit",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 90,
+      "c_macro": "AA_MAP_QUERY",
+      "name": "map.observe"
+    },
+    {
+      "opcode": 91,
+      "c_macro": "AA_LOCALIZE",
+      "name": "localization.resolve"
+    },
+    {
+      "opcode": 92,
+      "c_macro": "AA_DIPLOMACY_CALL_ALLY",
+      "name": "diplomacy.call_ally",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 93,
+      "c_macro": "AA_FOCUS_DESCRIBE",
+      "name": "focus.describe"
+    },
+    {
+      "opcode": 94,
+      "c_macro": "AA_WORLD_QUERY",
+      "name": "world.observe"
+    },
+    {
+      "opcode": 95,
+      "c_macro": "AA_EVENTS_ACCEPT_POPUP",
+      "name": "events.accept_popup",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 96,
+      "c_macro": "AA_CONSTRUCTION_CANCEL",
+      "name": "construction.cancel",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 97,
+      "c_macro": "AA_UNIT_DISBAND",
+      "name": "military.unit_disband",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 98,
+      "c_macro": "AA_UNIT_CHANGE_TEMPLATE",
+      "name": "military.unit_change_template",
+      "episode_allowed": true,
+      "unit_op": true
+    },
+    {
+      "opcode": 99,
+      "c_macro": "AA_FALLBACK_CREATE",
+      "name": "military.fallback_create",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 100,
+      "c_macro": "AA_AREA_DEFENSE_CREATE",
+      "name": "military.area_defense_create",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 101,
+      "c_macro": "AA_DIPLOMACY_SEND_ATTACHE",
+      "name": "diplomacy.send_attache",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 102,
+      "c_macro": "AA_MARKET_ACCESS",
+      "name": "diplomacy.request_market_access",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 103,
+      "c_macro": "AA_REQUEST_LEND_LEASE",
+      "name": "diplomacy.request_lend_lease",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 104,
+      "c_macro": "AA_MARKET_QUERY",
+      "name": "market.observe",
+      "episode_allowed": true
+    },
+    {
+      "opcode": 105,
+      "c_macro": "AA_MARKET_PURCHASE",
+      "name": "market.purchase",
+      "episode_allowed": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 106,
+      "c_macro": "AA_DESIGNER_QUERY",
+      "name": "equipment.designer_observe",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 107,
+      "c_macro": "AA_DESIGNER_CREATE_VARIANT",
+      "name": "equipment.create_variant",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 108,
+      "c_macro": "AA_OCCUPATION_QUERY",
+      "name": "occupation.observe",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 109,
+      "c_macro": "AA_OCCUPATION_SET_LAW",
+      "name": "occupation.set_law",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 110,
+      "c_macro": "AA_OCCUPATION_SET_TEMPLATE",
+      "name": "occupation.set_garrison_template",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 111,
+      "c_macro": "AA_MIO_QUERY",
+      "name": "mio.observe",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 112,
+      "c_macro": "AA_MIO_UNLOCK_TRAIT",
+      "name": "mio.unlock_trait",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 113,
+      "c_macro": "AA_SP_START_PROJECT",
+      "name": "research.start_special_project",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 114,
+      "c_macro": "AA_PEACE_SELECT_PUPPET",
+      "name": "peace.select_puppet",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 115,
+      "c_macro": "AA_INTEL_QUERY",
+      "name": "intelligence.observe",
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 116,
+      "c_macro": "AA_INTEL_CREATE_AGENCY",
+      "name": "intelligence.create_agency",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 117,
+      "c_macro": "AA_INTEL_UPGRADE_AGENCY",
+      "name": "intelligence.upgrade_agency",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 118,
+      "c_macro": "AA_INTEL_RECRUIT_OP",
+      "name": "intelligence.recruit_operative",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 119,
+      "c_macro": "AA_INTEL_ASSIGN_MISSION",
+      "name": "intelligence.assign_operative_mission",
+      "episode_allowed": true,
+      "unit_op": true,
+      "terminal_in_batch": true
+    },
+    {
+      "opcode": 120,
+      "c_macro": "AA_INTEL_START_OP",
+      "name": "intelligence.start_operation",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 121,
+      "c_macro": "AA_NAVAL_INVASION_CREATE",
+      "name": "military.naval_invasion_create",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 122,
+      "c_macro": "AA_PARADROP_CREATE",
+      "name": "military.paradrop_create",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 123,
+      "c_macro": "AA_PEACE_SELECT_ACTION",
+      "name": "peace.select_action",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 124,
+      "c_macro": "AA_AUTONOMY_CHANGE",
+      "name": "politics.change_subject_autonomy",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 125,
+      "c_macro": "AA_INTEL_SET_DECRYPTION",
+      "name": "intelligence.set_decryption",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 126,
+      "c_macro": "AA_INTEL_ACTIVATE_DECRYPTION",
+      "name": "intelligence.activate_decryption",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 127,
+      "c_macro": "AA_MILITARY_ACTIVATE_ABILITY",
+      "name": "military.activate_ability",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 128,
+      "c_macro": "AA_MILITARY_CANCEL_TRAINING",
+      "name": "military.cancel_training",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 129,
+      "c_macro": "AA_MILITARY_TEMPLATE_DUPLICATE",
+      "name": "military.template_duplicate",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 130,
+      "c_macro": "AA_MILITARY_LEADER_LEARN_TRAIT",
+      "name": "military.leader_learn_trait",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 131,
+      "c_macro": "AA_PRODUCTION_SWAP_VARIANT",
+      "name": "production.swap_variant",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 132,
+      "c_macro": "AA_PRODUCTION_SET_CONVERSION",
+      "name": "production.set_conversion",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 133,
+      "c_macro": "AA_MIO_SET_POLICY",
+      "name": "mio.set_policy",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 134,
+      "c_macro": "AA_NAVY_SET_ENGAGEMENT",
+      "name": "navy.set_engagement",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true
+    },
+    {
+      "opcode": 135,
+      "c_macro": "AA_NAVY_SET_REPAIR_MODE",
+      "name": "navy.set_repair_mode",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true
+    },
+    {
+      "opcode": 136,
+      "c_macro": "AA_PRODUCTION_CREATE_NAVAL",
+      "name": "production.create_naval",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 137,
+      "c_macro": "AA_PRODUCTION_ASSIGN_DOCKYARDS",
+      "name": "production.assign_dockyards",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 138,
+      "c_macro": "AA_NAVY_REFIT_SHIP",
+      "name": "navy.refit_ship",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true
+    },
+    {
+      "opcode": 139,
+      "c_macro": "AA_AIR_DEPLOY_WING",
+      "name": "air.deploy_wing",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 140,
+      "c_macro": "AA_AIR_REBASE_WING",
+      "name": "air.rebase_wing",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true
+    },
+    {
+      "opcode": 141,
+      "c_macro": "AA_AIR_DISBAND_WING",
+      "name": "air.disband_wing",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true
+    },
+    {
+      "opcode": 142,
+      "c_macro": "AA_CONSTRUCTION_QUEUE_PROVINCE",
+      "name": "construction.queue_province",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 143,
+      "c_macro": "AA_CONSTRUCTION_BUILD_RAILWAY",
+      "name": "construction.build_railway",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 144,
+      "c_macro": "AA_DIPLOMACY_FACTION_ACTION",
+      "name": "diplomacy.faction_action",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 145,
+      "c_macro": "AA_DIPLOMACY_SEND_VOLUNTEERS",
+      "name": "diplomacy.send_volunteers",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 146,
+      "c_macro": "AA_DIPLOMACY_RECALL_VOLUNTEERS",
+      "name": "diplomacy.recall_volunteers",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 147,
+      "c_macro": "AA_DIPLOMACY_SEND_LEND_LEASE",
+      "name": "diplomacy.send_lend_lease",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 148,
+      "c_macro": "AA_MARKET_SELL",
+      "name": "market.sell",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 149,
+      "c_macro": "AA_POLITICS_RELEASE_NATION",
+      "name": "politics.release_nation",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 150,
+      "c_macro": "AA_INTEL_BECOME_SPYMASTER",
+      "name": "intelligence.become_spymaster",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    },
+    {
+      "opcode": 151,
+      "c_macro": "AA_PEACE_PASS",
+      "name": "peace.pass",
+      "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
+    }
+  ]
+}

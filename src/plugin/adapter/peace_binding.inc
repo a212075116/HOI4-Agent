@@ -39,12 +39,12 @@ static bool PeaceActionCanStackPod(uintptr_t action) {
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 static bool PeaceStackableValidForActionPod(uintptr_t conf,uintptr_t action,const unsigned* pBidder,uint32_t stackTok) {
-    if(!conf||!action||!pBidder||!TimeCode(0xebbe50u,12))return false;
+    if(!conf||!action||!pBidder||!TimeCode(kRva1201_PeaceStackableValid,12))return false;
     __try {
         uint32_t savedStack=0x4c17u;
         Read((void*)(conf+0x210u),&savedStack,4);
         *(uint32_t*)(conf+0x210u)=stackTok;
-        unsigned char ok=((unsigned char(__fastcall*)(void*,void*,const unsigned*))(g_base+0xebbe50u))((void*)conf,(void*)action,pBidder);
+        unsigned char ok=((unsigned char(__fastcall*)(void*,void*,const unsigned*))(g_base+kRva1201_PeaceStackableValid))((void*)conf,(void*)action,pBidder);
         *(uint32_t*)(conf+0x210u)=savedStack;
         return ok!=0;
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
@@ -57,7 +57,7 @@ static int PeaceGetPrice1201Pod(uintptr_t conf,int clickType,uintptr_t action,un
         Read((void*)(conf+0x210u),&savedStack,4);
         *(uint32_t*)(conf+0x208u)=beneficiary;
         *(uint32_t*)(conf+0x210u)=stackTok;
-        int p=((int(__fastcall*)(void*,int,void*))(g_base+0x1a7cb90u))((void*)conf,clickType,(void*)action);
+        int p=((int(__fastcall*)(void*,int,void*))(g_base+kRva1201_PeaceGetActionPrice))((void*)conf,clickType,(void*)action);
         *(uint32_t*)(conf+0x208u)=savedBen;
         *(uint32_t*)(conf+0x210u)=savedStack;
         return p;
@@ -71,7 +71,7 @@ static bool PeaceClickAction1201Pod(uintptr_t conf,uintptr_t action,const unsign
         Read((void*)(conf+0x210u),&savedStack,4);
         *(uint32_t*)(conf+0x208u)=*pBidder;
         *(uint32_t*)(conf+0x210u)=stackTok;
-        ((void(__fastcall*)(void*,void*,const unsigned*,int))(g_base+0xeb37a0u))((void*)conf,(void*)action,pBidder,clickType);
+        ((void(__fastcall*)(void*,void*,const unsigned*,int))(g_base+kRva1201_PeaceClickAction))((void*)conf,(void*)action,pBidder,clickType);
         *(uint32_t*)(conf+0x208u)=savedBen;
         *(uint32_t*)(conf+0x210u)=savedStack;
         return true;
@@ -79,10 +79,10 @@ static bool PeaceClickAction1201Pod(uintptr_t conf,uintptr_t action,const unsign
 }
 static void PeaceReadShipNamePod(uintptr_t shipPtr,std::string& outName) {
     outName.clear();
-    if(!shipPtr||!TimeCode(0xc915b0u,12))return;
+    if(!shipPtr||!TimeCode(kRva1201_PeaceGetShipName,12))return;
     const char* s=nullptr;
     __try {
-        const void* ns=((const void*(__fastcall*)(void*))(g_base+0xc915b0u))((void*)shipPtr);
+        const void* ns=((const void*(__fastcall*)(void*))(g_base+kRva1201_PeaceGetShipName))((void*)shipPtr);
         if(ns) {
             NativeString tmp={};
             if(Read((void*)ns,&tmp,sizeof(tmp))&&tmp.size>0&&tmp.size<=120&&tmp.cap>=tmp.size&&tmp.cap<=65536) {
@@ -209,8 +209,8 @@ bool PeaceCollect(PeaceView& v) {
                     }
                     x.canStack=PeaceActionCanStackPod(action);
                     if(v.active) {
-                        uintptr_t existing=(uintptr_t)((void* (__fastcall*)(void*,void*))(g_base+0xeb9830u))((void*)v.conf,(void*)action);
-                        uintptr_t other=(uintptr_t)((void* (__fastcall*)(void*,const unsigned*,void*))(g_base+0xeb9a50u))((void*)v.conf,&v.country,(void*)action);
+                        uintptr_t existing=(uintptr_t)((void* (__fastcall*)(void*,void*))(g_base+kRva1201_PeaceFindExistingBid))((void*)v.conf,(void*)action);
+                        uintptr_t other=(uintptr_t)((void* (__fastcall*)(void*,const unsigned*,void*))(g_base+kRva1201_PeaceFindOtherBid))((void*)v.conf,&v.country,(void*)action);
                         x.selected=existing!=0;x.other=other!=0;
                         if(!x.selected&&kind==0&&PeaceCheckCanPerformPod(action,v.conf,&v.country)) {
                             x.price=PeaceGetPrice1201Pod(v.conf,0,action,v.country,0x4c17u);
@@ -392,10 +392,10 @@ int PeaceCompleted(bool done) {
     if(!v.pending||v.id!=g_peaceActionId)return 1;return v.staged==0&&v.round>g_peaceActionRound?1:0;
 }
 int PeacePassEnqueue(uint64_t world,uint64_t revision) {
-    if(!AgentVersion1201(g_sha.c_str())||!TimeCode(0x1ed55b0u,12)||!TimeCode(0x1ed6160u,12))return 0;
+    if(!AgentVersion1201(g_sha.c_str())||!TimeCode(kRva1201_PeacePassCmdCtor,12)||!TimeCode(0x1ed6160u,12))return 0;
     PeaceView v;if(!PeaceQuoted(v,world,revision)||v.staged!=0)return 0;
-    void* mem=((void* (__fastcall*)(size_t))(g_base+0x25a39acu))(0x30u);if(!mem)return 0;
-    void* cmd=((void* (__fastcall*)(void*,const unsigned*))(g_base+0x1ed55b0u))(mem,&v.country);
+    void* mem=((void* (__fastcall*)(size_t))(g_base+kRva1201_OperatorNew))(0x30u);if(!mem)return 0;
+    void* cmd=((void* (__fastcall*)(void*,const unsigned*))(g_base+kRva1201_PeacePassCmdCtor))(mem,&v.country);
     unsigned owner=0;
     if(cmd!=mem||!ResearchObject((uintptr_t)cmd,0x2b014d0u)||!Read((BYTE*)cmd+0x28u,&owner,4)||owner!=v.country){ConstructionRelease(cmd);return 0;}
     g_peaceActionId=v.id;g_peaceActionRound=v.round;g_peaceActionKind=3;g_peaceQuote.valid=false;

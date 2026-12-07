@@ -25,10 +25,10 @@ bool Occupation1201Ready() {
     if (!ResearchType(vt, ".?AVCSetMainGarrisonTemplateCommand@@") || vt != 0x2a16ee8u) return false;
     if (!ResearchType(vt, ".?AVCSetCountryGarrisonTemplateCommand@@") || vt != 0x2a16fa8u) return false;
     const DWORD funcs[] = {
-        0x1022fb0u, 0x1081ff0u, 0xcc82c0u, 0x10838b0u, 0x107d410u,
-        0x11d4470u, 0x11f5fa0u, 0x11d4bf0u, 0x11f6320u,
-        0x11d4530u, 0x11f6160u, 0x11d4290u, 0x11f5f80u,
-        0x25a39acu, 0x25a39e8u
+        kRva1201_OccStateHasResistance, kRva1201_OccStatusTotalManpowerNeed, kRva1201_OccGarrisonManpowerFulfilled, kRva1201_OccCanSetLaw, 0x107d410u,
+        kRva1201_OccSetDefaultLawCmdCtor, kRva1201_OccSetDefaultLawCmdCheck, kRva1201_OccSetTargetLawCmdCtor, kRva1201_OccSetTargetLawCmdCheck,
+        kRva1201_OccSetDefaultTmplCmdCtor, kRva1201_OccSetDefaultTmplCmdCheck, kRva1201_OccSetTargetTmplCmdCtor, kRva1201_OccSetTargetTmplCmdCheck,
+        kRva1201_OperatorNew, kRva1201_OperatorDelete
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 12)) return false;
@@ -39,13 +39,13 @@ bool Occupation1201Ready() {
 bool MioTraits1201Ready() {
     if (!AgentVersion1201(g_sha.c_str()) || !ProductionBindings()) return false;
     unsigned dlcBits = 0;
-    if (!Read(g_base + 0x33e3b18u, &dlcBits, 4) || ((dlcBits & 0x400u) == 0)) return false;
+    if (!Read(g_base + kRva1201_GlobalDlcBitmask, &dlcBits, 4) || ((dlcBits & 0x400u) == 0)) return false;
     DWORD vt = 0;
     if (!ResearchType(vt, ".?AVCOrganisation@NIndustrialOrganisation@@") || vt != 0x29e92b8u) return false;
     if (!ResearchType(vt, ".?AVCUnlockIndustrialOrganisationTrait@@") || vt != 0x29e93d0u) return false;
     const DWORD funcs[] = {
-        0xe2c1c0u, 0xe2c230u, 0xe2b8b0u, 0xe29bb0u, 0x144ec00u,
-        0xe27d70u, 0x1a36550u, 0x25a39acu, 0x25a39e8u
+        kRva1201_MioIsAvailable, kRva1201_MioIsVisible, kRva1201_MioHasCapacity, kRva1201_MioGetNextFunds, kRva1201_MioCanUnlockTrait,
+        kRva1201_MioUnlockTraitCmdCreate, kRva1201_MioUnlockTraitCmdCheck, kRva1201_OperatorNew, kRva1201_OperatorDelete
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 12)) return false;
@@ -60,7 +60,7 @@ bool SpecialProjectStart1201Ready() {
     if (!ResearchType(vt, ".?AVCProgramStatus@NProject@@") || vt != 0x29f2e28u) return false;
     if (!ResearchType(vt, ".?AVCProject@NProject@@") || vt != 0x2a041a0u) return false;
     if (!ResearchType(vt, ".?AVCStartProjectCommand@@") || vt != 0x2b0cb98u) return false;
-    const DWORD funcs[] = { 0x106cda0u, 0x1c8ca80u, 0x1f6df70u, 0x1f6f5e0u, 0x25a39acu, 0x25a39e8u };
+    const DWORD funcs[] = { kRva1201_SpProjectIsCompleted, kRva1201_SpProjectCanStart, kRva1201_SpStartProjectCmdCtor, kRva1201_SpStartProjectCmdCheck, kRva1201_OperatorNew, kRva1201_OperatorDelete };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 12)) return false;
     }
@@ -97,13 +97,13 @@ static bool OccReadMapPtrByU32(uintptr_t mapAddr, uint32_t targetKey, uintptr_t*
 static bool OccCallStateHelpersPod(uintptr_t statusPtr, uintptr_t resPtr, uintptr_t garPtr, int32_t* outTotalMpNeed, int* outHasRes, int32_t* outMpFulfilled) {
     __try {
         if (outTotalMpNeed && statusPtr) {
-            *outTotalMpNeed = ((int32_t(__fastcall*)(void*))(g_base + 0x1081ff0u))((void*)statusPtr);
+            *outTotalMpNeed = ((int32_t(__fastcall*)(void*))(g_base + kRva1201_OccStatusTotalManpowerNeed))((void*)statusPtr);
         }
         if (outHasRes && resPtr) {
-            *outHasRes = ((unsigned char(__fastcall*)(void*, unsigned char))(g_base + 0x1022fb0u))((void*)resPtr, 1) ? 1 : 0;
+            *outHasRes = ((unsigned char(__fastcall*)(void*, unsigned char))(g_base + kRva1201_OccStateHasResistance))((void*)resPtr, 1) ? 1 : 0;
         }
         if (outMpFulfilled && garPtr) {
-            *outMpFulfilled = ((int32_t(__fastcall*)(void*))(g_base + 0xcc82c0u))((void*)(garPtr + 0x68u));
+            *outMpFulfilled = ((int32_t(__fastcall*)(void*))(g_base + kRva1201_OccGarrisonManpowerFulfilled))((void*)(garPtr + 0x68u));
         }
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -114,7 +114,7 @@ static bool OccCallStateHelpersPod(uintptr_t statusPtr, uintptr_t resPtr, uintpt
 static bool OccCallCanSetLawPod(uintptr_t occDataPtr, uintptr_t lawPtr) {
     if (!occDataPtr || !lawPtr) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*, void*))(g_base + 0x10838b0u))((void*)occDataPtr, (void*)lawPtr) != 0;
+        return ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_OccCanSetLaw))((void*)occDataPtr, (void*)lawPtr) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -156,7 +156,7 @@ static bool OccupationJson(const char* path, uint64_t world, uint64_t revision) 
     struct OccLawRec { unsigned index = 0; uintptr_t ptr = 0; uint32_t id = 0; std::string key; bool isDef = false, isStart = false; };
     std::vector<OccLawRec> laws;
     uintptr_t lawDb = 0;
-    if (Ptr(g_base + 0x33e3860u, lawDb) && lawDb && ResearchObject(lawDb, 0x279cc48u)) {
+    if (Ptr(g_base + kRva1201_OccGlobalLawDb, lawDb) && lawDb && ResearchObject(lawDb, 0x279cc48u)) {
         uintptr_t lData = 0; unsigned lCap = 0, lCnt = 0;
         if (Ptr((void*)(lawDb + 0x60u), lData) && Read((void*)(lawDb + 0x68u), &lCap, 4) &&
             Read((void*)(lawDb + 0x6cu), &lCnt, 4) && lCnt <= 64 && lCap >= lCnt && (!lCnt || lData)) {
@@ -304,18 +304,18 @@ static bool OccupationJson(const char* path, uint64_t world, uint64_t revision) 
 static int OccSubmitLawCmdPod(uint32_t occupierId, uint32_t occupiedId, uintptr_t lawPtrOrNull) {
     void* cmd = nullptr;
     __try {
-        cmd = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x50u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x50u);
         if (!cmd) return 0;
         uint32_t occ = occupierId, tgt = occupiedId;
         unsigned char ok = 0;
         if (tgt == 0) {
-            if (!lawPtrOrNull) { ((void(__fastcall*)(void*, size_t))(g_base + 0x25a39e8u))(cmd, 0x50u); return 0; }
-            ((void*(__fastcall*)(void*, const uint32_t*, void*))(g_base + 0x11d4470u))(cmd, &occ, (void*)lawPtrOrNull);
-            ok = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0x11f5fa0u))(cmd, nullptr);
+            if (!lawPtrOrNull) { ((void(__fastcall*)(void*, size_t))(g_base + kRva1201_OperatorDelete))(cmd, 0x50u); return 0; }
+            ((void*(__fastcall*)(void*, const uint32_t*, void*))(g_base + kRva1201_OccSetDefaultLawCmdCtor))(cmd, &occ, (void*)lawPtrOrNull);
+            ok = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_OccSetDefaultLawCmdCheck))(cmd, nullptr);
         } else {
             // Reversed parameter order verified in disassembly: (mem, &occupiedId, &occupierId, lawPtrOrNull)!
-            ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*, void*))(g_base + 0x11d4bf0u))(cmd, &tgt, &occ, (void*)lawPtrOrNull);
-            ok = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0x11f6320u))(cmd, nullptr);
+            ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*, void*))(g_base + kRva1201_OccSetTargetLawCmdCtor))(cmd, &tgt, &occ, (void*)lawPtrOrNull);
+            ok = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_OccSetTargetLawCmdCheck))(cmd, nullptr);
         }
         if (!ok) {
             ((void(__fastcall*)(void*, uint32_t))(*(void***)cmd)[0])(cmd, 1);
@@ -346,7 +346,7 @@ static int OccupationSetLaw(unsigned targetCountryId, unsigned lawIndex) {
     uintptr_t lawPtr = 0;
     if (lawIndex != 0xffffu) {
         uintptr_t lawDb = 0, lData = 0; unsigned lCnt = 0;
-        if (!Ptr(g_base + 0x33e3860u, lawDb) || !lawDb || !ResearchObject(lawDb, 0x279cc48u)) return 0;
+        if (!Ptr(g_base + kRva1201_OccGlobalLawDb, lawDb) || !lawDb || !ResearchObject(lawDb, 0x279cc48u)) return 0;
         if (!Ptr((void*)(lawDb + 0x60u), lData) || !Read((void*)(lawDb + 0x6cu), &lCnt, 4) || lawIndex >= lCnt) return 0;
         if (!Ptr((void*)(lData + (size_t)lawIndex * 8), lawPtr) || !lawPtr || !ResearchObject(lawPtr, 0x29c0ec0u)) return 0;
     } else if (targetCountryId == 0) {
@@ -376,17 +376,17 @@ static int OccupationLawSetCheck() {
 static int OccSubmitTmplCmdPod(uint32_t occupierId, uint32_t occupiedId, uintptr_t tmplPtrOrNull) {
     void* cmd = nullptr;
     __try {
-        cmd = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!cmd) return 0;
         uint32_t occ = occupierId, tgt = occupiedId;
         unsigned char ok = 0;
         if (tgt == 0) {
-            if (!tmplPtrOrNull) { ((void(__fastcall*)(void*, size_t))(g_base + 0x25a39e8u))(cmd, 0x38u); return 0; }
-            ((void*(__fastcall*)(void*, const uint32_t*, void*))(g_base + 0x11d4530u))(cmd, &occ, (void*)tmplPtrOrNull);
-            ok = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0x11f6160u))(cmd, nullptr);
+            if (!tmplPtrOrNull) { ((void(__fastcall*)(void*, size_t))(g_base + kRva1201_OperatorDelete))(cmd, 0x38u); return 0; }
+            ((void*(__fastcall*)(void*, const uint32_t*, void*))(g_base + kRva1201_OccSetDefaultTmplCmdCtor))(cmd, &occ, (void*)tmplPtrOrNull);
+            ok = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_OccSetDefaultTmplCmdCheck))(cmd, nullptr);
         } else {
-            ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*, void*))(g_base + 0x11d4290u))(cmd, &occ, &tgt, (void*)tmplPtrOrNull);
-            ok = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0x11f5f80u))(cmd, nullptr);
+            ((void*(__fastcall*)(void*, const uint32_t*, const uint32_t*, void*))(g_base + kRva1201_OccSetTargetTmplCmdCtor))(cmd, &occ, &tgt, (void*)tmplPtrOrNull);
+            ok = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_OccSetTargetTmplCmdCheck))(cmd, nullptr);
         }
         if (!ok) {
             ((void(__fastcall*)(void*, uint32_t))(*(void***)cmd)[0])(cmd, 1);
@@ -470,10 +470,10 @@ static void MioWalkUnlockedTraitsSet(uintptr_t headNode, std::set<uint32_t>& out
 static bool MioCallMetaPod(uintptr_t mioPtr, int* outAvail, int* outVis, int* outHasCap, int32_t* outNextFunds) {
     *outAvail = *outVis = *outHasCap = 0; *outNextFunds = 0;
     __try {
-        *outAvail = ((unsigned char(__fastcall*)(void*, void*))(g_base + 0xe2c1c0u))((void*)mioPtr, nullptr) ? 1 : 0;
-        *outVis = ((unsigned char(__fastcall*)(void*))(g_base + 0xe2c230u))((void*)mioPtr) ? 1 : 0;
-        *outHasCap = ((unsigned char(__fastcall*)(void*))(g_base + 0xe2b8b0u))((void*)mioPtr) ? 1 : 0;
-        *outNextFunds = ((int32_t(__fastcall*)(void*, int))(g_base + 0xe29bb0u))((void*)mioPtr, 1);
+        *outAvail = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_MioIsAvailable))((void*)mioPtr, nullptr) ? 1 : 0;
+        *outVis = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_MioIsVisible))((void*)mioPtr) ? 1 : 0;
+        *outHasCap = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_MioHasCapacity))((void*)mioPtr) ? 1 : 0;
+        *outNextFunds = ((int32_t(__fastcall*)(void*, int))(g_base + kRva1201_MioGetNextFunds))((void*)mioPtr, 1);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -483,7 +483,7 @@ static bool MioCallMetaPod(uintptr_t mioPtr, int* outAvail, int* outVis, int* ou
 static bool MioCallCanUnlockTraitPod(uintptr_t mioPtr, uintptr_t traitPtr) {
     if (!mioPtr || !traitPtr) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*, void*, void*, unsigned char, void*))(g_base + 0x144ec00u))(
+        return ((unsigned char(__fastcall*)(void*, void*, void*, unsigned char, void*))(g_base + kRva1201_MioCanUnlockTrait))(
             (void*)mioPtr, (void*)traitPtr, (void*)(mioPtr + 0x140u), 1, nullptr) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -611,12 +611,12 @@ static bool MioObserveJson(const char* path, uint64_t world, uint64_t revision) 
 static int MioSubmitUnlockTraitPod(uint32_t countryId, uint32_t traitToken, uint64_t mioRef) {
     void* cmd = nullptr;
     __try {
-        cmd = ((void*(__fastcall*)())(g_base + 0xe27d70u))();
+        cmd = ((void*(__fastcall*)())(g_base + kRva1201_MioUnlockTraitCmdCreate))();
         if (!cmd) return 0;
         *(uint32_t*)((char*)cmd + 0x28u) = countryId;
         *(uint32_t*)((char*)cmd + 0x38u) = traitToken;
         *(uint64_t*)((char*)cmd + 0x40u) = mioRef;
-        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + 0x1a36550u))(cmd, nullptr)) {
+        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_MioUnlockTraitCmdCheck))(cmd, nullptr)) {
             ((void(__fastcall*)(void*, uint32_t))(*(void***)cmd)[0])(cmd, 1);
             return 0;
         }
@@ -678,10 +678,10 @@ static int MioTraitUnlockedCheck() {
 static bool SpCallProjectChecksPod(uintptr_t projPtr, uintptr_t facPtr, int* outCompleted, int* outCanStart) {
     __try {
         if (outCompleted && projPtr) {
-            *outCompleted = ((unsigned char(__fastcall*)(void*))(g_base + 0x106cda0u))((void*)projPtr) ? 1 : 0;
+            *outCompleted = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_SpProjectIsCompleted))((void*)projPtr) ? 1 : 0;
         }
         if (outCanStart && projPtr && facPtr) {
-            *outCanStart = ((unsigned char(__fastcall*)(void*, void*, void*))(g_base + 0x1c8ca80u))(
+            *outCanStart = ((unsigned char(__fastcall*)(void*, void*, void*))(g_base + kRva1201_SpProjectCanStart))(
                 (void*)facPtr, (void*)projPtr, nullptr) ? 1 : 0;
         }
         return true;
@@ -746,7 +746,7 @@ static void SpProjectsExtrasJson(FILE* file) {
         if (Ptr((void*)(pool + 0x10u), pData) && Read((void*)(pool + 0x18u), &pCap, 4) &&
             Read((void*)(pool + 0x1cu), &pCnt, 4) && pCnt <= 256 && pCap >= pCnt && (!pCnt || pData)) {
             uint64_t nullRef = 0;
-            Read(g_base + 0x33f1730u, &nullRef, 8);
+            Read(g_base + kRva1201_GlobalNullRef, &nullRef, 8);
             bool fp = true;
             for (unsigned i = 0; i < pCnt; ++i) {
                 uintptr_t pp = pData + (size_t)i * 0x1c0u;
@@ -810,10 +810,10 @@ static void SpProjectsExtrasJson(FILE* file) {
 static int SpSubmitStartProjectPod(uintptr_t facPtr, uintptr_t projPtr) {
     void* cmd = nullptr;
     __try {
-        cmd = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x38u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
         if (!cmd) return 0;
-        ((void*(__fastcall*)(void*, void*, void*))(g_base + 0x1f6df70u))(cmd, (void*)facPtr, (void*)projPtr);
-        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + 0x1f6f5e0u))(cmd, nullptr)) {
+        ((void*(__fastcall*)(void*, void*, void*))(g_base + kRva1201_SpStartProjectCmdCtor))(cmd, (void*)facPtr, (void*)projPtr);
+        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_SpStartProjectCmdCheck))(cmd, nullptr)) {
             ((void(__fastcall*)(void*, uint32_t))(*(void***)cmd)[0])(cmd, 1);
             return 0;
         }
@@ -940,15 +940,15 @@ static void BalanceOfPowerJson(FILE* f) {
 bool Autonomy1201Ready() {
     if (!AgentVersion1201(g_sha.c_str()) || !ResearchBindings()) return false;
     unsigned dlcBits = 0;
-    if (!Read(g_base + 0x33e3b18u, &dlcBits, 4) || ((dlcBits & 0x0eu) == 0)) return false;
+    if (!Read(g_base + kRva1201_GlobalDlcBitmask, &dlcBits, 4) || ((dlcBits & 0x0eu) == 0)) return false;
     DWORD vt = 0;
     if (!ResearchType(vt, ".?AVCCurrentAutonomyStatus@@") || vt != 0x2865ae0u) return false;
     if (!ResearchType(vt, ".?AVCAutonomousState@@") || vt != 0x28659e0u) return false;
     if (!ResearchType(vt, ".?AVCRemoveAutonomyCommand@@") || vt != 0x2a2b4f8u) return false;
     if (!ResearchType(vt, ".?AVCPromoteAutonomyCommand@@") || vt != 0x2a2b438u) return false;
     const DWORD funcs[] = {
-        0x6bd0f0u, 0x6bd9f0u, 0x6bfb50u, 0x6bfc10u,
-        0x1c1f030u, 0x1c1f000u, 0x1c1f270u, 0x1c1f230u, 0x25a39acu
+        kRva1201_AutonomyCanLower, kRva1201_AutonomyCanRaise, kRva1201_AutonomyGetLowerPpCost, kRva1201_AutonomyGetProgress,
+        kRva1201_AutonomyLowerCmdCtor, kRva1201_AutonomyRaiseCmdCtor, 0x1c1f270u, 0x1c1f230u, kRva1201_OperatorNew
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 12)) return false;
@@ -960,10 +960,10 @@ static bool AutReadStatusHelpersPod(uintptr_t autSt, int* outCanLower, int* outC
     *outCanLower = *outCanRaise = 0; *outLowerPp = 0; *outProgRaw = 0;
     if (!autSt) return false;
     __try {
-        *outCanLower = ((unsigned char(__fastcall*)(void*, void*, unsigned char))(g_base + 0x6bd0f0u))((void*)autSt, nullptr, 0) ? 1 : 0;
-        *outCanRaise = ((unsigned char(__fastcall*)(void*, void*, unsigned char))(g_base + 0x6bd9f0u))((void*)autSt, nullptr, 0) ? 1 : 0;
-        ((int64_t*(__fastcall*)(void*, int64_t*))(g_base + 0x6bfb50u))((void*)autSt, outLowerPp);
-        ((int64_t*(__fastcall*)(void*, int64_t*))(g_base + 0x6bfc10u))((void*)autSt, outProgRaw);
+        *outCanLower = ((unsigned char(__fastcall*)(void*, void*, unsigned char))(g_base + kRva1201_AutonomyCanLower))((void*)autSt, nullptr, 0) ? 1 : 0;
+        *outCanRaise = ((unsigned char(__fastcall*)(void*, void*, unsigned char))(g_base + kRva1201_AutonomyCanRaise))((void*)autSt, nullptr, 0) ? 1 : 0;
+        ((int64_t*(__fastcall*)(void*, int64_t*))(g_base + kRva1201_AutonomyGetLowerPpCost))((void*)autSt, outLowerPp);
+        ((int64_t*(__fastcall*)(void*, int64_t*))(g_base + kRva1201_AutonomyGetProgress))((void*)autSt, outProgRaw);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -972,16 +972,16 @@ static bool AutReadStatusHelpersPod(uintptr_t autSt, int* outCanLower, int* outC
 
 static int AutSubmitCmdPod(unsigned subjectCid, unsigned actionKind) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + 0x25a39acu))(0x30u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x30u);
         if (!mem) return 0;
         uint32_t sid = subjectCid;
         void* cmd = nullptr;
         DWORD expectedVt = 0;
         if (actionKind == 0) {
-            cmd = ((void*(__fastcall*)(void*, const uint32_t*))(g_base + 0x1c1f030u))(mem, &sid);
+            cmd = ((void*(__fastcall*)(void*, const uint32_t*))(g_base + kRva1201_AutonomyLowerCmdCtor))(mem, &sid);
             expectedVt = 0x2a2b4f8u;
         } else {
-            cmd = ((void*(__fastcall*)(void*, const uint32_t*))(g_base + 0x1c1f000u))(mem, &sid);
+            cmd = ((void*(__fastcall*)(void*, const uint32_t*))(g_base + kRva1201_AutonomyRaiseCmdCtor))(mem, &sid);
             expectedVt = 0x2a2b438u;
         }
         return OfficerCommandQueueSubmit(cmd, expectedVt) ? 1 : 0;
@@ -1037,7 +1037,7 @@ static void SubjectsAutonomyJson(FILE* f) {
             Read((void*)(ownAut + 0x48u), &maxP, 8);
             AutReadStatusHelpersPod(ownAut, &canLo, &canHi, &lowPp, &progRaw);
             if (nextHi && ResearchObject(nextHi, 0x28659e0u)) Read((void*)(nextHi + 0x618u), &raisePp, 8);
-            else Read(g_base + 0x33e8a58u, &raisePp, 8);
+            else Read(g_base + kRva1201_AutonomyGlobalRaisePpCost, &raisePp, 8);
             fprintf(f, ",\"own_autonomy\":{\"state\":");
             AutEmitAutonomyStateKey(f, curS, nullptr);
             fprintf(f, ",\"next_higher_state\":");

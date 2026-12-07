@@ -213,6 +213,7 @@ bool LoadedTable(DWORD table) {
 }
 #include "script_bindings.inc"
 #include "native_symbols.inc"
+#include "offsets_1201.h"
 #include "player_country.inc"
 #include "time_binding.inc"
 void WaitCatalogJson(FILE*);

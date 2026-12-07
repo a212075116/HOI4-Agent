@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Release x64 (version.dll + hoi4mcpagent.dll)
+        run: msbuild hoi4mcpagent.sln /p:Configuration=Release /p:Platform=x64 /m /nologo /v:minimal
+
+      - name: Run full verification gate (check_project + contracts + all offline tests + hygiene)
+        run: python tools/verify_all.py

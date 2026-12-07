@@ -920,6 +920,49 @@ class TestLivePlaytestP0Improvements(unittest.TestCase):
         self.assertIn(("peace.done", 0, 0), pc_rt.ops)
         self.assertIn(("events.dismiss_popup", 777, 0), pc_rt.ops)
 
+    def test_run3_defensive_micro_port_frontline_exclusion_and_pull_reserve_hint(self):
+        # 1. garrison_unguarded_ports excludes contested coastal land-front state (598) by default while keeping rear port state (595)!
+        st = _chi_like_state()
+        st["map"]["states"].extend([
+            {"id": 598, "name": "Jiangsu", "owner": 38, "controller": 38},
+            {"id": 595, "name": "Fujian", "owner": 38, "controller": 38},
+        ])
+        st["map"]["provinces"].extend([
+            {"id": 1029, "s": 598, "o": 38, "c": 38, "vp": 5, "coast": True, "port": True, "t": 0, "e": [[9843, 0]]},
+            {"id": 4196, "s": 595, "o": 38, "c": 38, "vp": 5, "coast": True, "port": True, "t": 0, "e": []},
+        ])
+        st["map"]["provinces"][2]["e"].append([1029, 0])
+        # Army 3 has no frontline (eligible garrison army)
+        st["military"]["armies"]["targets"].append({
+            "index": 3, "id": "000000aa00000003", "leader_ref": "0000000000000000", "members": ["u_gar1"],
+            "battle_plan_tree": {"orders": []},
+        })
+        st["military"]["armies"]["supported_actions"] = ["military.area_defense_create"]
+
+        class _GarRt:
+            def __init__(self, s):
+                self.session = type("S", (), {"state": s})()
+                self.calls = []
+            def execute_action(self, op, parameter=0, secondary=0, **extra):
+                self.calls.append((op, parameter, secondary, extra.get("states")))
+                return {"ok": True, "status": "ok", "code": "OK"}
+
+        grt = _GarRt(copy.deepcopy(st))
+        res = mcp_macros.run_macro(grt, "garrison_unguarded_ports", params={"army_index": 3}, dry_run=False)
+        self.assertTrue(res["ok"])
+        self.assertIn(598, res.get("excluded_contested_front_states") or [])
+        self.assertEqual(grt.calls[0][3], [595])
+
+        # 2. ARMY_ASSIGN_UNIT_MOVING_CANCEL_FIRST feedback points directly to one-step military.pull_reserve!
+        fb = decision_feedback.build_rejection_feedback(
+            st,
+            {"operation": "military.army_assign", "parameter": 0, "secondary": 3, "unit": "0000000100000001"},
+            "ARMY_ASSIGN_UNIT_MOVING_CANCEL_FIRST",
+        )
+        self.assertEqual(fb["fix"]["operation"], "military.pull_reserve")
+        self.assertEqual(fb["fix"]["parameter"], 3)
+        self.assertIn("pull_reserve", fb["hint"])
+
 
 if __name__ == "__main__":
     unittest.main()
