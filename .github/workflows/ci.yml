@@ -21,8 +21,5 @@ jobs:
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build Release x64 (version.dll + hoi4mcpagent.dll)
-        run: msbuild hoi4mcpagent.sln /p:Configuration=Release /p:Platform=x64 /m /nologo /v:minimal
-
-      - name: Run full verification gate (check_project + contracts + all offline tests + hygiene)
-        run: python tools/verify_all.py
+      - name: Run full 11-gate verification (MSBuild Release x64 + C/C++ fixtures + contracts + all offline tests + hygiene)
+        run: python tools/verify_all.py --build

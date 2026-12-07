@@ -923,7 +923,41 @@ def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, o
         result["completion_scope"]="original_request_processed_not_permission_granted"
     return result
 
-if __name__ == "__main__":
+_CLI_TARGET_PRIMARY_OPS = frozenset({
+    "peace.select_take_state",
+    "peace.select_puppet",
+    "diplomacy.improve_relations",
+    "diplomacy.stop_improving",
+    "diplomacy.request_military_access",
+    "diplomacy.send_attache",
+    "diplomacy.request_market_access",
+    "diplomacy.request_lend_lease",
+    "diplomacy.cancel_justification",
+    "diplomacy.declaration_options",
+    "diplomacy.declare_war",
+    "diplomacy.justification_options",
+    "diplomacy.justify_state",
+    "diplomacy.faction_action",
+    "diplomacy.send_volunteers",
+    "diplomacy.recall_volunteers",
+    "politics.release_nation",
+    "politics.change_subject_autonomy",
+    "intelligence.set_decryption",
+    "intelligence.activate_decryption",
+})
+_CLI_ZERO_SECONDARY_OPS = frozenset({
+    "diplomacy.improve_relations",
+    "diplomacy.stop_improving",
+    "diplomacy.request_military_access",
+    "diplomacy.cancel_justification",
+    "diplomacy.declaration_options",
+    "diplomacy.justification_options",
+    "intelligence.activate_decryption",
+    "diplomacy.recall_volunteers",
+})
+
+
+def build_cli_parser():
     parser = argparse.ArgumentParser(description="Typed native game operations; no console, scripts or visual input")
     parser.add_argument("--host", type=Path, required=True)
     parser.add_argument("--pid", type=int, required=True)
@@ -938,6 +972,9 @@ if __name__ == "__main__":
     parser.add_argument("--option",type=int)
     parser.add_argument("--goal-index",type=int)
     parser.add_argument("--selected-units-json",type=Path)
+    parser.add_argument("--provinces-json",type=Path)
+    parser.add_argument("--states-json",type=Path)
+    parser.add_argument("--spec-json",type=Path)
     parser.add_argument("--plan",type=int)
     parser.add_argument("--unit")
     parser.add_argument("--target",type=int)
@@ -950,18 +987,76 @@ if __name__ == "__main__":
     parser.add_argument("--factories",type=int)
     parser.add_argument("--location",type=int)
     parser.add_argument("--building",type=int)
-    args = parser.parse_args()
+    return parser
+
+
+def resolve_cli_act_call(args):
+    selected=json.loads(args.selected_units_json.read_text(encoding="utf-8")) if args.selected_units_json else None
+    provinces=json.loads(args.provinces_json.read_text(encoding="utf-8")) if args.provinces_json else None
+    states=json.loads(args.states_json.read_text(encoding="utf-8")) if args.states_json else None
+    spec_obj=json.loads(args.spec_json.read_text(encoding="utf-8")) if args.spec_json else None
+    if args.operation=="production.create" and args.equipment is None:raise ValueError("PRODUCTION_CREATE_EQUIPMENT_REQUIRED")
+    if args.operation=="research.replace" and args.slot is None:raise ValueError("RESEARCH_REPLACE_SLOT_REQUIRED")
+    if args.operation=="military.offensive_create_selected" and selected is None:raise ValueError("OFFENSIVE_SELECTED_UNITS_REQUIRED")
+    if args.operation=="military.plan_assign" and args.plan is None:raise ValueError("PLAN_ASSIGN_PLAN_ID_REQUIRED")
+    if args.operation=="diplomacy.declare_war" and args.goal_index is None:raise ValueError("DECLARATION_GOAL_INDEX_REQUIRED")
+    if args.operation in ("peace.select_take_state","peace.select_puppet") and (args.target is None or args.province is None):raise ValueError("PEACE_TARGET_AND_STATE_REQUIRED")
+    if args.operation in ("diplomacy.justification_options","diplomacy.justify_state") and args.target is None:raise ValueError("WAR_JUSTIFICATION_TARGET_REQUIRED")
+    if args.operation=="diplomacy.justify_state" and args.province is None:raise ValueError("WAR_JUSTIFICATION_STATE_REQUIRED")
+    target_consumed_primary = args.operation in _CLI_TARGET_PRIMARY_OPS and args.target is not None
+    primary = (
+        args.target if target_consumed_primary
+        else args.template if args.template is not None
+        else args.contract if args.contract is not None
+        else args.quote if args.quote is not None
+        else args.advisor if args.advisor is not None
+        else args.event if args.event is not None
+        else args.focus if args.focus is not None
+        else args.equipment if args.equipment is not None
+        else args.line if args.line is not None
+        else args.location if args.location is not None
+        else args.slot if args.slot is not None
+        else args.hours
+    )
+    secondary = (
+        args.goal_index if args.operation=="diplomacy.declare_war" and args.goal_index is not None
+        else args.plan if args.operation=="military.plan_assign" and args.plan is not None
+        else 0 if args.operation in _CLI_ZERO_SECONDARY_OPS
+        else args.province if args.province is not None
+        else args.units if args.units is not None
+        else args.option if args.option is not None
+        else (args.target if (args.target is not None and not target_consumed_primary) else None)
+    )
+    if secondary is None:
+        secondary = (
+            args.factories if args.factories is not None
+            else args.building if args.building is not None
+            else args.technology
+        )
+    extra_kw = {}
+    if provinces is not None:
+        extra_kw["provinces"] = provinces
+    if states is not None:
+        extra_kw["states"] = states
+    if spec_obj is not None:
+        if args.operation == "equipment.create_variant":
+            extra_kw["designer_spec"] = spec_obj
+        elif args.operation == "intelligence.start_operation":
+            extra_kw["intel_op_spec"] = spec_obj
+        elif args.operation in ("military.naval_invasion_create", "military.paradrop_create"):
+            extra_kw["invasion_spec"] = spec_obj
+        elif args.operation == "diplomacy.send_lend_lease":
+            extra_kw["send_ll_spec"] = spec_obj
+        elif args.operation == "localization.resolve":
+            extra_kw["localization_keys"] = spec_obj
+    return primary, secondary, selected, extra_kw
+
+
+if __name__ == "__main__":
+    args = build_cli_parser().parse_args()
     try:
-        selected=json.loads(args.selected_units_json.read_text(encoding="utf-8"))if args.selected_units_json else None
-        if args.operation=="production.create" and args.equipment is None:raise ValueError("PRODUCTION_CREATE_EQUIPMENT_REQUIRED")
-        if args.operation=="research.replace" and args.slot is None:raise ValueError("RESEARCH_REPLACE_SLOT_REQUIRED")
-        if args.operation=="military.offensive_create_selected" and selected is None:raise ValueError("OFFENSIVE_SELECTED_UNITS_REQUIRED")
-        if args.operation=="military.plan_assign" and args.plan is None:raise ValueError("PLAN_ASSIGN_PLAN_ID_REQUIRED")
-        if args.operation=="diplomacy.declare_war" and args.goal_index is None:raise ValueError("DECLARATION_GOAL_INDEX_REQUIRED")
-        if args.operation=="peace.select_take_state" and (args.target is None or args.province is None):raise ValueError("PEACE_TARGET_AND_STATE_REQUIRED")
-        if args.operation in ("diplomacy.justification_options","diplomacy.justify_state") and args.target is None:raise ValueError("WAR_JUSTIFICATION_TARGET_REQUIRED")
-        if args.operation=="diplomacy.justify_state" and args.province is None:raise ValueError("WAR_JUSTIFICATION_STATE_REQUIRED")
-        result = act(args.host,args.pid,args.operation,args.target if args.operation in ("peace.select_take_state","diplomacy.improve_relations","diplomacy.stop_improving", "diplomacy.request_military_access","diplomacy.send_attache","diplomacy.request_market_access","diplomacy.request_lend_lease","diplomacy.cancel_justification","diplomacy.declaration_options","diplomacy.declare_war","diplomacy.justification_options","diplomacy.justify_state") and args.target is not None else args.template if args.template is not None else args.contract if args.contract is not None else args.quote if args.quote is not None else args.advisor if args.advisor is not None else args.event if args.event is not None else args.focus if args.focus is not None else args.equipment if args.equipment is not None else args.line if args.line is not None else args.location if args.location is not None else args.slot if args.slot is not None else args.hours,unit=args.unit,selected_units=selected,technology=args.goal_index if args.operation=="diplomacy.declare_war" and args.goal_index is not None else args.plan if args.operation=="military.plan_assign" and args.plan is not None else 0 if args.operation in ("diplomacy.improve_relations","diplomacy.stop_improving", "diplomacy.request_military_access","diplomacy.cancel_justification","diplomacy.declaration_options","diplomacy.justification_options") else args.province if args.province is not None else args.units if args.units is not None else args.option if args.option is not None else args.target if args.target is not None else args.factories if args.factories is not None else args.building if args.building is not None else args.technology)
+        primary, secondary, selected, extra_kw = resolve_cli_act_call(args)
+        result = act(args.host, args.pid, args.operation, primary, unit=args.unit, selected_units=selected, technology=secondary, **extra_kw)
     except (OSError,ValueError,TimeoutError) as error:
         result=dict(status="client_error",code=str(error))
     print(json.dumps(result,sort_keys=True))

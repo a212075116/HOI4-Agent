@@ -789,13 +789,17 @@
       "opcode": 104,
       "c_macro": "AA_MARKET_QUERY",
       "name": "market.observe",
-      "episode_allowed": true
+      "episode_allowed": true,
+      "terminal_in_batch": true,
+      "revision_recoverable": true
     },
     {
       "opcode": 105,
       "c_macro": "AA_MARKET_PURCHASE",
       "name": "market.purchase",
       "episode_allowed": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
       "revision_recoverable": true
     },
     {

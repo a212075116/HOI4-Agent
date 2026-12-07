@@ -705,12 +705,28 @@ def _run_garrison_unguarded_ports(runtime, params, dry_run):
         }
 
     raw_states = [int(s) for s in port_info["recommended_area_defense_states"]]
-    exclude_frontline = bool(params.get("exclude_frontline_states", True))
+    raw_excl = params.get("exclude_frontline_states", True)
+    if raw_excl is None:
+        exclude_frontline = True
+    elif isinstance(raw_excl, bool):
+        exclude_frontline = raw_excl
+    elif isinstance(raw_excl, str) and raw_excl.strip().lower() in ("true", "1", "yes", "on", "false", "0", "no", "off"):
+        exclude_frontline = raw_excl.strip().lower() in ("true", "1", "yes", "on")
+    else:
+        return {
+            "macro": "garrison_unguarded_ports",
+            "dry_run": dry_run,
+            "ok": False,
+            "error": "INVALID_EXCLUDE_FRONTLINE_STATES_BOOL",
+            "planned_steps" if dry_run else "executed_steps": [],
+            "skipped_reasons": ["invalid_exclude_frontline_states"],
+            "summary": "exclude_frontline_states must be a boolean.",
+        }
     excluded_front_states = []
     if exclude_frontline:
         try:
             import strategic_planner as _sp
-            front_sids = set(_sp.active_frontline_state_ids(state))
+            front_sids = {int(s) for s in (_sp.active_frontline_state_ids(state) or ()) if str(s).isdigit()}
         except Exception:
             front_sids = set()
         if front_sids:
@@ -731,7 +747,7 @@ def _run_garrison_unguarded_ports(runtime, params, dry_run):
         }
 
     target_states = raw_states[:max_states]
-    step_extra = {"states": target_states, **({"excluded_contested_front_states": excluded_front_states} if excluded_front_states else {})}
+    step_extra = {"states": target_states}
     if dry_run:
         steps = [_step_record("military.area_defense_create", army_index, settings_mask, reason="garrison_unguarded_ports", extra=step_extra)]
         return {
@@ -740,6 +756,7 @@ def _run_garrison_unguarded_ports(runtime, params, dry_run):
             "ok": True,
             "planned_steps": steps,
             "skipped_reasons": [],
+            **({"excluded_contested_front_states": excluded_front_states} if excluded_front_states else {}),
             "summary": f"Planned area defense for army {army_index} (mask={settings_mask}) on states {target_states}.",
         }
 

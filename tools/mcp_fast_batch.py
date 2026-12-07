@@ -36,7 +36,13 @@ def _begin_fast_session(runtime, *, has_items: bool = True):
         if fresh0.get("action_revision") != (session.state.get("snapshot") or {}).get("action_revision"):
             with redirect_stdout(sys.stderr):
                 session.refresh_full()
+            if callable(getattr(runtime, "_refresh_map_if_available", None)):
+                runtime._refresh_map_if_available(session)
+            if callable(getattr(runtime, "_refresh_localization", None)):
+                runtime._refresh_localization(session)
             fresh0 = session._observe_fresh()
+            if session.pin(fresh0) != session.identity or not fresh0.get("time", {}).get("paused"):
+                return None
     except Exception as exc:
         runtime._record_diag("fast_batch.begin_session", exc)
         return None
@@ -62,6 +68,10 @@ def _finalize_fast_session(
         session.state["enforce_setup_alerts"] = True
     if isinstance(session.state, dict):
         session.state["guard_mode"] = runtime.guard_mode
+    if callable(getattr(runtime, "_refresh_map_if_available", None)):
+        runtime._refresh_map_if_available(session)
+    if callable(getattr(runtime, "_refresh_localization", None)):
+        runtime._refresh_localization(session)
     if clear_review_tag:
         runtime._clear_territory_review(session, clear_review_tag)
     runtime._record_memory_transition(prev_state, session.state)
@@ -260,12 +270,13 @@ def execute_leader_assign_fast(runtime, army_indices, used_leaders, pick_fn):
             b_idx = int(best["index"])
             b_ldr = best.get("leader") or {}
             b_id = str(b_ldr.get("id") or best.get("id") or "")
-            if b_id:
-                used_leaders.add(b_id)
             if session.limit_reason():
                 skipped.append("budget_exhausted")
                 break
             fresh2 = session._observe_fresh()
+            if session.pin(fresh2) != session.identity or not fresh2.get("time", {}).get("paused"):
+                skipped.append(f"session_state_changed:army={a_idx}")
+                break
             a_turn = session.record["actions"] + 1
             a_dec = {
                 "operation": "military.army_leader_assign",
@@ -279,6 +290,8 @@ def execute_leader_assign_fast(runtime, army_indices, used_leaders, pick_fn):
                 a_turn, {"turn": a_turn, "decision": a_dec}, a_dec, "military.army_leader_assign", int(a_idx), b_idx, fresh2
             )
             executed_tuples.append((a_st, a_rec, a_h, a_int))
+            if b_id:
+                used_leaders.add(b_id)
             step_records.append({
                 "operation": "military.army_leader_assign",
                 "parameter": int(a_idx),
@@ -338,11 +351,13 @@ def execute_frontline_create_fast(runtime, army_indices, target_cid, target_tag,
             if chosen is None:
                 skipped.append(f"no_uncovered_target_frontline:army={a_idx},target={target_tag or target_cid}")
                 continue
-            covered_sections.add(section_key_fn(chosen))
             if session.limit_reason():
                 skipped.append("budget_exhausted")
                 break
             fresh2 = session._observe_fresh()
+            if session.pin(fresh2) != session.identity or not fresh2.get("time", {}).get("paused"):
+                skipped.append(f"session_state_changed:army={a_idx}")
+                break
             c_turn = session.record["actions"] + 1
             c_idx = int(chosen["index"])
             c_dec = {
@@ -357,6 +372,7 @@ def execute_frontline_create_fast(runtime, army_indices, target_cid, target_tag,
                 c_turn, {"turn": c_turn, "decision": c_dec}, c_dec, "military.frontline_create", int(a_idx), c_idx, fresh2
             )
             executed_tuples.append((c_st, c_rec, c_h, c_int))
+            covered_sections.add(section_key_fn(chosen))
             step_records.append({
                 "operation": "military.frontline_create",
                 "parameter": int(a_idx),
@@ -370,6 +386,7 @@ def execute_frontline_create_fast(runtime, army_indices, target_cid, target_tag,
             skipped.append(f"frontline_create_failed:army={a_idx}:{exc}")
             continue
 
+    created_any = any(s.get("operation") == "military.frontline_create" for s in step_records)
     _finalize_fast_session(
         runtime,
         session,
@@ -377,7 +394,7 @@ def execute_frontline_create_fast(runtime, army_indices, target_cid, target_tag,
         fresh0,
         executed_tuples,
         option_caches,
-        clear_review_tag="macro.prepare_border_frontline",
+        clear_review_tag="macro.prepare_border_frontline" if created_any else None,
     )
     return {"executed": step_records, "skipped": skipped, "captures_used": 1 if executed_tuples else 0}
 
@@ -388,7 +405,7 @@ def execute_tactical_strike_fast(runtime, order_specs):
     Returns None when the session object is a lightweight mock lacking low-level dispatch hooks,
     allowing `tactical_strike_or_exploit` to seamlessly fall back to standard `_exec_action`.
     """
-    started = _begin_fast_session(runtime, has_items=True)
+    started = _begin_fast_session(runtime, has_items=bool(order_specs))
     if started is None:
         return None
     session, prev_state, fresh0 = started
@@ -458,6 +475,10 @@ def execute_tactical_strike_fast(runtime, order_specs):
                 skipped.append("budget_exhausted")
                 break
             fresh2 = session._observe_fresh()
+            if session.pin(fresh2) != session.identity or not fresh2.get("time", {}).get("paused"):
+                skipped.append(f"session_state_changed:{uid}")
+                ok = False
+                break
             a_turn = session.record["actions"] + 1
             a_dec = {
                 "operation": chosen_op,

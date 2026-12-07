@@ -13,8 +13,8 @@ static bool Plan1Diplo1201Ready() {
     if (!ResearchType(vt, ".?AVCBecomeSpyMasterCommand@@") || vt != 0x2aac140u) return false;
     const DWORD funcs[] = {
         kRva1201_DiploWrapActionToCmd, kRva1201_DiploActionIsAvailable, 0x11c5c70u, kRva1201_OperatorNew, 0x22c79f0u, 0xc09940u,
-        0x169c600u, 0x169cc20u, 0x169c880u, 0x169cae0u, 0x169c9c0u, 0x169c750u, 0x169c4b0u,
-        0x1184d90u, 0x11854b0u, 0x1b36870u, 0x1b369a0u, kRva1201_StringAssign,
+        kRva1201_FactionCreateActionCtor, kRva1201_FactionOfferJoinActionCtor, kRva1201_FactionJoinActionCtor, kRva1201_FactionLeaveActionCtor, kRva1201_FactionKickActionCtor, kRva1201_FactionDismantleActionCtor, kRva1201_FactionAssumeLeadActionCtor,
+        kRva1201_DiploGuaranteeActionCtor, kRva1201_DiploNonAggressionActionCtor, kRva1201_DiploRequestDockingActionCtor, kRva1201_DiploOfferDockingActionCtor, kRva1201_StringAssign,
         kRva1201_VolSendActionCtor, kRva1201_VolSendActionSetUnits, kRva1201_VolGetMaxDivisions, kRva1201_VolGetSentCount, kRva1201_VolUnitIsEligible,
         kRva1201_VolRecallActionCtor, kRva1201_VolRecallActionSetUnits, kRva1201_PdxRefResolve,
         kRva1201_SendLendLeaseActionCtor, kRva1201_EquipAmountListAdd, kRva1201_EquipAmountListCtor,
@@ -101,21 +101,21 @@ static uintptr_t Plan1GetFactionLeaderId(uintptr_t countryObj, uint32_t* outLead
 static int Plan1SubmitSimpleDiploPod(unsigned actionCode, uint32_t fromId, uint32_t toId) {
     struct ActionSpec { DWORD ctor; size_t sz; unsigned char sendFlag; bool setFacName; };
     static const ActionSpec kSpecs[15] = {
-        { 0x169cc20u, 0x88u, 1u, false }, // 0: invite_to_faction
-        { 0x169c880u, 0x80u, 1u, false }, // 1: ask_to_join_faction
-        { 0x169cae0u, 0x78u, 1u, false }, // 2: leave_faction
-        { 0x169c9c0u, 0x78u, 1u, false }, // 3: kick_from_faction
-        { 0x169c600u, 0x98u, 1u, true  }, // 4: create_faction
-        { 0x169c750u, 0x78u, 1u, false }, // 5: dismantle_faction
-        { 0x169c4b0u, 0x78u, 1u, false }, // 6: assume_leadership
-        { 0x1184d90u, 0x78u, 1u, false }, // 7: guarantee
-        { 0x1184d90u, 0x78u, 0u, false }, // 8: revoke_guarantee
-        { 0x11854b0u, 0x78u, 1u, false }, // 9: non_aggression_pact
-        { 0x11854b0u, 0x78u, 0u, false }, // 10: cancel_nap
-        { 0x1b36870u, 0x78u, 1u, false }, // 11: request_docking_rights
-        { 0x1b36870u, 0x78u, 0u, false }, // 12: revoke_docking_rights
-        { 0x1b369a0u, 0x78u, 1u, false }, // 13: offer_docking_rights
-        { 0x1b369a0u, 0x78u, 0u, false }, // 14: revoke_offered_docking
+        { kRva1201_FactionOfferJoinActionCtor, 0x88u, 1u, false }, // 0: invite_to_faction
+        { kRva1201_FactionJoinActionCtor, 0x80u, 1u, false }, // 1: ask_to_join_faction
+        { kRva1201_FactionLeaveActionCtor, 0x78u, 1u, false }, // 2: leave_faction
+        { kRva1201_FactionKickActionCtor, 0x78u, 1u, false }, // 3: kick_from_faction
+        { kRva1201_FactionCreateActionCtor, 0x98u, 1u, true  }, // 4: create_faction
+        { kRva1201_FactionDismantleActionCtor, 0x78u, 1u, false }, // 5: dismantle_faction
+        { kRva1201_FactionAssumeLeadActionCtor, 0x78u, 1u, false }, // 6: assume_leadership
+        { kRva1201_DiploGuaranteeActionCtor, 0x78u, 1u, false }, // 7: guarantee
+        { kRva1201_DiploGuaranteeActionCtor, 0x78u, 0u, false }, // 8: revoke_guarantee
+        { kRva1201_DiploNonAggressionActionCtor, 0x78u, 1u, false }, // 9: non_aggression_pact
+        { kRva1201_DiploNonAggressionActionCtor, 0x78u, 0u, false }, // 10: cancel_nap
+        { kRva1201_DiploRequestDockingActionCtor, 0x78u, 1u, false }, // 11: request_docking_rights
+        { kRva1201_DiploRequestDockingActionCtor, 0x78u, 0u, false }, // 12: revoke_docking_rights
+        { kRva1201_DiploOfferDockingActionCtor, 0x78u, 1u, false }, // 13: offer_docking_rights
+        { kRva1201_DiploOfferDockingActionCtor, 0x78u, 0u, false }, // 14: revoke_offered_docking
     };
     if (actionCode >= 15u) return 0;
     const ActionSpec& sp = kSpecs[actionCode];

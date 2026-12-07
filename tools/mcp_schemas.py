@@ -224,7 +224,7 @@ TOOL_SPECS = [
         "name": "hoi4_observe_digest",
         "description": (
             "Return the structured digest (digest_version='1.2': meta, alerts, delta/diff, loop_intervention, and memory_summary) "
-            "without spending any action budget. detail='slim' (~3-5 KB, omits unchanged 71-item allowed_operations after first turn), "
+            "without spending any action budget. detail='slim' (~3-5 KB, omits unchanged allowed_operations after first turn), "
             "detail='delta' (~0.5-1 KB ultra-compact meta/alerts/diff without domains), or detail='full' (all static tables). "
             "Pass full_refresh=true to run a fresh live capture from HOI4 (resyncs stale session world/action_revision "
             "without resetting budgets AND preserves valid cached_options when world/action_revision still match)."
@@ -436,7 +436,7 @@ TOOL_SPECS = [
                 "days": {"type": ["number", "integer"], "description": "Optional duration in days for time.wait/time.advance (converted to integer hours; mutually exclusive with non-zero parameter)"},
                 "focus_key": {"type": "string", "description": "Optional focus key string alias resolved cleanly for focus.select"},
                 "civs": {"type": "integer", "minimum": 1, "maximum": 15, "description": "Optional civilian factories (1..15; default 3 if omitted) for market.purchase, packed into secondary"},
-                "amount": {"type": "integer", "minimum": 1, "description": "Optional equipment unit amount (>=1) for market.purchase or market.sell, packed into secondary"},
+                "amount": {"type": "integer", "minimum": 1, "maximum": 16777215, "description": "Optional equipment unit amount (1..16777215) for market.purchase or market.sell, packed into secondary"},
                 "price": {"type": ["string", "integer"], "description": "Optional price tier ('low'|'normal'|'high'|'cancel'|'clear_all') for market.sell, packed with amount into secondary"},
                 "reason": {"type": "string", "default": "", "description": "Short rationale logged in trace (defaults to operation name if omitted)"},
                 "unit": {"type": "string", "description": "16-hex unit ID required for unit-targeted military/air/navy operations"},
@@ -494,7 +494,7 @@ TOOL_SPECS = [
                             "days": {"type": ["number", "integer"], "description": "Optional duration in days for time.wait/time.advance"},
                             "focus_key": {"type": "string", "description": "Optional focus key string alias for focus.select"},
                             "civs": {"type": "integer", "minimum": 1, "maximum": 15, "description": "Optional civilian factories (1..15) for market.purchase"},
-                            "amount": {"type": "integer", "minimum": 1, "description": "Optional equipment units (>=1) for market.purchase or market.sell"},
+                            "amount": {"type": "integer", "minimum": 1, "maximum": 16777215, "description": "Optional equipment units (1..16777215) for market.purchase or market.sell"},
                             "price": {"type": ["string", "integer"]},
                             "reason": {"type": "string", "default": ""},
                             "unit": {"type": "string"},
@@ -574,7 +574,7 @@ TOOL_SPECS = [
                     "description": (
                         "Macro-specific parameters: "
                         "organize_command_hierarchy: auto_split_overcap? (bool, default true: splits >24-div armies before grouping & assigning FM+generals in fast single-capture passes); "
-                        "garrison_unguarded_ports: army_index (required non-frontline int; omit to list candidates), max_states? (int, default 4), settings_mask? (int, default 6=VP|PORTS); "
+                        "garrison_unguarded_ports: army_index (required non-frontline int; omit to list candidates), max_states? (int, default 4), settings_mask? (int, default 6=VP|PORTS), exclude_frontline_states? (bool, default true: skips coastal states on active land frontlines); "
                         "cover_wartime_frontlines: army_indices (non-empty list of ints); "
                         "dismiss_non_decision_popups: none ({}); "
                         "apply_production_plan: assignments? (dict {line_or_eq: total_factories}) OR use_calculator? (bool), target_days? (int), priority_weights? (dict); "
@@ -762,13 +762,21 @@ _PROMPT_BY_NAME = {p["name"]: p for p in PROMPT_SPECS}
 
 def _render_prompt(name, arguments=None):
     """Render structured workflow prompt messages for `prompts/get`."""
-    spec = _PROMPT_BY_NAME.get(name)
+    spec = _PROMPT_BY_NAME.get(name) if isinstance(name, str) else None
     if spec is None:
         raise ValueError(f"UNKNOWN_PROMPT:{name}")
     args = arguments if isinstance(arguments, dict) else {}
+
+    def _clean_arg(key, default):
+        val = args.get(key)
+        if val is None or isinstance(val, (bool, list, dict)):
+            return default
+        s = str(val).strip()
+        return s if s else default
+
     if name == "opening_grand_strategy":
-        tag = str(args.get("country_tag") or "your country").strip()
-        goal = str(args.get("goal") or "multi-year strategic build-up and favorable war readiness").strip()
+        tag = _clean_arg("country_tag", "your country")
+        goal = _clean_arg("goal", "multi-year strategic build-up and favorable war readiness")
         text = (
             f"Run the Opening Grand Strategy Audit for {tag} (goal: {goal}):\n"
             "1. Read `hoi4://briefing/latest` (or `hoi4_briefing(section='all')`) and `hoi4://world/opening` to benchmark stronger neighbors and spirits.\n"
@@ -778,8 +786,8 @@ def _render_prompt(name, arguments=None):
             "5. Resolve all setup gates (research slots, focus, civs, mils, `hoi4_macro(macro='organize_command_hierarchy')`, and `hoi4_memory(action='add_note')` for key reminders) before advancing time."
         )
     elif name == "wartime_frontline_audit":
-        enemy = str(args.get("enemy_tag") or "active war opponents").strip()
-        scope = str(args.get("theater") or "war").strip()
+        enemy = _clean_arg("enemy_tag", "active war opponents")
+        scope = _clean_arg("theater", "war").lower()
         if scope not in theater_map.VALID_SCOPES:
             scope = "war"
         text = (
@@ -790,7 +798,7 @@ def _render_prompt(name, arguments=None):
             "4. Keep reserve/training armies separate from real-enemy frontlines, verify `divisions_without_orders` is empty, and record tactical theater notes in `hoi4_memory`."
         )
     elif name == "logistics_and_deficit_triage":
-        eq = str(args.get("focus_equipment") or "highest-deficit equipment").strip()
+        eq = _clean_arg("focus_equipment", "highest-deficit equipment")
         text = (
             f"Run Logistics & Equipment Deficit Triage (focus: {eq}):\n"
             "1. Read `hoi4_observe_digest(detail='delta')` (or `hoi4://digest/delta`) for `equipment_deficits`, `resource_deficits`, `frontline_supply_overload`, and `idle_mil_factories`.\n"
@@ -799,8 +807,8 @@ def _render_prompt(name, arguments=None):
             "4. Reallocate military factories with `production.assign(parameter=line, secondary=NEW_TOTAL)` in one clean pass per line (never thrash repeatedly), import missing resources via `trade.import`, and save supply priorities via `hoi4_memory`."
         )
     else:
-        err = str(args.get("error_code") or "active loop_warning").strip()
-        op = str(args.get("operation") or "failing action").strip()
+        err = _clean_arg("error_code", "active loop_warning")
+        op = _clean_arg("operation", "failing action")
         text = (
             f"Execute Loop Recovery Critique for `{err}` on `{op}`:\n"
             "1. STOP repeating the identical operation/parameters immediately.\n"

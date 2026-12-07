@@ -1,22 +1,26 @@
 """Unified zero-self-deception verification gate for HOI4-Agent-Bridge.
 
-Runs every real offline check in one deterministic command:
+Runs every real offline check in one deterministic command (8 offline / 11 with `--build`):
 1. Legacy & non-vision project contract (`tools/check_project.py`)
-2. 1.20.1.0 cross-module consistency (151 C opcodes, 25 calculators, 9 macros, 12 MCP tools)
-3. Full `unittest discover -s test/modules/agent_bridge -p "test_*.py"` (zero file skips!)
-4. All 19 top-level `test/test_*.py` contract scripts
-5. Own C/C++ source ASCII hygiene (`src/`, excluding third-party `minihook`)
-6. Documentation UTF-8 & <= 300-line hygiene (`README.md` + `docs/*.md`)
-7. Optional `--build`: MSBuild Release|x64 of `hoi4mcpagent.sln` + fresh compile & run of
-   `observation_fixture.c` (`test_observation.py --fixture <fresh.exe>`, all 22/22 real C tests)
+2. Protocol single-source-of-truth parity (`tools/gen_protocol.py --check`)
+3. 1.20.1.0 & MCP consistency (151 C opcodes, 25 calculators, 9 macros, 12 MCP tools, 0 silent except:pass)
+4. Full `unittest discover -s test/modules/agent_bridge -p "test_*.py"` (zero file skips!)
+5. All 19 top-level `test/test_*.py` contract scripts
+6. Own C/C++ source ASCII hygiene (`src/`, excluding third-party `minihook`)
+7. 1.20.1.0 RVA consolidation hygiene (`src/plugin/adapter/offsets_1201.h` + 10 `.inc` modules)
+8. Documentation UTF-8 & <= 300-line hygiene (`README.md` + `docs/*.md`)
+9. Optional `--build`: MSBuild Release|x64 (`hoi4mcpagent.sln`), fresh `observation_fixture.c` (22/22),
+   and fresh `full_unit_fixture.cpp` (17/17)
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,15 +31,63 @@ MSBUILD_DEFAULT = Path(r"C:\Program Files\Microsoft Visual Studio\2022\Community
 VCVARS_DEFAULT = Path(r"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat")
 
 
+def _find_vcvars64() -> Path | None:
+    """Locate vcvars64.bat across VS 2022/2019 Community, Professional, Enterprise, BuildTools, or vswhere."""
+    for year in ("2022", "2019"):
+        for edition in ("Enterprise", "Professional", "Community", "BuildTools"):
+            cand = Path(rf"C:\Program Files\Microsoft Visual Studio\{year}\{edition}\VC\Auxiliary\Build\vcvars64.bat")
+            if cand.is_file():
+                return cand
+            cand86 = Path(rf"C:\Program Files (x86)\Microsoft Visual Studio\{year}\{edition}\VC\Auxiliary\Build\vcvars64.bat")
+            if cand86.is_file():
+                return cand86
+    vswhere = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe")
+    if vswhere.is_file():
+        try:
+            out = subprocess.check_output(
+                [str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=15,
+            ).strip()
+            if out:
+                cand = Path(out) / "VC/Auxiliary/Build/vcvars64.bat"
+                if cand.is_file():
+                    return cand
+        except Exception:
+            pass
+    return VCVARS_DEFAULT if VCVARS_DEFAULT.is_file() else None
+
+
+def _find_msbuild() -> str:
+    if shutil.which("msbuild"):
+        return "msbuild"
+    for edition in ("Enterprise", "Professional", "Community", "BuildTools"):
+        cand = Path(rf"C:\Program Files\Microsoft Visual Studio\2022\{edition}\MSBuild\Current\Bin\MSBuild.exe")
+        if cand.is_file():
+            return str(cand)
+    return str(MSBUILD_DEFAULT)
+
+
 def _run(cmd, *, cwd=ROOT, timeout=180):
     t0 = time.monotonic()
-    p = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
-    return {
-        "rc": p.returncode,
-        "elapsed_s": round(time.monotonic() - t0, 2),
-        "stdout": p.stdout,
-        "stderr": p.stderr,
-    }
+    env = dict(os.environ, PYTHONUTF8="1")
+    try:
+        p = subprocess.run(cmd, cwd=str(cwd), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        return {
+            "rc": p.returncode,
+            "elapsed_s": round(time.monotonic() - t0, 2),
+            "stdout": p.stdout,
+            "stderr": p.stderr,
+        }
+    except subprocess.TimeoutExpired as exc:
+        return {
+            "rc": 124,
+            "elapsed_s": round(time.monotonic() - t0, 2),
+            "stdout": (exc.stdout or "") if isinstance(exc.stdout, str) else "",
+            "stderr": f"TIMEOUT_EXPIRED ({timeout}s)",
+        }
 
 
 def check_1201_contracts() -> tuple[bool, str]:
@@ -108,14 +160,17 @@ def check_rva_1201_hygiene() -> tuple[bool, str]:
     hdr = adapter / "offsets_1201.h"
     if not hdr.is_file():
         return False, "missing src/plugin/adapter/offsets_1201.h"
-    text = hdr.read_text(encoding="ascii")
+    try:
+        text = hdr.read_text(encoding="ascii")
+    except UnicodeDecodeError as exc:
+        return False, f"non_ascii_offsets_1201:{exc}"
     entries = re.findall(r"^\s*static\s+const\s+unsigned\s+(kRva1201_[A-Za-z0-9_]+)\s*=\s*(0x[0-9A-Fa-f]+)u\s*;", text, re.MULTILINE)
     if len(entries) < 200:
         return False, f"unexpectedly_few_offsets={len(entries)}"
     names = [n for n, _ in entries]
-    vals = [v.lower() for _, v in entries]
+    vals = [int(v, 16) for _, v in entries]
     dup_names = sorted({n for n in names if names.count(n) > 1})
-    dup_vals = sorted({v for v in vals if vals.count(v) > 1})
+    dup_vals = sorted({hex(v) for v in vals if vals.count(v) > 1})
     if dup_names or dup_vals:
         return False, f"duplicates names={dup_names} vals={dup_vals}"
     migrated = (
@@ -130,10 +185,16 @@ def check_rva_1201_hygiene() -> tuple[bool, str]:
         "plan1_diplo_market_binding.inc",
         "plan1_navy_air_con_binding.inc",
     )
-    raw_pat = re.compile(r"g_base\s*\+\s*0x[0-9A-Fa-f]+")
+    block_comment_re = re.compile(r"/\*.*?\*/", re.DOTALL)
+    raw_pat = re.compile(r"g_base\s*\+\s*(?:\([^)]*\)\s*)*0x[0-9A-Fa-f]+|0x[0-9A-Fa-f]+u?\s*\+\s*g_base")
     raw_hits = []
     for fn in migrated:
-        code_lines = [l.split("//")[0] for l in (adapter / fn).read_text(encoding="ascii").splitlines()]
+        try:
+            raw_txt = (adapter / fn).read_text(encoding="ascii")
+        except UnicodeDecodeError as exc:
+            return False, f"non_ascii_inc:{fn}:{exc}"
+        stripped = block_comment_re.sub("", raw_txt)
+        code_lines = [l.split("//")[0] for l in stripped.splitlines()]
         hits = raw_pat.findall("\n".join(code_lines))
         if hits:
             raw_hits.append(f"{fn}:{len(hits)}")
@@ -145,10 +206,17 @@ def check_rva_1201_hygiene() -> tuple[bool, str]:
 def check_docs_hygiene() -> tuple[bool, str]:
     files = list((ROOT / "docs").glob("*.md")) + [ROOT / "README.md"]
     over = []
+    bad_enc = []
     for p in files:
-        lines = p.read_text(encoding="utf-8").splitlines()
+        try:
+            lines = p.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:
+            bad_enc.append(p.relative_to(ROOT).as_posix())
+            continue
         if len(lines) > 300:
             over.append((p.relative_to(ROOT).as_posix(), len(lines)))
+    if bad_enc:
+        return False, f"docs_not_utf8={bad_enc}"
     if over:
         return False, f"docs_over_300_lines={over}"
     return True, f"{len(files)} Markdown docs UTF-8 & <=300 lines"
@@ -193,19 +261,19 @@ def _generate_missing_adapter_stubs(fixture_src: Path, header_src: Path) -> str:
 
 
 def run_fresh_observation_fixture() -> tuple[bool, str]:
-    if not VCVARS_DEFAULT.is_file():
-        return False, f"vcvars64.bat not found at {VCVARS_DEFAULT}"
+    vcvars = _find_vcvars64()
+    if vcvars is None:
+        return False, "vcvars64.bat not found across VS 2022/2019 installations"
     with tempfile.TemporaryDirectory(prefix="hoi4_obs_fix_") as td:
         out_exe = Path(td) / "observation_fixture.exe"
         stubs_c = Path(td) / "missing_stubs.c"
-        obs_c = ROOT / "src/plugin/agent_bridge/observation.c"
         fix_c = ROOT / "test/modules/agent_bridge/observation_fixture.c"
         hdr_h = ROOT / "src/plugin/adapter/native_adapter.h"
         stubs_c.write_text(_generate_missing_adapter_stubs(fix_c, hdr_h), encoding="ascii")
         inc_a = ROOT / "src/plugin/agent_bridge"
         inc_b = ROOT / "src/plugin/adapter"
         cmd = (
-            f'cmd /d /s /c ""{VCVARS_DEFAULT}" >nul && '
+            f'cmd /d /s /c ""{vcvars}" >nul && '
             f'cl /nologo /TC /O2 /I"{inc_a}" /I"{inc_b}" "{fix_c}" "{stubs_c}" '
             f'/Fe:"{out_exe}" /Fo:"{td}\\\\" /link advapi32.lib"'
         )
@@ -221,14 +289,15 @@ def run_fresh_observation_fixture() -> tuple[bool, str]:
 
 
 def run_protocol_shape_cpp_fixture() -> tuple[bool, str]:
-    if not VCVARS_DEFAULT.is_file():
-        return False, f"vcvars64.bat not found at {VCVARS_DEFAULT}"
+    vcvars = _find_vcvars64()
+    if vcvars is None:
+        return False, "vcvars64.bat not found across VS 2022/2019 installations"
     with tempfile.TemporaryDirectory(prefix="hoi4_unit_fix_") as td:
         out_exe = Path(td) / "full_unit_fixture.exe"
         fix_cpp = ROOT / "test/modules/agent_bridge/full_unit_fixture.cpp"
         inc_a = ROOT / "src/plugin/agent_bridge"
         cmd = (
-            f'cmd /d /s /c ""{VCVARS_DEFAULT}" >nul && '
+            f'cmd /d /s /c ""{vcvars}" >nul && '
             f'cl /nologo /EHsc /O2 /DFULL_UNIT_SOURCE_AVAILABLE /I"{inc_a}" "{fix_cpp}" '
             f'/Fe:"{out_exe}" /Fo:"{td}\\\\"'
         )
@@ -242,8 +311,14 @@ def run_protocol_shape_cpp_fixture() -> tuple[bool, str]:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     parser = argparse.ArgumentParser(description="Run full HOI4-Agent-Bridge verification suite.")
-    parser.add_argument("--build", action="store_true", help="Also run MSBuild Release|x64 and fresh native observation_fixture.c test")
+    parser.add_argument("--build", action="store_true", help="Also run MSBuild Release|x64 and fresh native C/C++ fixture tests")
     args = parser.parse_args()
 
     results = []
@@ -313,10 +388,10 @@ def main() -> int:
     ok_d, det_d = check_docs_hygiene()
     record("docs_hygiene", ok_d, det_d)
 
-    # 7. Optional native MSBuild + fresh C fixture compile/test
+    # 7. Optional native MSBuild + fresh C/C++ fixture compile/test
     if args.build:
-        msbuild = MSBUILD_DEFAULT if MSBUILD_DEFAULT.is_file() else Path("msbuild")
-        mb = _run([str(msbuild), str(ROOT / "hoi4mcpagent.sln"), "/p:Configuration=Release", "/p:Platform=x64", "/m", "/nologo", "/v:minimal"], timeout=180)
+        msbuild = _find_msbuild()
+        mb = _run([msbuild, str(ROOT / "hoi4mcpagent.sln"), "/p:Configuration=Release", "/p:Platform=x64", "/m", "/nologo", "/v:minimal"], timeout=180)
         ok_mb = mb["rc"] == 0 and (ROOT / "build/Release/version.dll").is_file() and (ROOT / "build/Release/hoi4mcpagent.dll").is_file()
         record("msbuild_release_x64", ok_mb, f"rc={mb['rc']} ({mb['elapsed_s']}s)" + ("" if ok_mb else f" {(mb['stdout'] + mb['stderr'])[-260:].strip()}"))
 

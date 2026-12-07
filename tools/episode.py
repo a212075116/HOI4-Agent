@@ -803,10 +803,13 @@ def validate_decision(state,decision):
             raise ValueError("CONSTRUCTION_CANCEL_NOT_ELIGIBLE")
     if "attention" in decision and operation!="time.wait":raise ValueError("ATTENTION_ONLY_FOR_TIME_WAIT")
     if operation in ('peace.select_take_state','peace.select_puppet','peace.select_action','peace.submit','peace.done','peace.pass'):
-        peace=state.get('politics',{}).get('peace',{});context=peace.get('context',{})
-        if ('unit' in decision or peace.get('available') is not True or peace.get('pending') is not True or peace.get('complete') is not True or
-            peace.get('capability_catalog_version')!=1 or operation not in peace.get('supported_actions',[]) or peace.get('can_act') is not True or
-            ('round' in peace and (type(peace.get('round')) is not int or peace.get('round')<0)) or
+        peace=state.get('politics',{}).get('peace',{}) if isinstance(state.get('politics'),dict) else {}
+        context=peace.get('context',{}) if isinstance(peace,dict) else {}
+        if ('unit' in decision or not isinstance(peace,dict) or not isinstance(context,dict) or
+            peace.get('available') is not True or peace.get('pending') is not True or peace.get('complete') is not True or
+            type(peace.get('capability_catalog_version')) is not int or peace.get('capability_catalog_version')!=1 or
+            operation not in (peace.get('supported_actions') or []) or peace.get('can_act') is not True or
+            type(peace.get('round')) is not int or peace.get('round')<0 or
             any(context.get(k)!=snapshot.get(k) for k in ('session','world','action_revision'))):raise ValueError('PEACE_CURRENT_QUOTE_REQUIRED')
         if operation in ('peace.select_take_state','peace.select_puppet'):
             opt_kind='puppet' if operation=='peace.select_puppet' else 'take_state'
@@ -814,17 +817,18 @@ def validate_decision(state,decision):
             if (not 1<=parameter<=32767 or not 1<=secondary<=100000 or len(rows)!=1 or rows[0].get('selectable') is not True or rows[0].get('already_selected') is not False or
                 type(rows[0].get('price')) is not int or type(peace.get('score_available')) is not int or not 0<=rows[0]['price']<=peace['score_available']):raise ValueError('PEACE_OPTION_NOT_CURRENT_OR_ELIGIBLE')
         elif operation=='peace.select_action':
-            if parameter<=0 or not 0<=secondary<=4:raise ValueError('PEACE_OPTION_NOT_CURRENT_OR_ELIGIBLE')
+            if not 1<=parameter<=0x1ffff or not 0<=secondary<=4:raise ValueError('PEACE_OPTION_NOT_CURRENT_OR_ELIGIBLE')
             if parameter&0x10000:
                 st_idx=parameter&0xffff
                 srow=next((s for s in (peace.get('staged_actions') or []) if isinstance(s,dict) and s.get('staged_index')==st_idx),None)
-                if not srow or srow.get('can_stackables') is not True:raise ValueError('PEACE_OPTION_NOT_CURRENT_OR_ELIGIBLE')
+                if not srow or srow.get('can_stackables') is not True or secondary<=0:raise ValueError('PEACE_OPTION_NOT_CURRENT_OR_ELIGIBLE')
             else:
                 orow=next((x for x in (peace.get('options') or []) if isinstance(x,dict) and x.get('option_index')==parameter),None)
                 if not orow or orow.get('selectable') is not True or orow.get('already_selected') is not False:raise ValueError('PEACE_OPTION_NOT_CURRENT_OR_ELIGIBLE')
                 if secondary>0 and orow.get('can_stackables') is not True:raise ValueError('PEACE_OPTION_NOT_CURRENT_OR_ELIGIBLE')
+                if type(orow.get('price')) is int and type(peace.get('score_available')) is int and not 0<=orow['price']<=peace['score_available']:raise ValueError('PEACE_OPTION_NOT_CURRENT_OR_ELIGIBLE')
         elif operation=='peace.pass':
-            if parameter or secondary:raise ValueError('PEACE_STEP_NOT_AVAILABLE')
+            if parameter or secondary or peace.get('selected_count',0)!=0 or peace.get('can_pass') is False:raise ValueError('PEACE_STEP_NOT_AVAILABLE')
         elif parameter or secondary or peace.get('can_submit' if operation=='peace.submit' else 'can_done') is not True:raise ValueError('PEACE_STEP_NOT_AVAILABLE')
     if operation=='supply.set_motorization':
         catalog=state.get('military',{}).get('supply_nodes',{});row=next((x for x in catalog.get('nodes',[])if x.get('province')==parameter),None)

@@ -211,14 +211,25 @@ class Hoi4McpRuntime:
         self._diag_warnings = []
 
     def _record_diag(self, context, exc):
-        """Record a non-fatal helper exception without ever writing to MCP stdout."""
+        """Record a non-fatal helper exception without ever writing to MCP stdout or raising."""
         entry = {"context": str(context), "type": type(exc).__name__, "error": str(exc)[:240]}
         self._diag_warnings.append(entry)
         if len(self._diag_warnings) > 50:
             del self._diag_warnings[:-50]
         if os.environ.get("HOI4_MCP_DEBUG", "").strip().lower() in ("1", "true", "yes", "on"):
-            sys.stderr.write(f"[hoi4-mcp-diag] {entry['context']}: {entry['type']}: {entry['error']}\n")
-            sys.stderr.flush()
+            line = f"[hoi4-mcp-diag] {entry['context']}: {entry['type']}: {entry['error']}\n"
+            try:
+                err_stream = sys.stderr
+                if err_stream is None:
+                    return
+                try:
+                    err_stream.write(line)
+                except UnicodeEncodeError:
+                    enc = getattr(err_stream, "encoding", None) or "ascii"
+                    err_stream.write(line.encode(enc, errors="replace").decode(enc, errors="replace"))
+                err_stream.flush()
+            except Exception:
+                return
 
     def recent_diagnostics(self, limit=20):
         """Return recent bounded non-fatal diagnostic entries captured by this runtime."""
@@ -245,6 +256,11 @@ class Hoi4McpRuntime:
         self.prev_digest_state = None
         self._pid_ctime = None
         self._last_allowed_ops = None
+        self.last_stop_code = None
+        self.last_native_failure = None
+        self.last_resynced_on_error = False
+        self.last_stale_context = None
+        self._last_wait_meta = {}
         self.loop_detector = LoopDetector()
         self.memory = campaign_memory.CampaignMemory()
 
@@ -1145,6 +1161,11 @@ class Hoi4McpRuntime:
         brief_info = self._maybe_briefing(session, force=True)
         self.prev_digest_state = copy.deepcopy(session.state)
         self.last_stop_code = None
+        self.last_native_failure = None
+        self.last_resynced_on_error = False
+        self.last_stale_context = None
+        self._last_wait_meta = {}
+        self._diag_warnings = []
         self._last_allowed_ops = None
         digest = self._build_digest(session, full_refresh=True, max_candidates=16, slim=True)
         info = self._session_info(session, digest)
@@ -1470,8 +1491,14 @@ class Hoi4McpRuntime:
             raise ValueError("CONFLICTING_ATTENTION_AND_PRESET")
         if raw.get("attention_preset") is not None and raw["operation"] not in ("time.wait", "time.advance"):
             raise ValueError("ATTENTION_PRESET_ONLY_FOR_TIME_WAIT")
-        if (raw.get("civs") is not None or raw.get("amount") is not None) and raw["operation"] != "market.purchase":
+        if raw.get("civs") is not None and raw["operation"] != "market.purchase":
             raise ValueError("MARKET_HELPERS_ONLY_FOR_MARKET_PURCHASE")
+        if raw.get("amount") is not None and raw["operation"] not in ("market.purchase", "market.sell"):
+            raise ValueError("MARKET_HELPERS_ONLY_FOR_MARKET_PURCHASE")
+        if raw.get("amount") is not None and raw["operation"] == "market.sell":
+            amt = raw.get("amount")
+            if type(amt) is not int or not (1 <= amt <= 0xFFFFFF):
+                raise ValueError("MARKET_SELL_AMOUNT_OUT_OF_RANGE")
 
     def _normalize_decision_with_aliases(self, raw, snap):
         self._precheck_raw_decision(raw)

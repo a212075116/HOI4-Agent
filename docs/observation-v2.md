@@ -50,7 +50,7 @@ M1尚未完成：真实战局身份与卸载仍缺；隔离部署和重复载入
 
 ```powershell
 python test/modules/agent_bridge/run_observation_tests.py
-python test/modules/agent_bridge/run_player_country_tests.py --image "D:/SteamLibrary/steamapps/common/Hearts of Iron IV/hoi4.exe" --output test/reports/player_country
+python test/modules/agent_bridge/run_player_country_tests.py --image "<HOI4_GAME_DIR>/hoi4.exe" --output test/reports/player_country
 ```
 
 第一条仅编译/运行合成发布器与IPC。第二条只映射当前已知PE的字节和合成GS，实际getter机器码不执行。

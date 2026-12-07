@@ -16,8 +16,30 @@ SPEC_PATH = ROOT / "protocol" / "operations.json"
 OUT_HEADER = ROOT / "src" / "plugin" / "agent_bridge" / "opcodes_gen.h"
 
 
+ALLOWED_ROW_KEYS = frozenset({
+    "opcode",
+    "c_macro",
+    "name",
+    "episode_allowed",
+    "unit_op",
+    "legacy_v1_allowed",
+    "requires_initial_revision",
+    "terminal_in_batch",
+    "revision_recoverable",
+    "option_receipt_field",
+})
+BOOL_ROW_KEYS = (
+    "episode_allowed",
+    "unit_op",
+    "legacy_v1_allowed",
+    "requires_initial_revision",
+    "terminal_in_batch",
+    "revision_recoverable",
+)
+
+
 def validate_spec(data: dict) -> list[dict]:
-    if not isinstance(data, dict) or data.get("schema") != 1:
+    if not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1:
         raise ValueError("PROTOCOL_SCHEMA_MUST_BE_1")
     ops = data.get("operations")
     if not isinstance(ops, list) or not ops:
@@ -28,6 +50,12 @@ def validate_spec(data: dict) -> list[dict]:
     for row in ops:
         if not isinstance(row, dict):
             raise ValueError("OPERATION_ROW_MUST_BE_OBJECT")
+        unknown_keys = sorted(set(row) - ALLOWED_ROW_KEYS)
+        if unknown_keys:
+            raise ValueError(f"UNKNOWN_ROW_KEYS:{unknown_keys}")
+        for bkey in BOOL_ROW_KEYS:
+            if bkey in row and type(row[bkey]) is not bool:
+                raise ValueError(f"NON_BOOL_FLAG:{bkey}:{row.get('name') or row.get('c_macro')}")
         code = row.get("opcode")
         macro = row.get("c_macro")
         name = row.get("name")
@@ -42,14 +70,14 @@ def validate_spec(data: dict) -> list[dict]:
         seen_codes.add(code)
         seen_macros.add(macro)
         if name is not None:
-            if not isinstance(name, str) or "." not in name or not re.fullmatch(r"[a-z0-9_.]+", name):
+            if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*", name):
                 raise ValueError(f"INVALID_OP_NAME:{name}")
             if name in seen_names:
                 raise ValueError(f"DUPLICATE_OP_NAME:{name}")
             seen_names.add(name)
-        if row.get("unit_op") and row.get("revision_recoverable"):
+        if row.get("unit_op") is True and row.get("revision_recoverable") is True:
             raise ValueError(f"UNIT_OP_CANNOT_BE_REVISION_RECOVERABLE:{name or macro}")
-        if row.get("legacy_v1_allowed") and not row.get("unit_op"):
+        if row.get("legacy_v1_allowed") is True and row.get("unit_op") is not True:
             raise ValueError(f"LEGACY_V1_ONLY_FOR_UNIT_OP:{name or macro}")
         orf = row.get("option_receipt_field")
         if orf is not None:
@@ -72,8 +100,8 @@ def render_c_header(ops: list[dict]) -> str:
     for row in ops:
         lines.append(f"#define {row['c_macro']} {int(row['opcode'])}u")
     lines.append("")
-    unit_macros = [row["c_macro"] for row in ops if row.get("unit_op")]
-    v2_only_macros = [row["c_macro"] for row in ops if row.get("unit_op") and not row.get("legacy_v1_allowed")]
+    unit_macros = [row["c_macro"] for row in ops if row.get("unit_op") is True]
+    v2_only_macros = [row["c_macro"] for row in ops if row.get("unit_op") is True and row.get("legacy_v1_allowed") is not True]
 
     lines.append("static int AaMilitaryOperation(unsigned operation) {")
     lines.append("    switch (operation) {")

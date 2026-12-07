@@ -45,7 +45,7 @@ bool MarketAid1201Ready() {
     if (!ResearchType(vt, ".?AVCMarketAccessRightsRelation@NInternationalMarket@@") || vt != 0x2a9fbb8u) return false;
     if (!ResearchType(vt, ".?AVCIncomingLendLeaseAction@@") || vt != 0x2a4fb10u) return false;
     const DWORD funcs[] = {
-        0x1184f20u, 0x1185330u, 0x1185fe0u, kRva1201_MarketAccessActionCtor, kRva1201_LendLeaseTempCtor, kRva1201_LendLeaseTempClone, kRva1201_LendLeaseTempSetFlag,
+        kRva1201_DiploImproveRelationsActionCtor, kRva1201_DiploMilitaryAccessActionCtor, kRva1201_DiploSendAttacheActionCtor, kRva1201_MarketAccessActionCtor, kRva1201_LendLeaseTempCtor, kRva1201_LendLeaseTempClone, kRva1201_LendLeaseTempSetFlag,
         kRva1201_DiploActionIsAvailable, kRva1201_DiploActionEvalScore, kRva1201_DiploActionWillAccept, kRva1201_DiploWrapActionToCmd, 0x11c5c70u, kRva1201_CountryGetOpinion, kRva1201_OperatorNew,
         kRva1201_StringArrayDtor, kRva1201_OperatorDelete
     };
@@ -342,7 +342,7 @@ int DiplomacyChange1201(unsigned targetId, bool start) {
     if (!targetId || !NativeAdapter_TimeCanControl() || !MarketAid1201Ready() || !ResearchCurrent(own)) return 0;
     bool active = false;
     if (!Dip1201HasImprove(own, targetId, active) || active == start) return 0;
-    void* act = Dip1201BuildSimpleAction(own, targetId, 0x1184f20u, 0x2a0d6e0u, 0x2cd7u, 1, start);
+    void* act = Dip1201BuildSimpleAction(own, targetId, kRva1201_DiploImproveRelationsActionCtor, 0x2a0d6e0u, 0x2cd7u, 1, start);
     if (!act) return 0;
     bool canPerform = false, willAcc = false;
     int sc = 0;
@@ -369,7 +369,7 @@ int MilitaryAccessRequest1201(unsigned targetId) {
     if (!targetId || !NativeAdapter_TimeCanControl() || !MarketAid1201Ready() || !ResearchCurrent(own)) return 0;
     bool hasAcc = false;
     if (!Dip1201HasMilAccess(own, targetId, hasAcc) || hasAcc) return 0;
-    void* act = Dip1201BuildSimpleAction(own, targetId, 0x1185330u, 0x2a0ce00u, 0x2934u, 0, true);
+    void* act = Dip1201BuildSimpleAction(own, targetId, kRva1201_DiploMilitaryAccessActionCtor, 0x2a0ce00u, 0x2934u, 0, true);
     if (!act) return 0;
     bool canPerform = false, willAcc = false;
     int sc = 0;
@@ -390,7 +390,7 @@ int MilitaryAccessConfirmed1201(unsigned targetId) {
     bool hasAcc = false;
     if (Dip1201HasMilAccess(own, targetId, hasAcc) && hasAcc) return 1;
     if (WarCountry(own, targetId, tgtObj) && Dip1201QueuedOnTarget(tgtObj, 0x2a0ce00u, 0x2934u, own.country, targetId)) return 1;
-    void* act = Dip1201BuildSimpleAction(own, targetId, 0x1185330u, 0x2a0ce00u, 0x2934u, 0, true);
+    void* act = Dip1201BuildSimpleAction(own, targetId, kRva1201_DiploMilitaryAccessActionCtor, 0x2a0ce00u, 0x2934u, 0, true);
     if (act) {
         bool canP = false, willA = false;
         int sc = 0;
@@ -408,7 +408,7 @@ static int DiplomacySendAttache(unsigned targetId, unsigned modeFlag) {
     bool send = (modeFlag == 0);
     bool hasAtt = false;
     if (!Dip1201HasAttache(own, targetId, hasAtt) || hasAtt == send) return 0;
-    void* act = Dip1201BuildSimpleAction(own, targetId, 0x1185fe0u, 0x2a0d918u, 0x38d9u, 1, send);
+    void* act = Dip1201BuildSimpleAction(own, targetId, kRva1201_DiploSendAttacheActionCtor, 0x2a0d918u, 0x38d9u, 1, send);
     if (!act) return 0;
     bool canPerform = false, willAcc = false;
     int sc = 0;
@@ -431,7 +431,7 @@ static int DiplomacySendAttacheConfirmed(unsigned targetId, unsigned modeFlag) {
     bool hasAtt = false;
     if (Dip1201HasAttache(own, targetId, hasAtt) && hasAtt == send) return 1;
     if (send && WarCountry(own, targetId, tgtObj) && Dip1201QueuedOnTarget(tgtObj, 0x2a0d918u, 0x38d9u, own.country, targetId)) return 1;
-    void* act = Dip1201BuildSimpleAction(own, targetId, 0x1185fe0u, 0x2a0d918u, 0x38d9u, 1, send);
+    void* act = Dip1201BuildSimpleAction(own, targetId, kRva1201_DiploSendAttacheActionCtor, 0x2a0d918u, 0x38d9u, 1, send);
     if (act) {
         bool canP = false, willA = false;
         int sc = 0;
@@ -745,7 +745,7 @@ static bool MarketJson(const char* path, uint64_t world, uint64_t revision) {
         int sc = 0;
         long long ppCost = 0, cpCost = 0;
         if (!hasAtt) {
-            void* act = Dip1201BuildSimpleAction(own, oc.id, 0x1185fe0u, 0x2a0d918u, 0x38d9u, 1, true);
+            void* act = Dip1201BuildSimpleAction(own, oc.id, kRva1201_DiploSendAttacheActionCtor, 0x2a0d918u, 0x38d9u, 1, true);
             if (act) {
                 Dip1201EvalAction(act, canSend, willAcc, sc);
                 if (canSend) {

@@ -108,6 +108,9 @@ static const unsigned kRva1201_ParaCreateSourceCmdCtor = 0x18ce210u;
 static const unsigned kRva1201_ParaAddTargetCmdCtor = 0x18ce3f0u;
 
 // International Market & Diplomatic Aid (market_and_aid_binding.inc)
+static const unsigned kRva1201_DiploImproveRelationsActionCtor = 0x1184f20u;
+static const unsigned kRva1201_DiploMilitaryAccessActionCtor = 0x1185330u;
+static const unsigned kRva1201_DiploSendAttacheActionCtor = 0x1185fe0u;
 static const unsigned kRva1201_DiploActionEvalScore = 0x1195040u;
 static const unsigned kRva1201_DiploActionWillAccept = 0x118b180u;
 static const unsigned kRva1201_MilAccessRelationVtblA = 0x29e1ad8u;
@@ -199,6 +202,17 @@ static const unsigned kRva1201_MioSetPolicyCmdCreate = 0xe27b00u;
 
 // Plan 1 Diplomacy, Volunteers, Market Sell & Spymaster (plan1_diplo_market_binding.inc)
 static const unsigned kRva1201_DiploWrapActionToCmd = 0x118c9f0u;
+static const unsigned kRva1201_FactionOfferJoinActionCtor = 0x169cc20u;
+static const unsigned kRva1201_FactionJoinActionCtor = 0x169c880u;
+static const unsigned kRva1201_FactionLeaveActionCtor = 0x169cae0u;
+static const unsigned kRva1201_FactionKickActionCtor = 0x169c9c0u;
+static const unsigned kRva1201_FactionCreateActionCtor = 0x169c600u;
+static const unsigned kRva1201_FactionDismantleActionCtor = 0x169c750u;
+static const unsigned kRva1201_FactionAssumeLeadActionCtor = 0x169c4b0u;
+static const unsigned kRva1201_DiploGuaranteeActionCtor = 0x1184d90u;
+static const unsigned kRva1201_DiploNonAggressionActionCtor = 0x11854b0u;
+static const unsigned kRva1201_DiploRequestDockingActionCtor = 0x1b36870u;
+static const unsigned kRva1201_DiploOfferDockingActionCtor = 0x1b369a0u;
 static const unsigned kRva1201_VolGetMaxDivisions = 0x15bf070u;
 static const unsigned kRva1201_VolGetSentCount = 0x7227d0u;
 static const unsigned kRva1201_VolUnitIsEligible = 0x11c4d30u;

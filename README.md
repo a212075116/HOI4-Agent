@@ -81,10 +81,10 @@ AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI
 # 编译 Release x64（产物输出至本仓库 build/Release/，不触碰游戏目录）
 msbuild hoi4mcpagent.sln /p:Configuration=Release /p:Platform=x64
 
-# 一键运行全部离线校验（check_project 429 项 + 1.20.1.0/MCP 契约 + 全部 739+ 单元测试 + 19 项顶层契约测试 + ASCII/文档规范）
+# 一键运行全部离线校验（check_project 429 项 + 协议 SSOT + 1.20.1.0/MCP 契约 + 全部 742+ 单元测试 + 19 项顶层契约测试 + ASCII/RVA/文档规范）
 python tools/verify_all.py
 
-# 如需连同 MSBuild Release x64 编译及原生 C 夹具一并验证：
+# 如需连同 MSBuild Release x64 编译及原生 C/C++ 夹具一并验证（共 11 项门禁）：
 python tools/verify_all.py --build
 ```
 
@@ -138,7 +138,7 @@ args = ["<REPO_ROOT>\\tools\\mcp_server.py"]
 - **已验证实机证据**：
   - **HOI4 `1.20.1.0` 全 DLC 真机（CHI）**：通过 Stdio MCP Server 连续多轮游玩至 **`1937-10-20`**，完整跑通裁编精简（85→45 满装师）、`visible_enemy_divisions` 空城闪击（10 天打投鲁系 SND、收编两广 GDC、打投冀察 HBC 及多轮和会）、将领特质学习、全 DLC 19 类原生写操作复核，并转入抗战防线微操与战时经济切换。
   - **HOI4 `1.19.4.2` 隔离实机（GER）**：通过独立 HTTP 驱动连续完成 **500 次有效行动 / 15,374 游戏小时**，打赢奥地利战争、完成多轮和会并开启第二场对捷克战争。
-  - **自动化回归**：离线单测 **715+ 项**、项目静态不变量 **429/429** 通过。
+  - **自动化回归**：离线单测 **742+ 项**、顶层契约脚本 **19/19**、项目静态不变量 **429/429** 通过。
 - **尚未宣称完成的边界**：
   - 尚未宣称完整二战全球多大国终局通关或海空大规模协同会战全覆盖；
   - 返回主菜单完全卸载重开的生命周期仍未全部验收；
@@ -152,18 +152,22 @@ args = ["<REPO_ROOT>\\tools\\mcp_server.py"]
 ```text
 HOI4-Agent/
 ├─ hoi4mcpagent.sln        # Visual Studio 2022 解决方案（编译 version.dll 与 hoi4mcpagent.dll）
+├─ protocol/
+│  └─ operations.json      # 1..151 操作码单一真相源（自动生成 C 头文件并驱动 Python 侧）
 ├─ src/
 │  ├─ carrier/             # version.dll 代理加载载体源码
-│  └─ plugin/              # hoi4mcpagent.dll：agent_bridge 协议层 + adapter 游戏适配层 + 第三方 MinHook
+│  └─ plugin/              # hoi4mcpagent.dll：agent_bridge 协议层 (opcodes_gen.h) + adapter 适配层 (offsets_1201.h) + MinHook
 ├─ tools/
-│  ├─ mcp_server.py        # Stdio MCP Server（12 工具 / 8 资源 / 4 提示词）
+│  ├─ mcp_server.py        # Stdio MCP Server 主入口（配合 mcp_schemas / mcp_fast_batch / mcp_wait_loop）
 │  ├─ mcp_macros.py        # 9 个确定性无作弊战术宏
 │  ├─ hoi4_calculators.py  # 25 项纯运行时数学计算器路由与各专题计算器模块
 │  ├─ state_digest.py      # 分层状态摘要（slim/delta）与战时前线表
 │  ├─ strategic_planner.py # 双节拍战略规划、focus_queue、guarded_states / lure_states
+│  ├─ gen_protocol.py      # 协议单一真相源校验与 C 头文件生成器（配合 op_registry.py）
+│  ├─ verify_all.py        # 统一 11 项工程验证门禁脚本
 │  ├─ deploy_real_game.py  # 真机安全备份、部署与一键 --restore 回滚脚本
 │  └─ watch_llm_play.py    # 独立 OpenAI-Compatible API 闭环驱动与观战脚本
-├─ test/modules/agent_bridge/ # 715+ 离线单元测试与原生夹具测试
+├─ test/modules/agent_bridge/ # 742+ 离线单元测试与原生 C/C++ 夹具测试
 ├─ bindings/               # 按映像 SHA-256 隔离的运行时符号配置表
 ├─ docs/                   # 架构、MCP 指南、路线图与各子系统验收文档（每篇 <=300 行）
 ├─ bridge_project.json     # 机器可读的禁视觉/安全边界与能力声明

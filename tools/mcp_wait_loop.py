@@ -162,6 +162,10 @@ def try_auto_resolve_wait_interruptions(runtime, session, *, allow_flavor=True):
     intr_mask = int(intr.get("reason_mask") or 0)
     if intr_code == "PEACE_REQUIRED":
         return False, extra_steps
+    # Never run auto-steps when a non-resumable attention bit fired (research/combat/low_org/unit_lost/territory_loss);
+    # running an extra step would replace session.state and wipe session.state["interruption"].
+    if intr_code == "ATTENTION_REQUIRED" and (intr_mask & (1 | 8 | 16 | 32 | 64)):
+        return False, extra_steps
 
     if allow_flavor:
         ev_dom = st.get("events") if isinstance(st.get("events"), dict) else {}
@@ -170,7 +174,7 @@ def try_auto_resolve_wait_interruptions(runtime, session, *, allow_flavor=True):
 
         flavor_choices = []
         for e in pending_evs:
-            is_flav, opt_idx = is_pure_flavor_event(e)
+            is_flav, opt_idx = runtime._is_pure_flavor_event(e)
             if not is_flav:
                 return False, extra_steps
             flavor_choices.append((e["id"], opt_idx, str(e.get("title") or "")))
@@ -206,7 +210,7 @@ def try_auto_resolve_wait_interruptions(runtime, session, *, allow_flavor=True):
         if ev_dom2.get("dismiss_popup_available") is True and "events.dismiss_popup" in cur_allowed2:
             seen_pids = set()
             for p in (ev_dom2.get("popups") or []):
-                if not is_auto_dismissible_popup(p):
+                if not runtime._is_auto_dismissible_popup(p):
                     if isinstance(p, dict) and p.get("can_accept") is True:
                         return False, extra_steps
                     continue
@@ -268,7 +272,7 @@ def try_auto_resolve_wait_interruptions(runtime, session, *, allow_flavor=True):
                 }
                 sc, c_steps, rej = runtime._step_payload_once(session, {"turn": session.record["actions"] + 1, "decision": dec})
                 extra_steps.extend(c_steps)
-                if sc is not None or rej is not None:
+                if rej is not None:
                     return False, extra_steps
                 cur_q_now = ((session.state.get("strategic_plan") or {}).get("current_plan") or {}).get("focus_queue")
                 if isinstance(cur_q_now, list) and cur_q_now:
@@ -282,6 +286,8 @@ def try_auto_resolve_wait_interruptions(runtime, session, *, allow_flavor=True):
                     "focus": int(matched["focus"]),
                     "key": matched.get("name") or head_q,
                 })
+                if sc is not None:
+                    return False, extra_steps
             else:
                 runtime._last_wait_meta["focus_queue_blocked"] = {"head": head_q, "reason": "NOT_CURRENTLY_SELECTABLE"}
                 return False, extra_steps

@@ -31,7 +31,7 @@ getter总长287字节，由3个连续异常展开分片组成。不能只用首�
 ## 复现
 
 ```powershell
-python tools/research_player_country.py --image "D:/SteamLibrary/steamapps/common/Hearts of Iron IV/hoi4.exe" --symbols bindings/7dc947be34970da1e1c787bcddbe7f62b610ff258aebf8f06aa8b348f3a031d5.symbols --output test/reports/country-witness.json
+python tools/research_player_country.py --image "<HOI4_GAME_DIR>/hoi4.exe" --symbols bindings/7dc947be34970da1e1c787bcddbe7f62b610ff258aebf8f06aa8b348f3a031d5.symbols --output test/reports/country-witness.json
 ```
 
 输出记录映像SHA、RTTI、槽、完整getter哈希、返回段机器码和字段交叉校验；始终标记runtime_approved=false。

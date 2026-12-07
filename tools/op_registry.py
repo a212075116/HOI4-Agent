@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import gen_protocol
 
 ROOT = next(
     (p for p in Path(__file__).resolve().parents if (p / "protocol" / "operations.json").is_file()),
@@ -17,15 +18,12 @@ ROOT = next(
 PROTOCOL_PATH = ROOT / "protocol" / "operations.json"
 
 
-def _load_protocol() -> dict:
+def _load_protocol() -> tuple[dict, ...]:
     data = json.loads(PROTOCOL_PATH.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or data.get("schema") != 1 or not isinstance(data.get("operations"), list):
-        raise ValueError("INVALID_PROTOCOL_OPERATIONS_JSON")
-    return data
+    return tuple(gen_protocol.validate_spec(data))
 
 
-_DATA = _load_protocol()
-_OPS: tuple[dict, ...] = tuple(_DATA["operations"])
+_OPS: tuple[dict, ...] = _load_protocol()
 
 OPCODE_BY_NAME: dict[str, int] = {
     row["name"]: int(row["opcode"])

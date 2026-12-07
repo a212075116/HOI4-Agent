@@ -364,17 +364,23 @@ def _guard_feedback(state, decision, reason):
             "Pick an unassigned commander from free_candidates (or explicitly unassign first with secondary=0)."
         )
     elif reason == "ARMY_ASSIGN_UNIT_MOVING_CANCEL_FIRST":
-        tgt_army = (decision or {}).get("secondary") or 0
+        tgt_army = (decision or {}).get("secondary")
         u_id = (decision or {}).get("unit")
+        valid_uid = isinstance(u_id, str) and bool(u_id.strip())
+        valid_army = type(tgt_army) is int and tgt_army > 0
+        mil = (state.get("military") or {}) if isinstance(state, dict) else {}
+        u_row = next((u for u in (mil.get("units") or []) if isinstance(u, dict) and u.get("id") == u_id), {}) if valid_uid else {}
+        in_combat = bool((u_row.get("combat") or {}).get("memberships")) if isinstance(u_row, dict) else False
         info["hint"] = (
             "The division is moving; HOI4 refuses to regroup moving units. Use military.pull_reserve(parameter=<target_army>, unit=<id>) "
             "to auto-cancel and reassign in ONE step (or call military.cancel(unit=<id>) first; for unassigned divisions use military.army_fill)."
         )
-        info["fix"] = (
-            {"operation": "military.pull_reserve", "parameter": tgt_army, "secondary": 0, "unit": u_id}
-            if tgt_army
-            else {"operation": "military.cancel", "unit": u_id}
-        )
+        if valid_uid and not in_combat:
+            info["fix"] = (
+                {"operation": "military.pull_reserve", "parameter": tgt_army, "secondary": 0, "unit": u_id}
+                if valid_army
+                else {"operation": "military.cancel", "unit": u_id}
+            )
     elif reason == "ARMY_ASSIGN_UNIT_IN_COMBAT":
         u_id = (decision or {}).get("unit")
         mil = (state.get("military") or {})
