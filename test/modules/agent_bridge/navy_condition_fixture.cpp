@@ -1,0 +1,4 @@
+
+#define CHECK(x) do{++cases;if(!(x)){printf("NAVY_CONDITION_FAIL case=%u\n",cases);return 2;}}while(0)
+int main(){unsigned cases=0;CHECK(NavyConditionValid(100,100,100000,75,100));CHECK(NavyConditionValid(0,100,0,0,100));CHECK(!NavyConditionValid(-1,100,0,0,100));CHECK(!NavyConditionValid(100,-1,0,0,100));CHECK(!NavyConditionValid(100,100,-1,0,100));CHECK(!NavyConditionValid(100,100,100001,0,100));CHECK(!NavyConditionValid(100,100,100000,-1,100));CHECK(!NavyConditionValid(100,100,100000,101,100));CHECK(!NavyConditionValid(100,100,100000,0,99));CHECK(!NavyConditionValid(9000000000001ll,100,100000,0,100));CHECK(!NavyConditionValid(100,9000000000001ll,100000,0,100));CHECK(!NavyConditionValid(100,100,100000,0,9000000000001ll));
+printf("NAVY_CONDITION_ACTUAL_VALIDATION_OK cases=%u fixture_only=1\n",cases);return 0;}

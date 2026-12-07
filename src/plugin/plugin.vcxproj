@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{A1B2C3D4-0002-4E5F-9A8B-000000000002}</ProjectGuid>
+    <RootNamespace>hoi4mcpagent</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\$(ProjectName)\$(Configuration)\</IntDir>
+    <TargetName>hoi4mcpagent</TargetName>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;_WINDOWS;_USRDLL;CARRIER_LIBRARY="version";CARRIER_REAL="version_real";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)SDK_RVA\console;$(ProjectDir)SDK_RVA\gamedate;$(ProjectDir)SDK_RVA\hook;$(ProjectDir)SDK_RVA\minihook\include;$(ProjectDir)SDK_RVA\minihook\src;..\carrier;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>kernel32.lib;user32.lib;shell32.lib;advapi32.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;_WINDOWS;_USRDLL;CARRIER_LIBRARY="version";CARRIER_REAL="version_real";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)SDK_RVA\console;$(ProjectDir)SDK_RVA\gamedate;$(ProjectDir)SDK_RVA\hook;$(ProjectDir)SDK_RVA\minihook\include;$(ProjectDir)SDK_RVA\minihook\src;..\carrier;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <AdditionalDependencies>kernel32.lib;user32.lib;shell32.lib;advapi32.lib;bcrypt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="plugin_main.c" />
+    <ClCompile Include="agent_bridge\observation.c" />
+    <ClCompile Include="agent_bridge\frame_host.c" />
+    <ClCompile Include="adapter\native_adapter.cpp" />
+    <ClCompile Include="SDK_RVA\common\log.c" />
+    <ClCompile Include="SDK_RVA\common\native_memory.c" />
+    <ClCompile Include="SDK_RVA\console\console_cmd.c" />
+    <ClCompile Include="SDK_RVA\gamedate\gamedate.c" />
+    <ClCompile Include="SDK_RVA\hook\inline_hook.c" />
+    <ClCompile Include="SDK_RVA\minihook\src\hook.c" />
+    <ClCompile Include="SDK_RVA\minihook\src\buffer.c" />
+    <ClCompile Include="SDK_RVA\minihook\src\trampoline.c" />
+    <ClCompile Include="SDK_RVA\minihook\src\hde\hde64.c" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="SDK_RVA\common\log.h" />
+    <ClInclude Include="agent_bridge\frame_host.h" />
+    <ClInclude Include="agent_bridge\observation.h" />
+    <ClInclude Include="agent_bridge\lifecycle_diagnostic.inc" />
+    <ClInclude Include="agent_bridge\action_protocol.h" />
+    <ClInclude Include="agent_bridge\actions.inc" />
+    <ClInclude Include="adapter\time_binding.inc" />
+    <ClInclude Include="adapter\research_binding.inc" />
+    <ClInclude Include="adapter\construction_binding.inc" />
+    <ClInclude Include="adapter\production_binding.inc" />
+    <ClInclude Include="adapter\inventory_binding.inc" />
+    <ClInclude Include="adapter\focus_binding.inc" />
+    <ClInclude Include="adapter\military_binding.inc" />
+    <ClInclude Include="adapter\movement_binding.inc" />
+    <ClInclude Include="adapter\neighbor_binding.inc" />
+    <ClInclude Include="SDK_RVA\common\plugin_log.h" />
+    <ClInclude Include="SDK_RVA\common\native_memory.h" />
+    <ClInclude Include="SDK_RVA\common\native_name_view.h" />
+    <ClInclude Include="SDK_RVA\common\native_string.h" />
+    <ClInclude Include="SDK_RVA\console\console_cmd.h" />
+    <ClInclude Include="SDK_RVA\gamedate\gamedate.h" />
+    <ClInclude Include="SDK_RVA\hook\inline_hook.h" />
+    <ClInclude Include="SDK_RVA\minihook\include\MinHook.h" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

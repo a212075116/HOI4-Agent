@@ -1,0 +1,19 @@
+LIBRARY version
+EXPORTS
+    GetFileVersionInfoA=version_real.GetFileVersionInfoA @1
+    GetFileVersionInfoByHandle=version_real.GetFileVersionInfoByHandle @2
+    GetFileVersionInfoExA=version_real.GetFileVersionInfoExA @3
+    GetFileVersionInfoExW=version_real.GetFileVersionInfoExW @4
+    GetFileVersionInfoSizeA=version_real.GetFileVersionInfoSizeA @5
+    GetFileVersionInfoSizeExA=version_real.GetFileVersionInfoSizeExA @6
+    GetFileVersionInfoSizeExW=version_real.GetFileVersionInfoSizeExW @7
+    GetFileVersionInfoSizeW=version_real.GetFileVersionInfoSizeW @8
+    GetFileVersionInfoW=version_real.GetFileVersionInfoW @9
+    VerFindFileA=version_real.VerFindFileA @10
+    VerFindFileW=version_real.VerFindFileW @11
+    VerInstallFileA=version_real.VerInstallFileA @12
+    VerInstallFileW=version_real.VerInstallFileW @13
+    VerLanguageNameA=version_real.VerLanguageNameA @14
+    VerLanguageNameW=version_real.VerLanguageNameW @15
+    VerQueryValueA=version_real.VerQueryValueA @16
+    VerQueryValueW=version_real.VerQueryValueW @17

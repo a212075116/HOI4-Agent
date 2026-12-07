@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "project": "HOI4-Agent-Bridge",
+  "license": "GPL-3.0-only",
+  "third_party": [
+    {
+      "name": "MinHook",
+      "path": "src/plugin/SDK_RVA/minihook",
+      "license": "BSD-2-Clause"
+    }
+  ],
+  "release_packaging": "clean_source_only_build_from_source",
+  "ignored_local_artifacts_copied": false,
+  "reverse_engineering_dumps_included": false
+}

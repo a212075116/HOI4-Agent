@@ -1,0 +1,51 @@
+# Visual Studio 缓存与本机设置
+.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.VC.opendb
+ipch/
+
+# 构建产物
+build/
+*.obj
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.idb
+*.iobj
+*.ipdb
+
+# 逆向转储与本地检索库 (严禁入库)
+sources/
+tools/hoi4_reverse_db/
+*.i64
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+
+# Python
+__pycache__/
+*.pyc
+
+# 探针的临时输出与本机运行产物
+test/reports/*
+test/jobs/*.tmp
+
+# 本机构建、二进制、存档与日志
+src/plugin/build/
+src/carrier/build/
+*.dll
+*.exe
+*.hoi4
+*.log
+
+# 本机索引数据库与密钥文件
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+.env
+*apikey*.txt
