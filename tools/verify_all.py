@@ -29,7 +29,7 @@ VCVARS_DEFAULT = Path(r"C:\Program Files\Microsoft Visual Studio\2022\Community\
 
 def _run(cmd, *, cwd=ROOT, timeout=180):
     t0 = time.monotonic()
-    p = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, timeout=timeout)
+    p = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     return {
         "rc": p.returncode,
         "elapsed_s": round(time.monotonic() - t0, 2),
@@ -274,21 +274,32 @@ def main() -> int:
     tail = (ud["stderr"] or ud["stdout"]).strip().splitlines()
     summary_line = " | ".join(tail[-3:]) if tail else f"rc={ud['rc']}"
     record("unittest_agent_bridge", ud["rc"] == 0, f"{summary_line} ({ud['elapsed_s']}s)")
+    if ud["rc"] != 0:
+        err_blob = (ud["stderr"] or ud["stdout"] or "").strip()
+        sep_idx = err_blob.find("=" * 40)
+        snippet = err_blob[sep_idx:] if sep_idx >= 0 else err_blob[-4000:]
+        print("--- unittest_agent_bridge failure details ---")
+        print(snippet[-4000:])
+        print("--- end failure details ---")
 
     # 4. All 19 top-level test/test_*.py contract scripts
     top_files = sorted((ROOT / "test").glob("test_*.py"))
     top_bad = []
+    top_errs = []
     t0 = time.monotonic()
     for tf in top_files:
         tr = _run([sys.executable, str(tf)], timeout=30)
         if tr["rc"] != 0:
             top_bad.append(f"{tf.name}(rc={tr['rc']})")
+            top_errs.append((tf.name, (tr["stdout"] + "\n" + tr["stderr"]).strip()[-800:]))
     record(
         "top_level_contract_tests",
         not top_bad,
         f"{len(top_files) - len(top_bad)}/{len(top_files)} passed ({round(time.monotonic() - t0, 2)}s)"
         + (f" failed={top_bad}" if top_bad else ""),
     )
+    for fname, detail in top_errs:
+        print(f"--- {fname} failure ---\n{detail}\n--- end {fname} ---")
 
     # 5. C/C++ ASCII hygiene
     ok_a, det_a = check_cpp_ascii()

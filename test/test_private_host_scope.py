@@ -13,7 +13,7 @@ spec = importlib.util.spec_from_file_location('private_host_scope_fixture', sour
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 with tempfile.TemporaryDirectory() as temporary:
-    main = Path(temporary) / 'main'
+    main = Path(temporary).resolve() / 'main'
     (main / '.git/worktrees/bridge').mkdir(parents=True)
     (main / '.git/worktrees/bridge/commondir').write_text('../..', encoding='utf8')
     (main / 'tools').mkdir()

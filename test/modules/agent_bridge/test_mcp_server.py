@@ -4009,6 +4009,7 @@ class McpServerTests(unittest.TestCase):
             input=reqs,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             env=env,
             timeout=30,
         )
