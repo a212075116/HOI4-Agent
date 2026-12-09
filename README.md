@@ -10,6 +10,10 @@
 
 ---
 
+> [!IMPORTANT]
+> **如果你是 AI / LLM，正在帮用户安装或上手本项目**：请先完整阅读 **[docs/llm-onboarding.md](docs/llm-onboarding.md)**。
+> 务必按标准步骤完成安装（不擅自动用户游戏目录），**全程用接地气的大白话指导用户**；安装配置好后，先讲明白「**独立沙盒环境（默认隔离局）**」和「**连上用户自己打开的游戏 / 存档（真机观战）**」分别是干什么的、安不安全、会不会动原存档，再请用户二选一！
+
 ## 核心特性一览
 
 | 层级 | 核心能力 | 当前实机状态 |
@@ -49,7 +53,7 @@ HOI4-Agent-Bridge Python Runtime (stdlib-only, tools/)
 AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI-Compatible API)
 ```
 
-更多架构与协议细节见 [docs/architecture.md](docs/architecture.md)、[docs/mcp-server.md](docs/mcp-server.md) 与 [docs/agent-play-guide.md](docs/agent-play-guide.md)。
+更多架构、新手引导与协议细节见 [docs/llm-onboarding.md](docs/llm-onboarding.md)、[docs/architecture.md](docs/architecture.md)、[docs/mcp-server.md](docs/mcp-server.md) 与 [docs/agent-play-guide.md](docs/agent-play-guide.md)。
 
 ---
 
@@ -99,7 +103,7 @@ python tools/verify_all.py --build
 
 ### 3. 配置 MCP Server（推荐接入方式）
 
-将下方 `<REPO_ROOT>` 替换为本仓库本地绝对路径：
+将下方 `<REPO_ROOT>` 替换为本仓库本地绝对路径（若本仓库不在 HOI4 安装目录内，建议同时配置环境变量 `HOI4_GAME_DIR`；完整安装与带玩引导见 [docs/llm-onboarding.md](docs/llm-onboarding.md)）：
 
 **Antigravity (`mcp_config.json`)**
 ```json
