@@ -6,7 +6,7 @@
 >
 > 让大模型 / AI Agent 仅通过**游戏内部结构化状态观察**与**经原生校验的语义行动接口**自主游玩《钢铁雄心 IV》单人局——**零截图、零 OCR、零键鼠模拟、零控制台作弊、零战争迷雾透视**。
 >
-> **纯源码构建仓库**：本仓库仅提供需要自行编译的 C/C++ 与 Python 源代码、运行时符号配置及离线单元测试，**不分发任何预编译 DLL、反编译文件、IDA/虚表转储或游戏二进制资产**。
+> **纯源码仓库 + GitHub Releases 自动预编译**：Git 源码树仅包含可复现构建的 C/C++ 与 Python 源代码、运行时符号配置及离线单元测试，**不含任何提交入库的二进制、反编译文件、IDA/虚表转储或游戏二进制资产**；免装 VS 的预编译 DLL 包仅在 GitHub Actions 通过 11/11 全量门禁后自动发布至 **Releases**。
 
 ---
 
@@ -72,16 +72,25 @@ AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI
 
 - **操作系统**：Windows 10/11 x64
 - **游戏版本**：正版《钢铁雄心 IV》（当前全量原生偏移适配目标为 **`1.20.1.0`**）
-- **编译环境**（构建原生 DLL 时需要）：Visual Studio 2022（`v143` 工具集）、Windows SDK 10.0
+- **运行库**：Microsoft Visual C++ 2015–2022 Redistributable (x64)（通常已随 Steam 安装）
+- **编译环境**（仅从源码自行编译原生 DLL 时需要）：Visual Studio 2022（`v143` 工具集）、Windows SDK 10.0
 - **Python**：Python 3.11+（MCP Server 与全部 25 个计算器均为**零第三方依赖纯标准库**）
 
-### 2. 编译原生 DLL 与离线自检
+### 2. 获取原生 DLL（预编译 Release 或源码编译）
+
+**方式 1 — 免装 Visual Studio（推荐，使用 GitHub Releases 预编译包）**
+
+1. 从 GitHub **Releases** 下载对应 `HOI4 1.20.1.0` 的 `HOI4-Agent-<tag>-win64-hoi4-1.20.1.0.zip` 与 `SHA256SUMS.txt`（由 GitHub Actions 通过 11/11 全量门禁后自动构建，附公开构建日志与 Build Provenance Attestation）。
+2. 核对 SHA-256 后将 zip 解压到本仓库根目录，产物会自动落位至 `build/Release/version.dll` 与 `build/Release/hoi4mcpagent.dll`，可直接衔接下方 `deploy_real_game.py --deploy`。
+3. 未签名的 `version.dll` 代理加载器 + MinHook 可能被 Windows Defender 误报；若介意请直接采用下方方式 2 从源码自行编译。
+
+**方式 2 — 从源码编译原生 DLL 与全量自检**
 
 ```powershell
 # 编译 Release x64（产物输出至本仓库 build/Release/，不触碰游戏目录）
 msbuild hoi4mcpagent.sln /p:Configuration=Release /p:Platform=x64
 
-# 一键运行全部离线校验（check_project 429 项 + 协议 SSOT + 1.20.1.0/MCP 契约 + 全部 742+ 单元测试 + 19 项顶层契约测试 + ASCII/RVA/文档规范）
+# 一键运行全部离线校验（check_project 429 项 + 协议 SSOT + 1.20.1.0/MCP 契约 + 全部 750+ 单元测试 + 19 项顶层契约测试 + ASCII/RVA/文档规范）
 python tools/verify_all.py
 
 # 如需连同 MSBuild Release x64 编译及原生 C/C++ 夹具一并验证（共 11 项门禁）：
@@ -165,6 +174,7 @@ HOI4-Agent/
 │  ├─ strategic_planner.py # 双节拍战略规划、focus_queue、guarded_states / lure_states
 │  ├─ gen_protocol.py      # 协议单一真相源校验与 C 头文件生成器（配合 op_registry.py）
 │  ├─ verify_all.py        # 统一 11 项工程验证门禁脚本
+│  ├─ package_release.py   # Release 预编译 DLL 确定性打包与零路径泄漏校验脚本
 │  ├─ deploy_real_game.py  # 真机安全备份、部署与一键 --restore 回滚脚本
 │  └─ watch_llm_play.py    # 独立 OpenAI-Compatible API 闭环驱动与观战脚本
 ├─ test/modules/agent_bridge/ # 742+ 离线单元测试与原生 C/C++ 夹具测试

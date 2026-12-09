@@ -8,6 +8,7 @@ ipch/
 
 # 构建产物
 build/
+dist/
 *.obj
 *.lib
 *.exp

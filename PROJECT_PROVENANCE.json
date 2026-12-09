@@ -9,7 +9,7 @@
       "license": "BSD-2-Clause"
     }
   ],
-  "release_packaging": "clean_source_only_build_from_source",
+  "release_packaging": "clean_source_repo_with_ci_github_releases",
   "ignored_local_artifacts_copied": false,
   "reverse_engineering_dumps_included": false
 }
