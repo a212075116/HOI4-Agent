@@ -1303,11 +1303,18 @@ def _digest_military(military, *, max_units, slim=False, force_details=False, st
             if deploy_ready:
                 tr_slim["deploy_ready"] = deploy_ready
             if raw_q:
+                tmpl_name_by_id = {
+                    t.get("id"): clean_text(t.get("name"))
+                    for t in (tr_raw.get("templates") or [])
+                    if isinstance(t, dict) and t.get("id")
+                }
                 tr_slim["queue_groups"] = [
                     {
                         "group": g.get("index"),
-                        "template": g.get("template_index") if "template_index" in g else g.get("template"),
+                        "template": tmpl_name_by_id.get(g.get("template_id")) or (g.get("template_index") if "template_index" in g else g.get("template")),
+                        "parallel": len(g.get("lines") or []),
                         "lines": len(g.get("lines") or []),
+                        **({"series": g.get("series")} if g.get("series") is not None else {}),
                     }
                     for g in raw_q[:6]
                 ]
@@ -1947,6 +1954,25 @@ def _digest_politics(politics, prev_politics, *, force_details, slim=False, snap
                 "unlockable_grand": len(grand_unlock),
                 "unlockable_sub": len(sub_unlock),
             }
+            active_mastery = []
+            for tr in (doc.get("tracks") or []):
+                if not isinstance(tr, dict):
+                    continue
+                for sl in (tr.get("slots") or []):
+                    if isinstance(sl, dict) and sl.get("unlocked_sub") and ("mastery_level" in sl or "mastery_raw" in sl):
+                        m_raw = sl.get("mastery_raw")
+                        try:
+                            m_val = round(int(m_raw) / 100000.0, 1) if m_raw is not None else None
+                        except (TypeError, ValueError):
+                            m_val = None
+                        active_mastery.append({
+                            "track": tr.get("key"),
+                            "sub": sl.get("unlocked_sub"),
+                            "mastery_level": sl.get("mastery_level"),
+                            **({"mastery": m_val} if m_val is not None else {}),
+                        })
+            if active_mastery:
+                doc_slim["active_mastery"] = active_mastery[:12]
             if grand_unlock:
                 doc_slim["grand_candidates"] = grand_unlock[:6]
             if sub_unlock:
@@ -3261,8 +3287,13 @@ def _collect_alerts(state, domains, *, defeated=None):
         if isinstance(pp_val, (int, float)) and pp_val >= 150 and has_pp_spend:
             alerts["high_unspent_pp"] = round(pp_val, 1)
             alerts["pp_calc_hint"] = (
-                "PP >= 150 with changeable laws/advisors: call hoi4_calculate('pp_scheduler') "
-                "for optimal compounding unlock order."
+                "SEVERE PP hoarding (>= 300 PP unspent with selectable laws/advisors/ideas)! "
+                "Stop advancing time and spend PP immediately via hoi4_calculate('pp_scheduler') -> politics.select_law/appoint_advisor/select_idea."
+                if pp_val >= 300
+                else (
+                    "PP >= 150 with changeable laws/advisors: call hoi4_calculate('pp_scheduler') "
+                    "for optimal compounding unlock order."
+                )
             )
         if isinstance(pp_val, (int, float)) and pp_val >= 1850:
             alerts["pp_near_cap"] = round(pp_val, 1)
@@ -3271,38 +3302,89 @@ def _collect_alerts(state, domains, *, defeated=None):
         alerts["idle_research_slots"] = res["idle_slots"]
     if isinstance(res, dict) and res.get("research_calc_hint"):
         alerts["research_calc_hint"] = res["research_calc_hint"]
+    if isinstance(res, dict) and isinstance(res.get("slots"), list):
+        cur_year = (((state.get("snapshot") or {}).get("state") or {}).get("date") or {}).get("year")
+        raw_sp_facs = (((state.get("research") or {}).get("special_projects") or {}).get("facilities") or [])
+        has_nuclear_fac = any(
+            isinstance(f, dict)
+            and (
+                "nuclear" in str(f.get("building") or "").lower()
+                or any("nuclear" in str(sp_k).lower() for sp_k in (f.get("specializations") or []))
+            )
+            for f in raw_sp_facs
+        )
+        trapped_slots = []
+        for s_row in res["slots"]:
+            if not isinstance(s_row, dict) or not s_row.get("tech"):
+                continue
+            tkey = str(s_row.get("tech") or "").lower()
+            ahead_d = s_row.get("ahead_days")
+            est_d = s_row.get("est_days")
+            is_nuc = ("atomic_research" in tkey) or ("nuclear" in tkey)
+            severe_ahead = isinstance(ahead_d, (int, float)) and ahead_d >= 365
+            slow_ahead = isinstance(ahead_d, (int, float)) and ahead_d > 0 and isinstance(est_d, (int, float)) and est_d >= 360
+            early_nuc_trap = is_nuc and ((isinstance(cur_year, int) and cur_year < 1940) or not has_nuclear_fac)
+            if severe_ahead or slow_ahead or early_nuc_trap:
+                reasons = []
+                if severe_ahead or slow_ahead:
+                    reasons.append(f"ahead_days={int(ahead_d)}")
+                if isinstance(est_d, (int, float)):
+                    reasons.append(f"est_days={int(est_d)}")
+                if early_nuc_trap:
+                    reasons.append("1.20_nuclear_requires_nuclear_facility_and_special_projects")
+                trapped_slots.append({
+                    "slot": s_row.get("slot"),
+                    "tech": s_row.get("tech"),
+                    "ahead_days": ahead_d,
+                    **({"est_days": est_d} if est_d is not None else {}),
+                    "why": ", ".join(reasons),
+                })
+        if trapped_slots:
+            alerts["research_ahead_of_time_trap"] = {
+                "blocking": False,
+                "slots": trapped_slots,
+                "fix": (
+                    "SEVERE research slot waste detected! NEVER stuff 400-1100d ahead-of-time techs just to avoid time.wait interruptions. "
+                    "Replace ahead-of-time (>1yr) or early nuclear tech immediately via research.replace(slot, current_year_tech_id) "
+                    "(industrial/electronics/current land-air first). In HOI4 1.20, atomic_research alone unlocks neither nuclear reactors nor bombs without a nuclear_facility + Special Projects."
+                ),
+            }
     if isinstance(res, dict) and res.get("tech_screen_open") and not res.get("idle_slots") and res.get("close_screen_available"):
         alerts["close_research_screen"] = True
-    if isinstance(res, dict) and isinstance(res.get("special_projects"), dict):
-        sp = res["special_projects"]
-        if sp.get("available") is True:
-            idle_facs = [
-                f.get("id") for f in (sp.get("facilities") or [])
-                if isinstance(f, dict) and not f.get("has_active_project") and int(f.get("assigned_scientist_id") or 0) == 0
-            ]
-            idle_scis = [
-                s.get("id") for s in (sp.get("scientists") or [])
-                if isinstance(s, dict) and s.get("available") is True and not s.get("assigned")
-            ]
-            if idle_facs and idle_scis:
-                alerts["unassigned_research_facilities"] = idle_facs
-            ready_facs = [
-                f for f in (sp.get("facilities") or [])
-                if isinstance(f, dict) and not f.get("has_active_project") and int(f.get("assigned_scientist_id") or 0) > 0
-            ]
-            raw_sp = ((state.get("research") or {}).get("special_projects") or {})
-            startable_projs = [
-                {"index": p.get("index"), "key": p.get("key"), "specialization": p.get("specialization")}
-                for p in (raw_sp.get("projects") or [])
-                if isinstance(p, dict) and p.get("can_start") is True
-            ]
-            if ready_facs and startable_projs and raw_sp.get("start_project_supported") is True:
-                alerts["special_project_startable"] = {
-                    "blocking": False,
-                    "facilities": [f.get("id") for f in ready_facs[:4]],
-                    "projects": startable_projs[:4],
-                    "hint": "Idle staffed research facility can start a Special Project via research.start_special_project(facility_id, project_index).",
-                }
+    raw_sp = ((state.get("research") or {}).get("special_projects") or {})
+    if isinstance(raw_sp, dict) and raw_sp.get("available") is True:
+        raw_facs = raw_sp.get("facilities") or []
+        raw_scis = raw_sp.get("scientists") or []
+        idle_facs = [
+            f.get("id") for f in raw_facs
+            if isinstance(f, dict) and not f.get("has_active_project") and int(f.get("assigned_scientist_id") or 0) == 0
+        ]
+        idle_scis = [
+            s.get("id") for s in raw_scis
+            if isinstance(s, dict) and s.get("available") is True and not s.get("assigned")
+        ]
+        if idle_facs and idle_scis:
+            alerts["unassigned_research_facilities"] = idle_facs
+            alerts["unassigned_research_facilities_hint"] = (
+                f"Staff idle Special Project facility {idle_facs[0]} with available scientist {idle_scis[0]} "
+                f"via research.assign_scientist({idle_facs[0]}, {idle_scis[0]}) to accumulate breakthroughs."
+            )
+        ready_facs = [
+            f for f in raw_facs
+            if isinstance(f, dict) and not f.get("has_active_project") and int(f.get("assigned_scientist_id") or 0) > 0
+        ]
+        startable_projs = [
+            {"index": p.get("index"), "key": p.get("key"), "specialization": p.get("specialization")}
+            for p in (raw_sp.get("projects") or [])
+            if isinstance(p, dict) and p.get("can_start") is True
+        ]
+        if ready_facs and startable_projs and raw_sp.get("start_project_supported") is True:
+            alerts["special_project_startable"] = {
+                "blocking": False,
+                "facilities": [f.get("id") for f in ready_facs[:4]],
+                "projects": startable_projs[:4],
+                "hint": "Idle staffed research facility can start a Special Project via research.start_special_project(facility_id, project_index).",
+            }
     foc = domains.get("focus")
     if isinstance(foc, dict) and foc.get("available") is not False and foc.get("current") is None:
         alerts["focus_idle"] = True
@@ -3325,6 +3407,17 @@ def _collect_alerts(state, domains, *, defeated=None):
             }
         if prd.get("resource_deficits"):
             alerts["resource_deficits"] = prd["resource_deficits"]
+            sev_res = {k: v for k, v in prd["resource_deficits"].items() if isinstance(v, (int, float)) and v <= -8}
+            if sev_res:
+                alerts["severe_resource_deficit"] = {
+                    "blocking": False,
+                    "deficits": sev_res,
+                    "hint": (
+                        "SEVERE resource deficit (<= -8) is actively crushing military factory output! "
+                        "Spending 1 civilian factory for +8 resources via trade.import saves far more military IC than building 1 civ — "
+                        "do NOT ignore severe deficits; call hoi4_calculate('trade_roi') and import immediately."
+                    ),
+                }
             top_offers = ((prd.get("trade") or {}).get("top_offers") or [])
             matched_offers = [o for o in top_offers if o.get("resource") in prd["resource_deficits"]]
             if matched_offers:
@@ -3340,6 +3433,28 @@ def _collect_alerts(state, domains, *, defeated=None):
                     ),
                 }
         raw_prd = state.get("production") if isinstance(state.get("production"), dict) else {}
+        if isinstance(raw_prd.get("trade"), dict) and raw_prd["trade"].get("contracts"):
+            import economy_calculators as _ec
+            _td = _ec.analyze_trade_contracts(state)
+            if _td["shrunk_contracts"]:
+                alerts["trade_contract_shortfall"] = {
+                    "blocking": False,
+                    "contracts": _td["shrunk_contracts"][:5],
+                    "hint": (
+                        "Exporter trade-law shrinkage or delivery shortfall detected! "
+                        "Use suggested trade.modify / trade.cancel + switch to a healthy seller in trade.offers "
+                        "so civilian factories are not wasted."
+                    ),
+                }
+            if _td["cancel_candidates"]:
+                alerts["trade_over_import"] = {
+                    "blocking": False,
+                    "contracts": _td["cancel_candidates"][:5],
+                    "hint": (
+                        "Surplus resource import(s) detected (balance >= 1 trade step with zero line shortfall)! "
+                        "Use suggested trade.modify (partial shrink) or trade.cancel to reclaim idle civilian factories."
+                    ),
+                }
         unspent_mios = [
             {"index": m.get("id"), "key": m.get("key"), "points": m.get("available_trait_points")}
             for m in (raw_prd.get("mios") or [])
@@ -3351,6 +3466,27 @@ def _collect_alerts(state, domains, *, defeated=None):
                 "mios": unspent_mios[:5],
                 "hint": "MIO(s) have unspent trait points! Inspect hoi4_inspect_domain('production', 'mio_traits') and call mio.unlock_trait(mio_index, trait_index).",
             }
+        if raw_prd.get("mios_available") is True:
+            has_cap_mio = any(
+                isinstance(m, dict) and m.get("unlocked") is True and m.get("has_capacity") is True
+                for m in (raw_prd.get("mios") or [])
+            )
+            if has_cap_mio:
+                missing_mio_lines = [
+                    {"line": ln.get("line"), "equipment": ln.get("equipment"), "factories": ln.get("active_factories") or ln.get("requested_factories")}
+                    for ln in (raw_prd.get("lines") or [])
+                    if isinstance(ln, dict)
+                    and ln.get("mio_change_allowed") is True
+                    and not ln.get("mio_key")
+                    and ln.get("mio_id") in (None, "", "0000000000000000")
+                    and int(ln.get("active_factories") or ln.get("requested_factories") or 0) >= 3
+                ]
+                if missing_mio_lines:
+                    alerts["production_lines_missing_mio"] = {
+                        "blocking": False,
+                        "lines": missing_mio_lines[:6],
+                        "hint": "Active military production line(s) have no MIO assigned! Assign a matching unlocked MIO via production.set_mio(line_index, mio_index).",
+                    }
         raw_occ = state.get("occupation") if isinstance(state.get("occupation"), dict) else {}
         if raw_occ.get("available") is True:
             hot_occ = [
@@ -3452,6 +3588,20 @@ def _collect_alerts(state, domains, *, defeated=None):
                     **({"est_days_remaining": est_days} if est_days is not None else {}),
                     "hint": "Fuel reserves draining! Import oil via trade.import, build synthetic_refinery/fuel_silo via construction.queue, or stop air/army training.",
                 }
+    raw_tr_q = (((state.get("military") or {}).get("training") or {}).get("queue")) or []
+    if isinstance(raw_tr_q, list) and len(raw_tr_q) >= 3:
+        single_by_tmpl = {}
+        for g in raw_tr_q:
+            if isinstance(g, dict) and len(g.get("lines") or []) == 1 and int(g.get("series") or 1) == 1:
+                tk = g.get("template_id") or g.get("template") or "unknown"
+                single_by_tmpl[tk] = single_by_tmpl.get(tk, 0) + 1
+        frag = {str(k): v for k, v in single_by_tmpl.items() if v >= 3}
+        if frag:
+            alerts["fragmented_training_queue"] = {
+                "blocking": False,
+                "single_division_rows_by_template": frag,
+                "hint": "Avoid stacking separate 1/1 single-division training rows! Use military.train(template, province, count=N, series=M) to queue N parallel divisions cleanly in ONE row.",
+            }
     mil = domains.get("military")
     if isinstance(mil, dict):
         import campaign_guards as cg

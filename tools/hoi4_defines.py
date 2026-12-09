@@ -42,6 +42,10 @@ DEFAULT_BUILDINGS = {
     "radar_station": {"base_cost": 3375},
     "rocket_site": {"base_cost": 6400},
     "nuclear_reactor": {"base_cost": 30000},
+    "land_facility": {"base_cost": 10000},
+    "naval_facility": {"base_cost": 10000},
+    "air_facility": {"base_cost": 10000},
+    "nuclear_facility": {"base_cost": 15000},
 }
 
 DEFAULT_DEFINES = {

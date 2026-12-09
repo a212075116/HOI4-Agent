@@ -322,12 +322,17 @@ void PoliticsDoctrinesJson(FILE* f,PoliticsView& v) {
         fprintf(f,",\"unlocked_grand_id\":%d,\"unlocked_grand\":",gId);ResearchJsonString(f,gKey);
         fprintf(f,",\"slots\":[");
         for(unsigned si=0;si<slotCnt;++si) {
+            uintptr_t slotObj=slotsArr+si*0x60;
             uintptr_t uSub=0;std::string sKey;
-            Ptr((void*)(slotsArr+si*0x60+0x08),uSub);
+            int32_t masteryLevel=0;int64_t masteryRaw=0;
+            Ptr((void*)(slotObj+0x08),uSub);
+            Read((void*)(slotObj+0x10),&masteryLevel,4);
+            Read((void*)(slotObj+0x18),&masteryRaw,8);
             if(uSub && ResearchObject(uSub,A1194(0x27972a0)))OfficerReadNativeString(uSub+0x28,sKey);
             int sId=uSub&&subIdxMap.count(uSub)?(int)subIdxMap[uSub]:-1;
             fprintf(f,"%s{\"slot\":%u,\"unlocked_sub_id\":%d,\"unlocked_sub\":",si?",":"",si,sId);
-            ResearchJsonString(f,sKey);fprintf(f,"}");
+            ResearchJsonString(f,sKey);
+            fprintf(f,",\"mastery_level\":%d,\"mastery_raw\":\"%lld\"}",masteryLevel,(long long)masteryRaw);
         }
         fprintf(f,"]}");++emittedTracks;
     }

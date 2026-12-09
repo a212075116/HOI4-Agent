@@ -3,8 +3,19 @@ bool DeploymentLineAllowed(uintptr_t line);
 #include "training_math.h"
 struct TrainingTemplate {uintptr_t object=0;uint64_t id=0;int manpower=0;std::string name;};
 #include "template_grid_binding.inc"
-static unsigned g_trainingBeforeCount=0,g_trainingSentTemplate=0,g_trainingSentProvince=0;
+static unsigned g_trainingBeforeCount=0,g_trainingSentTemplate=0,g_trainingSentProvince=0,g_trainingSentParallel=1,g_trainingSentSeries=1;
 static bool g_trainingFactoryVerified=false;
+bool TrainingUnpackParam(unsigned packed,unsigned& indexOut,unsigned& parallelOut,unsigned& seriesOut) {
+    if(packed>>24)return false;
+    indexOut=packed&0xffu;
+    unsigned rawPar=(packed>>8)&0xffu;
+    unsigned rawSer=(packed>>16)&0xffu;
+    if(rawPar>64u)return false;
+    if(rawSer>99u && rawSer!=255u)return false;
+    parallelOut=rawPar?rawPar:1u;
+    seriesOut=(rawSer==255u)?0u:(rawSer?rawSer:1u);
+    return true;
+}
 DWORD TrainingRva(DWORD legacy,DWORD updated){return AgentVersionNew(g_sha.c_str())?A1194(updated):legacy;}
 bool TrainingArrayValid(unsigned count,unsigned capacity,unsigned limit){return count<=limit&&capacity<=4096&&count<=capacity;}
 bool UnitLogisticsNewAggregate(uintptr_t,uintptr_t,DWORD,long long&);
@@ -43,9 +54,9 @@ bool TrainingTemplates(const ResearchView& own,std::vector<TrainingTemplate>& te
     }
     return true;
 }
-void* TrainingCommand(const TrainingTemplate& item,unsigned province) {
+void* TrainingCommand(const TrainingTemplate& item,unsigned province,unsigned parallelCount=1,unsigned seriesCount=1) {
     void* command=((void* (__fastcall*)())(g_base+TrainingRva(0x1ba28c0,0x1c30250)))();if(!command)return nullptr;
-    void* initialized=((void* (__fastcall*)(void*,void*,unsigned,unsigned,unsigned,unsigned))(g_base+TrainingRva(0x1ba1290,0x1c2ecb0)))(command,(void*)item.object,province,0,1,1);
+    void* initialized=((void* (__fastcall*)(void*,void*,unsigned,unsigned,unsigned,unsigned))(g_base+TrainingRva(0x1ba1290,0x1c2ecb0)))(command,(void*)item.object,province,0,parallelCount,seriesCount);
     if((AgentVersionNew(g_sha.c_str())&&initialized!=command)||!ResearchObject((uintptr_t)command,TrainingRva(0x2a48488,0x2abfdd0))){ConstructionRelease(command);return nullptr;}return command;
 }
 bool TrainingCount(uintptr_t status,unsigned& count) {
@@ -111,33 +122,34 @@ void TrainingJson(FILE* file) {
     int manpower=((int (__fastcall*)(void*))(g_base+TrainingRva(0xcfc300,0xd5dae0)))((void*)(own.owner+0x328));
     unsigned queuedManpower=0,limitManpower=0;Read((void*)(status+0xb8),&queuedManpower,4);Read((void*)(status+0xbc),&limitManpower,4);
     DivisionDesignerScope designer(own.country);
-    fprintf(file,",\"training\":{\"queued_manpower\":%u,\"queue_manpower_limit\":%u,\"available\":true,\"scope\":\"own_single_division_normal_training\",\"free_manpower\":%d,\"template_equipment_requirements_supported\":true,\"equipment_raw_per_unit\":100000,\"calendar_eta_available\":false,\"templates\":[",queuedManpower,limitManpower,manpower);
+    fprintf(file,",\"training\":{\"queued_manpower\":%u,\"queue_manpower_limit\":%u,\"available\":true,\"scope\":\"own_single_division_normal_training\",\"parallel_series_supported\":true,\"max_parallel_lines\":64,\"max_series\":99,\"free_manpower\":%d,\"template_equipment_requirements_supported\":true,\"equipment_raw_per_unit\":100000,\"calendar_eta_available\":false,\"templates\":[",queuedManpower,limitManpower,manpower);
     for(unsigned i=0;i<templates.size();++i){const auto& row=templates[i];bool allowed=((unsigned char (__fastcall*)(void*,void*,unsigned,void*))(g_base+TrainingRva(0xd0e740,0xd6ff00)))((void*)status,(void*)(row.object+0x18),1,nullptr)!=0;
         fprintf(file,"%s{\"index\":%u,\"id\":\"%016llx\",\"name\":",i?",":"",i,row.id);ResearchJsonString(file,row.name);fprintf(file,",\"required_manpower\":%d,\"native_queue_condition\":%s,\"equipment_requirements\":",row.manpower,allowed?"true":"false");
         uintptr_t production=0;bool equipmentAvailable=Ptr((void*)(own.owner+0xf68),production)&&TrainingEquipmentJson(file,row.object+0x120,true,production+0x200);
         if(!equipmentAvailable)fprintf(file,"null");fprintf(file,",\"equipment_requirements_available\":%s",equipmentAvailable?"true":"false");TemplateCompositionJson(file,row.object);TemplateCombatStatsJson(file,row,designer);TemplateProbeJson(file,own,status,row);fputc('}',file);}
     fprintf(file,"],\"queue\":");if(!TrainingQueueJson(file,own,status))fprintf(file,"null");TemplateEditJson(file,own,status,&templates,&designer);fprintf(file,"}");
 }
-int TrainingStart(unsigned index,unsigned province) {
+int TrainingStart(unsigned packed,unsigned province) {
     ResearchView own;uintptr_t status=0;std::vector<TrainingTemplate> templates;
-    if(!province||province>100000||!TrainingCurrent(own,status)||!NativeAdapter_TimeCanControl()||!TrainingTemplates(own,templates)||!TrainingInputValid(index,(unsigned)templates.size(),province)||
+    unsigned index=0,parallelCount=1,seriesCount=1;
+    if(!province||province>100000||!TrainingUnpackParam(packed,index,parallelCount,seriesCount)||!TrainingCurrent(own,status)||!NativeAdapter_TimeCanControl()||!TrainingTemplates(own,templates)||!TrainingInputValid(index,(unsigned)templates.size(),province)||
        !TrainingCount(status,g_trainingBeforeCount))return 0;
-    void* command=TrainingCommand(templates[index],province);if(!command)return 0;
+    void* command=TrainingCommand(templates[index],province,parallelCount,seriesCount);if(!command)return 0;
     if(!((unsigned char (__fastcall*)(void*,void*))(g_base+TrainingRva(0x1ba39f0,0x1c31720)))(command,nullptr)){ConstructionRelease(command);return 0;}
     uintptr_t app=0;if(!Ptr(g_base+NativeAdapter_Symbol(NSY_APP),app)){ConstructionRelease(command);return 0;}
     void* client=((void* (__fastcall*)(void*))(*(void***)app)[17])((void*)app);if(!client){ConstructionRelease(command);return 0;}
-    g_trainingSentTemplate=index;g_trainingSentProvince=province;
+    g_trainingSentTemplate=packed;g_trainingSentProvince=province;g_trainingSentParallel=parallelCount;g_trainingSentSeries=seriesCount;
     return ((unsigned char (__fastcall*)(void*,void*,unsigned char))(g_base+g_research.queue))(client,command,0)?1:0;
 }
-int TrainingStarted(unsigned index,unsigned province) {
-    ResearchView own;uintptr_t status=0,data=0,group=0,item=0;std::vector<TrainingTemplate> templates;unsigned count=0,where=0,lines=0;uint64_t id=0;
-    if(index!=g_trainingSentTemplate||province!=g_trainingSentProvince||!TrainingCurrent(own,status)||!TrainingTemplates(own,templates)||index>=templates.size()||!TrainingCount(status,count))return -1;
+int TrainingStarted(unsigned packed,unsigned province) {
+    ResearchView own;uintptr_t status=0,data=0,group=0,item=0;std::vector<TrainingTemplate> templates;unsigned count=0,where=0,lines=0,series=0,index=0,parallelCount=1,seriesCount=1;uint64_t id=0;
+    if(packed!=g_trainingSentTemplate||province!=g_trainingSentProvince||!TrainingUnpackParam(packed,index,parallelCount,seriesCount)||!TrainingCurrent(own,status)||!TrainingTemplates(own,templates)||index>=templates.size()||!TrainingCount(status,count))return -1;
     if(count!=g_trainingBeforeCount+1)return 0;
     if(!Ptr((void*)(status+0x48),data)||!Ptr((void*)(data+(count-1)*8),group)||!ResearchObject(group,TrainingRva(0x295e100,0x29daa08))||!Ptr((void*)(group+0x20),item)||
-       !Read((void*)(item+8),&id,8)||!Read((void*)(group+0x4c),&where,4)||!Read((void*)(group+0x84),&lines,4))return -1;
+       !Read((void*)(item+8),&id,8)||!Read((void*)(group+0x48),&series,4)||!Read((void*)(group+0x4c),&where,4)||!Read((void*)(group+0x84),&lines,4))return -1;
     if(AgentVersionNew(g_sha.c_str())){unsigned country=0,capacity=0;
         if(!ResearchObject(item,A1194(0x29cc350))||!Read((void*)(item+0x1ec),&country,4)||country!=own.country||!Read((void*)(group+0x80),&capacity,4)||!TrainingArrayValid(lines,capacity,1024))return -1;}
-    return id==templates[index].id&&where==province&&lines==1?1:0;
+    return id==templates[index].id&&where==province&&lines==g_trainingSentParallel&&series==g_trainingSentSeries?1:0;
 }
 bool TrainingSignature(uint64_t& hash) {
     ResearchView own;uintptr_t status=0,data=0;unsigned count=0;std::vector<TrainingTemplate> templates;

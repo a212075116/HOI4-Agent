@@ -1488,8 +1488,105 @@ def calculate_trade_roi(state, *, params=None, game_root=None):
                 ),
             })
 
-    # Scan existing contracts for >= 8 surplus cancel candidates.
+    # Analyze existing contracts for (a) exporter trade-law shrinkage / under-allocation
+    # and (b) redundant surplus over-import (precise trade.modify shrink vs full trade.cancel).
+    contract_diag = analyze_trade_contracts(
+        st,
+        balances=balances,
+        type_to_name=type_to_name,
+        line_shortfall_by_res=line_shortfall_by_res,
+    )
+
+    return {
+        "available": True,
+        "defines_source": bundle["source"],
+        "civ_daily_ic": round(civ_daily_ic, 2),
+        "resource_evaluations": resource_evaluations,
+        "refinery_roi": refinery_analyses,
+        "cancel_candidates": contract_diag["cancel_candidates"],
+        "modify_down_candidates": contract_diag["modify_down_candidates"],
+        "shrunk_contracts": contract_diag["shrunk_contracts"],
+    }
+
+
+def analyze_trade_contracts(state, *, balances=None, type_to_name=None, line_shortfall_by_res=None):
+    """Inspect active trade contracts for exporter trade-law shrinkage and redundant over-import."""
+    st = state if isinstance(state, dict) else {}
+    prd = st.get("production") if isinstance(st.get("production"), dict) else {}
+    trade = prd.get("trade") if isinstance(prd.get("trade"), dict) else {}
+    contracts = [c for c in (trade.get("contracts") or []) if isinstance(c, dict)]
+    offers = [o for o in (trade.get("offers") or []) if isinstance(o, dict)]
+    if not contracts:
+        return {"cancel_candidates": [], "modify_down_candidates": [], "shrunk_contracts": []}
+
+    if balances is None or type_to_name is None or line_shortfall_by_res is None:
+        lines = [ln for ln in (prd.get("lines") or []) if isinstance(ln, dict)]
+        req_by_res = {}
+        sf_by_res = {}
+        for ln in lines:
+            ra = ln.get("resource_allocation")
+            if not isinstance(ra, dict) or ra.get("available") is False:
+                continue
+            ra_scale = _as_float(ra.get("fixed_scale"), _DEFAULT_SCALE) or _DEFAULT_SCALE
+            for re_item in (ra.get("entries") or []):
+                if not isinstance(re_item, dict):
+                    continue
+                rname = re_item.get("name") or re_item.get("resource")
+                if not isinstance(rname, str) or not rname:
+                    continue
+                req = max(0.0, (_as_float(re_item.get("required_raw"), 0.0) or 0.0) / ra_scale)
+                sf = max(0.0, (_as_float(re_item.get("shortfall_raw"), 0.0) or 0.0) / ra_scale)
+                if req > 0.0:
+                    req_by_res[rname] = req_by_res.get(rname, 0.0) + req
+                if sf > 0.0:
+                    sf_by_res[rname] = sf_by_res.get(rname, 0.0) + sf
+        calc_bal, calc_map = _extract_resource_balances(st, req_by_res)
+        if balances is None:
+            balances = calc_bal
+        if type_to_name is None:
+            type_to_name = calc_map
+        if line_shortfall_by_res is None:
+            line_shortfall_by_res = sf_by_res
+
+    def _best_replacement_offer(res_name, exclude_seller_tag, needed_units):
+        cands = [
+            o for o in offers
+            if str(o.get("resource") or "") == res_name
+            and str(o.get("seller_tag") or o.get("country_tag") or "") != str(exclude_seller_tag or "")
+            and (_as_int(o.get("maximum_units"), 0) or 0) > 0
+            and (_as_int(o.get("unit_step"), 0) or 0) >= 1
+        ]
+        if not cands:
+            return None
+        cands.sort(
+            key=lambda o: (
+                0 if (_as_int(o.get("maximum_units"), 0) or 0) >= needed_units else 1,
+                -(_as_int(o.get("maximum_units"), 0) or 0),
+                _as_int(o.get("factory_cost_for_suggestion"), 99) or 99,
+                _as_int(o.get("id"), 0) or 0,
+            )
+        )
+        o0 = cands[0]
+        step_o = max(1, _as_int(o0.get("unit_step"), 8) or 8)
+        max_o = max(1, _as_int(o0.get("maximum_units"), step_o) or step_o)
+        want_u = min(max_o, max(step_o, int(math.ceil(max(1, needed_units) / float(step_o))) * step_o))
+        if want_u % step_o != 0 and want_u != max_o:
+            want_u = max_o
+        return {
+            "offer_id": o0.get("id"),
+            "seller_tag": o0.get("seller_tag") or o0.get("country_tag"),
+            "maximum_units": max_o,
+            "suggested_action": {
+                "operation": "trade.import",
+                "parameter": o0.get("id"),
+                "secondary": want_u,
+            },
+        }
+
     cancel_candidates = []
+    modify_down_candidates = []
+    shrunk_contracts = []
+
     for c in contracts:
         cid = c.get("id")
         if cid is None:
@@ -1499,15 +1596,123 @@ def calculate_trade_roi(state, *, params=None, game_root=None):
             res = type_to_name.get(c["resource_type"])
         if not res:
             continue
+
+        step_raw = c.get("unit_step")
+        step = int(step_raw) if isinstance(step_raw, int) and step_raw >= 1 else 8
+        req_fac = max(0, _as_int(c.get("requested_factories"), 0) or 0)
+        alloc_fac = max(0, _as_int(c.get("allocated_factories"), req_fac) or 0)
+        desired_raw = _as_float(c.get("desired_resource_raw"), None)
+        desired_units = (
+            int(round(desired_raw / _DEFAULT_SCALE))
+            if (desired_raw is not None and desired_raw > 0.0)
+            else (req_fac * step)
+        )
+        has_max_field = "maximum_units" in c and c.get("maximum_units") is not None
+        max_units = max(0, _as_int(c.get("maximum_units"), 0) or 0) if has_max_field else None
+        can_modify = (
+            c.get("modify_available") is True
+            and isinstance(step_raw, int)
+            and step_raw >= 1
+            and max_units is not None
+            and max_units >= 1
+        )
+        can_cancel = c.get("cancel_available", True) is True
+
+        # 1. Detect exporter trade-law shrinkage or under-allocated factory delivery.
+        exporter_shrunk = (
+            desired_units > 0
+            and max_units is not None
+            and max_units < desired_units
+            and (max_units == 0 or (desired_units - max_units) >= max(2, step // 2))
+        )
+        factory_short = req_fac > 0 and "allocated_factories" in c and alloc_fac < req_fac
+        if exporter_shrunk or factory_short:
+            shortfall_units = max(0, desired_units - (max_units if max_units is not None else alloc_fac * step))
+            if can_modify and max_units is not None and max_units >= step:
+                reduced_units = (max_units // step) * step
+                primary_action = {
+                    "operation": "trade.modify",
+                    "parameter": cid,
+                    "secondary": reduced_units,
+                }
+                action_type = "modify_down_and_switch" if shortfall_units > 0 else "modify_down"
+            elif can_cancel:
+                reduced_units = 0
+                primary_action = {
+                    "operation": "trade.cancel",
+                    "parameter": cid,
+                    "secondary": 0,
+                }
+                action_type = "cancel_and_switch"
+            else:
+                reduced_units = 0
+                primary_action = None
+                action_type = "inspect_trade"
+
+            replacement = _best_replacement_offer(res, c.get("seller_tag"), max(step, shortfall_units or desired_units))
+            shrunk_contracts.append({
+                "contract_id": cid,
+                "resource": res,
+                "seller_tag": c.get("seller_tag"),
+                "desired_units": desired_units,
+                "exporter_max_units": max_units,
+                "requested_factories": req_fac,
+                "allocated_factories": alloc_fac,
+                "shortfall_units": shortfall_units,
+                "action_type": action_type,
+                "recommended_units": reduced_units,
+                **({"suggested_action": primary_action} if primary_action else {}),
+                **({"replacement_offer": replacement} if replacement else {}),
+                "reason": (
+                    "Exporter likely tightened trade law or lost resource states; "
+                    f"contract requests {desired_units} {res} ({req_fac} civs) but exporter can now supply at most "
+                    f"{max_units if max_units is not None else alloc_fac * step}."
+                ),
+            })
+
+        # 2. Detect redundant over-import when current resource balance has >= 1 trade step surplus.
         bal = balances.get(res)
-        if isinstance(bal, (int, float)) and bal >= 8.0 and line_shortfall_by_res.get(res, 0.0) <= 0.0:
+        if isinstance(bal, (int, float)) and bal >= float(step) and line_shortfall_by_res.get(res, 0.0) <= 0.0:
+            reducible_steps = int(bal // step)
+            reducible_units = reducible_steps * step
+            can_shrink_cleanly = (
+                can_modify
+                and desired_units > step
+                and reducible_units < desired_units
+                and (desired_units - reducible_units) <= (max_units or 0)
+            )
+            if can_shrink_cleanly:
+                new_units = max(step, ((desired_units - reducible_units) // step) * step)
+                if new_units < desired_units and new_units <= (max_units or 0):
+                    shrink_entry = {
+                        "contract_id": cid,
+                        "resource": res,
+                        "seller_tag": c.get("seller_tag"),
+                        "surplus": bal,
+                        "desired_units": desired_units,
+                        "recommended_units": new_units,
+                        "civ_freed": max(1, (desired_units - new_units) // step),
+                        "action_type": "modify",
+                        "suggested_action": {
+                            "operation": "trade.modify",
+                            "parameter": cid,
+                            "secondary": new_units,
+                        },
+                    }
+                    modify_down_candidates.append(shrink_entry)
+                    cancel_candidates.append(shrink_entry)
+                    continue
+
             civ_freed = _as_int(c.get("allocated_factories"), _as_int(c.get("requested_factories"), 1)) or 1
             cancel_candidates.append({
                 "contract_id": cid,
                 "resource": res,
                 "seller_tag": c.get("seller_tag"),
                 "surplus": bal,
+                "desired_units": desired_units,
+                "recommended_units": 0,
                 "civ_freed": civ_freed,
+                "action_type": "cancel",
                 "suggested_action": {
                     "operation": "trade.cancel",
                     "parameter": cid,
@@ -1516,10 +1721,7 @@ def calculate_trade_roi(state, *, params=None, game_root=None):
             })
 
     return {
-        "available": True,
-        "defines_source": bundle["source"],
-        "civ_daily_ic": round(civ_daily_ic, 2),
-        "resource_evaluations": resource_evaluations,
-        "refinery_roi": refinery_analyses,
         "cancel_candidates": cancel_candidates,
+        "modify_down_candidates": modify_down_candidates,
+        "shrunk_contracts": shrunk_contracts,
     }

@@ -11,8 +11,8 @@
 ---
 
 > [!IMPORTANT]
-> **如果你是 AI / LLM，正在帮用户安装或上手本项目**：请先完整阅读 **[docs/llm-onboarding.md](docs/llm-onboarding.md)**。
-> 务必按标准步骤完成安装（不擅自动用户游戏目录），**全程用接地气的大白话指导用户**；安装配置好后，先讲明白「**独立沙盒环境（默认隔离局）**」和「**连上用户自己打开的游戏 / 存档（真机观战）**」分别是干什么的、安不安全、会不会动原存档，再请用户二选一！
+> **如果你是 AI / LLM，正在帮用户安装或上手本项目**：请先完整阅读 **[docs/llm-onboarding.md](docs/llm-onboarding.md)** 与 **[docs/hoi4-gameplay-primer.md](docs/hoi4-gameplay-primer.md)**。
+> 务必按标准步骤完成安装（不擅自动用户游戏目录），**全程用接地气的大白话指导用户**；安装配置好后，先讲明白「**独立沙盒环境（默认隔离局）**」和「**连上用户自己打开的游戏 / 存档（真机观战）**」的区别并请用户二选一；**开玩推进时间前还必须主动询问本次游玩目标**（顶级高手实战/速通模式 vs 全功能测试模式 [TODO：后续支持大型 MOD 测试]）及**截止时间前至少要完成的里程碑**——绝不能把「熬到目标时间」当成跑表任务！
 
 ## 核心特性一览
 
@@ -53,7 +53,7 @@ HOI4-Agent-Bridge Python Runtime (stdlib-only, tools/)
 AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI-Compatible API)
 ```
 
-更多架构、新手引导与协议细节见 [docs/llm-onboarding.md](docs/llm-onboarding.md)、[docs/architecture.md](docs/architecture.md)、[docs/mcp-server.md](docs/mcp-server.md) 与 [docs/agent-play-guide.md](docs/agent-play-guide.md)。
+更多架构、新手引导与玩法铁律见 [docs/llm-onboarding.md](docs/llm-onboarding.md)、[docs/hoi4-gameplay-primer.md](docs/hoi4-gameplay-primer.md)、[docs/architecture.md](docs/architecture.md)、[docs/mcp-server.md](docs/mcp-server.md) 与 [docs/agent-play-guide.md](docs/agent-play-guide.md)。
 
 ---
 
@@ -156,6 +156,7 @@ args = ["<REPO_ROOT>\\tools\\mcp_server.py"]
   - **自动化回归**：离线单测 **742+ 项**、顶层契约脚本 **19/19**、项目静态不变量 **429/429** 通过。
 - **尚未宣称完成的边界**：
   - 尚未宣称完整二战全球多大国终局通关或海空大规模协同会战全覆盖；
+  - 1.20.1.0 仍有三项细粒度原生写入待后续实机验证后再开放：给科研槽直接挂 MIO（`CSetIndustrialOrganisationTaskCommand`）、招募新科学家（`CRecruitScientistCommand`）及新版阵营目标/规则系统（`NFactions::CAddFactionGoalCommand` 等；目前仅绑经典 7 项阵营外交）；
   - 返回主菜单完全卸载重开的生命周期仍未全部验收；
   - 每次 HOI4 大版本更新后需重新核对 `src/plugin/adapter/` 映像哈希与符号绑定（未知版本自动 fail-closed）；
   - 多人联机永久禁用。

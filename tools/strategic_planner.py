@@ -17,6 +17,7 @@ SEMI_ANNUAL_DAYS = 180
 SEMI_ANNUAL_HOURS = SEMI_ANNUAL_DAYS * 24
 DEFENSE_MONTH_DAYS = 30
 DEFENSE_MONTH_HOURS = DEFENSE_MONTH_DAYS * 24
+VALID_PLAY_MODES = ("competitive_master", "feature_test")
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _POPUP_ESC_RE = re.compile(r"(?:\x12[A-Z0-9]{2,4}|\x11.)")
 
@@ -607,6 +608,9 @@ def ensure_strategic_plan(state):
         existing.setdefault("current_plan", {}).setdefault("pp_triggers", [])
         existing["current_plan"].setdefault("lure_states", [])
         existing["current_plan"].setdefault("lure_state_ids", [])
+        existing["current_plan"].setdefault("play_mode", None)
+        existing["current_plan"].setdefault("deadline_date", None)
+        existing["current_plan"].setdefault("deadline_milestones", [])
         existing.setdefault("pp_telemetry", {
             "last_raw": _extract_raw_and_iso(state)[0],
             "last_pp": _extract_pp(state),
@@ -660,6 +664,9 @@ def ensure_strategic_plan(state):
             "war_plan": [],
             "lure_states": [],
             "lure_state_ids": [],
+            "play_mode": None,
+            "deadline_date": None,
+            "deadline_milestones": [],
         },
     }
     if isinstance(state, dict):
@@ -882,6 +889,13 @@ def compact_plan_meta(state):
         out["guarded_states_count"] = sched["guarded_states_count"]
         if sched.get("defense_due_in_days") is not None:
             out["defense_due_in_days"] = sched["defense_due_in_days"]
+    if cur.get("play_mode"):
+        out["play_mode"] = cur["play_mode"]
+    if cur.get("deadline_date"):
+        out["deadline_date"] = cur["deadline_date"]
+    dl_ms = [str(x).strip()[:100] for x in (cur.get("deadline_milestones") or []) if str(x).strip()]
+    if dl_ms:
+        out["deadline_milestones"] = dl_ms[:6]
     if cur.get("overall_strategy"):
         out["summary"] = str(cur["overall_strategy"])[:180]
     if next_focuses:
@@ -920,6 +934,9 @@ def compact_plan_meta(state):
 def update_strategic_plan(
     state,
     *,
+    play_mode=None,
+    deadline_date=None,
+    deadline_milestones=None,
     overall_strategy=None,
     focus_roadmap=None,
     focus_queue=None,
@@ -940,6 +957,23 @@ def update_strategic_plan(
     """Update the strategic plan and advance due schedule timer(s) without cross-conflict."""
     if review_scope not in ("auto", "global", "custom"):
         raise ValueError(f"INVALID_REVIEW_SCOPE:{review_scope}")
+    clean_play_mode = None
+    if play_mode is not None:
+        pm_norm = str(play_mode).strip().lower()
+        if pm_norm not in VALID_PLAY_MODES:
+            raise ValueError(f"INVALID_PLAY_MODE:{play_mode} (valid: {', '.join(VALID_PLAY_MODES)})")
+        clean_play_mode = pm_norm
+    clean_deadline_date = None
+    if deadline_date is not None:
+        dd_s = str(deadline_date).strip()
+        if dd_s != "" and not _ISO_DATE_RE.match(dd_s):
+            raise ValueError("DEADLINE_DATE_MUST_BE_YYYY_MM_DD")
+        clean_deadline_date = dd_s
+    clean_deadline_milestones = None
+    if deadline_milestones is not None:
+        if not isinstance(deadline_milestones, list):
+            raise ValueError("DEADLINE_MILESTONES_LIST_REQUIRED")
+        clean_deadline_milestones = [str(x).strip()[:200] for x in deadline_milestones if str(x).strip()][:12]
     def_resolved = None
     if guarded_states is not None:
         def_resolved = resolve_guarded_states(state, guarded_states)
@@ -978,6 +1012,12 @@ def update_strategic_plan(
     semi = plan_state["semi_annual_schedule"]
     cust = plan_state["custom_schedule"]
 
+    if clean_play_mode is not None:
+        cur["play_mode"] = clean_play_mode
+    if clean_deadline_date is not None:
+        cur["deadline_date"] = clean_deadline_date or None
+    if clean_deadline_milestones is not None:
+        cur["deadline_milestones"] = clean_deadline_milestones
     if overall_strategy is not None:
         cur["overall_strategy"] = str(overall_strategy).strip()[:1500]
     if validated_roadmap is not None:
@@ -1059,6 +1099,7 @@ def update_strategic_plan(
     has_strategic_fields = any(
         x is not None
         for x in (
+            play_mode, deadline_date, deadline_milestones,
             overall_strategy, focus_roadmap, research_priorities, pp_spending_plan, pp_triggers,
             doctrine_and_template_plan, industrial_plan, military_and_frontline_plan,
             diplomacy_and_war_plan, war_plan, custom_interval_days, custom_next_review_date,

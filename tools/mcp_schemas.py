@@ -133,6 +133,9 @@ _QUOTE_DEPENDENT_ERRORS = frozenset({
     "ORDER_OPTIONS_REQUIRED_OR_STALE_OR_WRONG_UNIT",
 })
 _PLAN_UPDATE_FIELDS = (
+    "play_mode",
+    "deadline_date",
+    "deadline_milestones",
     "overall_strategy",
     "focus_roadmap",
     "focus_queue",
@@ -290,6 +293,21 @@ TOOL_SPECS = [
                     "enum": ["get", "update"],
                     "description": "Defaults to 'update' if any plan or schedule field is provided, otherwise 'get'.",
                 },
+                "play_mode": {
+                    "type": "string",
+                    "enum": ["competitive_master", "feature_test"],
+                    "description": "User-confirmed play objective before unpausing: 'competitive_master' (default top-level player optimizing/speedrunning the game) or 'feature_test' (systematic feature-coverage testing; TODO: future large-mod auto-testing).",
+                },
+                "deadline_date": {
+                    "type": "string",
+                    "description": "Optional user-agreed YYYY-MM-DD deadline (or '' to clear). Treated STRICTLY as a deadline to maximize results BEFORE, NEVER as a clock-running goal.",
+                },
+                "deadline_milestones": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "maxItems": 12,
+                    "description": "User-confirmed minimum concrete deliverables to achieve BEFORE deadline_date (e.g. ['Anschluss done', '70+ equipped divisions', 'Zero severe resource deficits']).",
+                },
                 "overall_strategy": {"type": "string", "description": "High-level grand strategy & next 6-month objectives"},
                 "focus_roadmap": {"type": "array", "items": {"type": "string"}, "description": "Ordered National Focus keys/names"},
                 "focus_queue": {
@@ -397,7 +415,7 @@ TOOL_SPECS = [
             "Key parameter rules: production.assign(parameter=line_index, secondary=NEW TOTAL factories 0..15; REPLACES line.req, NEVER pass a delta); "
             "production.create(parameter=<int token from domains.production.equipment_choices where mil_supported=true & already_producing=false>, secondary=0); "
             "construction.queue(parameter=location_state_id, secondary=building_type); "
-            "military.train(parameter=template_index, secondary=deployment_province_or_0); "
+            "military.train(parameter=template_index, secondary=deployment_province_or_0, count=1..64, series=1..99|'infinite') queues N parallel divisions x M series cleanly in ONE row (do NOT stack 1/1 rows); "
             "military.leader_recruit(parameter=1, secondary=0) recruits a new General (CP cost) and returns army/commander updates; "
             "military.army_fill(parameter=army_index_or_0, secondary=max_divisions_to_add_or_0) fills free slots on existing eligible armies (respecting max_divisions; secondary=0 fills all free slots up to commander cap) before creating new ones; "
             "military.frontline_delete(army_index, order_id) deletes frontlines, area-defense orders (native_type=5), AND fallback lines (fallback=true); "
@@ -415,7 +433,7 @@ TOOL_SPECS = [
             "military.naval_invasion_create(parameter=army_index, secondary=origin_port_prov, invasion_spec={targets:[coastal_prov,...], floating_harbor:bool, units:[...]}), military.paradrop_create(parameter=army_index, secondary=origin_airbase_prov, invasion_spec={target:dest_prov, units:[...]}); "
             "air.mission_enable/disable(unit=wing_hex16, secondary=<bit_or_name: air_superiority|cas|interception|strategic_bomber|naval_bomber|paradrop|port_strike|attack_logistics|air_supply|recon|naval_patrol|...>); "
             "peace.select_take_state / peace.select_puppet / peace.select_action(parameter=option_index_or_0x10000|staged_index, secondary=0|stackable_name:'demilitarized_zone'|'war_reparation'|'resource_rights'|'dismantle_military_industry') / peace.pass() selects any BBA peace demand and stackables or passes a round; "
-            "Plan-1 tactical/industrial/diplomacy ops: military.activate_ability(leader, 'force_attack'|'last_stand'|'staff_office_plan'|...), military.cancel_training(conveyor, line_plus1_or_0), military.template_duplicate(template), military.leader_learn_trait(leader, trait_key), production.swap_variant(line, variant), production.set_conversion(line, 1|0), production.create_naval(variant), production.assign_dockyards(line, 0..15), mio.set_policy(mio, policy|'clear'), navy.set_mission(unit, 0..9|'strike_force'|'convoy_raiding'|'naval_invasion_support'|...), navy.set_engagement(unit, 'never'|'low'|'medium'|'high'|'always'), navy.set_repair_mode(unit, 'low'|'high:split'), navy.refit_ship(unit, (ship_idx<<16)|variant_idx), air.deploy_wing(state_id, (count<<16)|variant_idx), air.rebase_wing(unit, state_id_or_0), air.disband_wing(unit), construction.queue_province(prov_id, 'naval_base'|'bunker'|'coastal_bunker'|'supply_node'), construction.build_railway(level_1_5, provinces=[...]), diplomacy.faction_action(tag_or_0, 'invite'|'join'|'leave'|'kick'|'create'|'dismantle'|'guarantee'|'nap'|'request_docking'|...), diplomacy.send_volunteers(tag, air_0_1, selected_units=[...]), diplomacy.recall_volunteers(tag), diplomacy.send_lend_lease(tag, send_ll_spec={mode, equipment/variant_index, amount}), market.sell(variant, price='low'|'normal'|'high'|'cancel'|'clear_all', amount=N), politics.release_nation(tag, 'puppet'|'free'|'return_territory'), intelligence.become_spymaster(); "
+            "Plan-1 tactical/industrial/diplomacy ops: military.activate_ability(leader, 'force_attack'|'last_stand'|'staff_office_plan'|...), military.cancel_training(conveyor, line_plus1_or_0), military.template_duplicate(template), military.leader_learn_trait(leader, trait_key), production.swap_variant(line, variant), production.set_conversion(line, 1|0), production.create_naval(variant), production.assign_dockyards(line, 0..15), mio.set_policy(mio, policy|'clear'), navy.set_mission(unit, 0..9|'strike_force'|'convoy_raiding'|'naval_invasion_support'|...), navy.set_engagement(unit, 'never'|'low'|'medium'|'high'|'always'), navy.set_repair_mode(unit, 'low'|'high:split'), navy.refit_ship(unit, (ship_idx<<16)|variant_idx), air.deploy_wing(state_id, (count<<16)|variant_idx), air.rebase_wing(unit, state_id_or_0), air.disband_wing(unit), construction.queue_province(prov_id, 'naval_base'|'bunker'|'coastal_bunker'|'supply_node'|'land_facility'|'naval_facility'|'air_facility'|'nuclear_facility'), construction.build_railway(level_1_5, provinces=[...]), diplomacy.faction_action(tag_or_0, 'invite'|'join'|'leave'|'kick'|'create'|'dismantle'|'guarantee'|'nap'|'request_docking'|...), diplomacy.send_volunteers(tag, air_0_1, selected_units=[...]), diplomacy.recall_volunteers(tag), diplomacy.send_lend_lease(tag, send_ll_spec={mode, equipment/variant_index, amount}), market.sell(variant, price='low'|'normal'|'high'|'cancel'|'clear_all', amount=N), politics.release_nation(tag, 'puppet'|'free'|'return_territory'), intelligence.become_spymaster(); "
             "semantic string aliases are auto-resolved against live state catalogs (focus.select focus_key/title, research tech names, construction state & building names e.g. 'civ'/'mil', production equipment/lines, politics laws/advisors/ideas, decision keys, country tags e.g. 'POL', leader names e.g. 'Fu Zuoyi', peace country/state names, time.wait days/'14d'/'24h', area_defense_create presets e.g. 'ports_vp'); "
             "time.wait accepts >720h (or days/string duration) and auto-chunks cleanly up to budget; "
             "research.assign_scientist(parameter=facility_id, secondary=scientist_id_or_0); "
@@ -434,6 +452,8 @@ TOOL_SPECS = [
                 "parameter": {"type": ["integer", "string"], "default": 0, "description": "Primary integer ID or semantic name/alias (focus key/title, state, equipment, law/advisor/idea, decision, country tag, template, or '14d'/'24h')"},
                 "secondary": {"type": ["integer", "string"], "default": 0, "description": "Secondary integer parameter or semantic name/alias (building type e.g. 'civ'/'mil', tech name, state name, enemy tag, or area_defense preset 'ports_vp'); for production.assign pass NEW TOTAL factories (0..15), NOT an increment"},
                 "days": {"type": ["number", "integer"], "description": "Optional duration in days for time.wait/time.advance (converted to integer hours; mutually exclusive with non-zero parameter)"},
+                "count": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Optional parallel division lines (1..64; default 1) for military.train, packed cleanly into ONE conveyor row"},
+                "series": {"type": ["integer", "string"], "description": "Optional training repeat cycles (1..99, or 0/'infinite' for endless) for military.train"},
                 "focus_key": {"type": "string", "description": "Optional focus key string alias resolved cleanly for focus.select"},
                 "civs": {"type": "integer", "minimum": 1, "maximum": 15, "description": "Optional civilian factories (1..15; default 3 if omitted) for market.purchase, packed into secondary"},
                 "amount": {"type": "integer", "minimum": 1, "maximum": 16777215, "description": "Optional equipment unit amount (1..16777215) for market.purchase or market.sell, packed into secondary"},
@@ -492,6 +512,8 @@ TOOL_SPECS = [
                             "parameter": {"type": ["integer", "string"], "default": 0},
                             "secondary": {"type": ["integer", "string"], "default": 0, "description": "For production.assign pass NEW TOTAL factories (0..15), NOT a delta; accepts semantic aliases where supported"},
                             "days": {"type": ["number", "integer"], "description": "Optional duration in days for time.wait/time.advance"},
+                            "count": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Optional parallel division lines (1..64) for military.train"},
+                            "series": {"type": ["integer", "string"], "description": "Optional repeat cycles (1..99 or 0/'infinite') for military.train"},
                             "focus_key": {"type": "string", "description": "Optional focus key string alias for focus.select"},
                             "civs": {"type": "integer", "minimum": 1, "maximum": 15, "description": "Optional civilian factories (1..15) for market.purchase"},
                             "amount": {"type": "integer", "minimum": 1, "maximum": 16777215, "description": "Optional equipment units (1..16777215) for market.purchase or market.sell"},
@@ -776,14 +798,23 @@ def _render_prompt(name, arguments=None):
 
     if name == "opening_grand_strategy":
         tag = _clean_arg("country_tag", "your country")
-        goal = _clean_arg("goal", "multi-year strategic build-up and favorable war readiness")
+        goal = _clean_arg("goal", "early core/claim expansion and favorable war snowballing")
         text = (
             f"Run the Opening Grand Strategy Audit for {tag} (goal: {goal}):\n"
+            "0a. Pre-Play User Objective & Deadline Confirmation (MANDATORY BEFORE UNPAUSING):\n"
+            "   - Ask the user in plain language which play mode they want: (A) `competitive_master` (default: play like a top HOI4 grandmaster to expand/win/speedrun) or (B) `feature_test` (systematic feature-coverage test; TODO: future large-mod testing).\n"
+            "   - If the user sets a target date (e.g. mid-1938), explicitly ask what minimum concrete milestones MUST be finished BEFORE that date, and save `play_mode`, `deadline_date`, and `deadline_milestones` in `hoi4_plan`.\n"
+            "   - ANTI-CLOCK-RUNNING IRON RULE: NEVER treat 'reaching the target date' as the task itself! A target date is a deadline to maximize results BEFORE. NEVER stuff 500-1100d ahead-of-time techs (e.g. atomic_research) to dodge `time.wait` interruptions, NEVER hoard 250+ PP unspent, NEVER ignore severe resource deficits, and NEVER skip `semi_annual_global_plan` reviews.\n"
+            "0. HOI4 1.20.1.0 Core Win-Condition Rules (read `docs/hoi4-gameplay-primer.md` if unfamiliar):\n"
+            "   - Maximum ROI in HOI4 is ALWAYS fast core/claim annexation via focus + early-war factory snowballing, NEVER passive peaceful sim-city.\n"
+            "   - Meet key expansion focus prerequisites on time (e.g., fielded manpower for Anschluss/Sudetenland; unifying core warlords).\n"
+            "   - NEVER research >1 year ahead-of-time without strong reduction bonuses; land majors do NOT burn 1936-1938 slots on naval ships; in HOI4 1.20 `atomic_research` alone unlocks NEITHER reactors nor nukes (requires nuclear_facility + scientist breakthroughs + Special Projects).\n"
+            "   - Unlock Grand/Sub-Doctrines via XP (does not use research slots), assign MIOs to active military lines & spend trait points, staff idle Special Project facilities with scientists, and trim surplus or exporter-shrunk trade contracts immediately.\n"
             "1. Read `hoi4://briefing/latest` (or `hoi4_briefing(section='all')`) and `hoi4://world/opening` to benchmark stronger neighbors and spirits.\n"
-            "2. Inspect the full National Focus Tree via `hoi4_inspect_domain(domain='focus', filter_id='all')` and `hoi4_inspect_domain(domain='research')`.\n"
-            "3. Inspect military theater layout via `hoi4_inspect_domain(domain='military', filter_id='theater_map')` (or read `hoi4://map/theater`) and template efficiency via `filter_id='template_calc'`.\n"
-            "4. Commit your full dual-cadence plan via `hoi4_plan` (`overall_strategy`, `focus_roadmap`, `research_priorities`, `pp_spending_plan`, `doctrine_and_template_plan`, `industrial_plan`, `military_and_frontline_plan`, `diplomacy_and_war_plan`, `war_plan`, `guarded_states`).\n"
-            "5. Resolve all setup gates (research slots, focus, civs, mils, `hoi4_macro(macro='organize_command_hierarchy')`, and `hoi4_memory(action='add_note')` for key reminders) before advancing time."
+            "2. Inspect the full National Focus Tree via `hoi4_inspect_domain(domain='focus', filter_id='all')`, `hoi4_calculate('focus_scheduler')`, and `hoi4_calculate('research_scheduler')`.\n"
+            "3. Inspect military theater layout via `hoi4_inspect_domain(domain='military', filter_id='theater_map')` (or read `hoi4://map/theater`) and template/force structure via `hoi4_calculate('force_structure_optimizer')`.\n"
+            "4. Commit your full dual-cadence plan via `hoi4_plan` (`overall_strategy`, `focus_roadmap`, `focus_queue`, `research_priorities`, `pp_spending_plan`, `doctrine_and_template_plan`, `industrial_plan`, `military_and_frontline_plan`, `diplomacy_and_war_plan`, `war_plan`, `guarded_states`).\n"
+            "5. Resolve all setup gates (research slots, focus, civs, mils, MIOs, scientists, `hoi4_macro(macro='organize_command_hierarchy')`, and `hoi4_memory(action='add_note')`) before advancing time."
         )
     elif name == "wartime_frontline_audit":
         enemy = _clean_arg("enemy_tag", "active war opponents")

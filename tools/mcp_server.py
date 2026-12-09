@@ -1174,6 +1174,23 @@ class Hoi4McpRuntime:
             info["briefing"] = brief_info
         if world_files:
             info["world_opening"] = world_files
+        info["gameplay_primer"] = {
+            "guide": "docs/hoi4-gameplay-primer.md",
+            "pre_play_user_confirmation": (
+                "BEFORE advancing time, ask the user in plain language: "
+                "(1) Play mode: competitive_master (default: top-player speedrun/optimal play) vs feature_test (comprehensive feature-coverage test; TODO: future large-mod testing); "
+                "(2) If a target date is set, what minimum concrete milestones must be achieved BEFORE that date (save play_mode, deadline_date, deadline_milestones via hoi4_plan). "
+                "NEVER treat reaching the target date as the goal itself, and NEVER stuff long ahead-of-time techs to avoid time.wait interruptions!"
+            ),
+            "core_rules": [
+                "Anti-clock-running: target date is a DEADLINE to maximize army/industry/conquests BEFORE, never a fast-forward sprint; never stuff 500-1100d techs to dodge wait stops, hoard 250+ PP, ignore severe resource deficits, or skip semi-annual plan reviews.",
+                "Win condition: fast core/claim annexation via focus + early-war factory snowballing ALWAYS beats passive peaceful sim-city; meet army/manpower prerequisites on time (e.g. Anschluss/Sudetenland).",
+                "Research: NEVER pick >1yr ahead-of-time tech without strong reduction bonuses; prioritize industry/electronics/current land-air; land majors should NOT waste 1936-1938 slots on ships.",
+                "HOI4 1.20 Nuclear trap: atomic_research alone unlocks NEITHER reactors nor nukes — nuclear weapons require nuclear_facility + scientist breakthroughs + Special Projects.",
+                "Doctrines/MIO/Facilities: unlock Grand & Sub-Doctrines via XP (no research slot used), assign MIOs to active military lines & spend trait points, staff idle Special Project facilities.",
+                "Trade hygiene: cancel/modify surplus imports (alerts.trade_over_import) and replace exporter-shrunk contracts (alerts.trade_contract_shortfall) immediately.",
+            ],
+        }
         return info
 
     def _maybe_briefing(self, session, *, force=False):
@@ -1353,6 +1370,7 @@ class Hoi4McpRuntime:
             and not any(
                 kwargs.get(k) is not None
                 for k in (
+                    "play_mode", "deadline_date", "deadline_milestones",
                     "overall_strategy", "focus_roadmap", "research_priorities",
                     "pp_spending_plan", "pp_triggers", "doctrine_and_template_plan",
                     "industrial_plan", "diplomacy_and_war_plan", "war_plan",
@@ -1366,6 +1384,7 @@ class Hoi4McpRuntime:
             and not any(
                 kwargs.get(k) is not None
                 for k in (
+                    "play_mode", "deadline_date", "deadline_milestones",
                     "overall_strategy", "focus_roadmap", "research_priorities",
                     "pp_spending_plan", "pp_triggers", "doctrine_and_template_plan",
                     "industrial_plan", "diplomacy_and_war_plan", "war_plan",
@@ -1418,6 +1437,9 @@ class Hoi4McpRuntime:
         else:
             plan = strategic_planner.update_strategic_plan(
                 session.state,
+                play_mode=kwargs.get("play_mode"),
+                deadline_date=kwargs.get("deadline_date"),
+                deadline_milestones=kwargs.get("deadline_milestones"),
                 overall_strategy=kwargs.get("overall_strategy"),
                 focus_roadmap=kwargs.get("focus_roadmap"),
                 focus_queue=kwargs.get("focus_queue"),
@@ -1500,6 +1522,8 @@ class Hoi4McpRuntime:
             amt = raw.get("amount")
             if type(amt) is not int or not (1 <= amt <= 0xFFFFFF):
                 raise ValueError("MARKET_SELL_AMOUNT_OUT_OF_RANGE")
+        if (raw.get("count") is not None or raw.get("series") is not None) and raw["operation"] != "military.train":
+            raise ValueError("TRAINING_HELPERS_ONLY_FOR_MILITARY_TRAIN")
 
     def _normalize_decision_with_aliases(self, raw, snap):
         self._precheck_raw_decision(raw)
@@ -1904,6 +1928,38 @@ class Hoi4McpRuntime:
                                 "Keep extra armies unattached for manual blitz, port garrison, or next-war staging instead of stacking overlapping frontlines)."
                             ),
                         })
+        if op in ("research.start", "research.replace") and isinstance(sec, int):
+            res_sec = state.get("research") if isinstance(state.get("research"), dict) else {}
+            cand = next(
+                (c for c in (res_sec.get("candidates") or []) if isinstance(c, dict) and c.get("id") == sec),
+                None,
+            )
+            if isinstance(cand, dict):
+                di = cand.get("decision_info") if isinstance(cand.get("decision_info"), dict) else {}
+                ahead_d = di.get("calendar_days_ahead")
+                tname = str(cand.get("name") or "")
+                tlow = tname.lower()
+                cur_yr = (((state.get("snapshot") or {}).get("state") or {}).get("date") or {}).get("year")
+                sp_facs = ((res_sec.get("special_projects") or {}).get("facilities") or [])
+                has_nuc_fac = any(
+                    isinstance(f, dict)
+                    and ("nuclear" in str(f.get("building") or "").lower() or any("nuclear" in str(k).lower() for k in (f.get("specializations") or [])))
+                    for f in sp_facs
+                )
+                is_nuc = ("atomic_research" in tlow) or ("nuclear" in tlow)
+                if (isinstance(ahead_d, (int, float)) and ahead_d >= 365) or (is_nuc and ((isinstance(cur_yr, int) and cur_yr < 1940) or not has_nuc_fac)):
+                    extra_nuc = (
+                        " In HOI4 1.20, atomic_research alone unlocks neither nuclear reactors nor bombs without a nuclear_facility + scientist breakthroughs + Special Projects."
+                        if is_nuc else ""
+                    )
+                    notes.append({
+                        "code": "RESEARCH_AHEAD_OF_TIME_OR_NUCLEAR_TRAP",
+                        "operation": op,
+                        "headline": (
+                            f"Warning: '{tname}' is {int(ahead_d) if isinstance(ahead_d, (int, float)) else 0} days ahead-of-time "
+                            f"(severe penalty wastes research slot for years). Prefer current-year industrial/electronics/land-air tech or replace via research.replace.{extra_nuc}"
+                        ),
+                    })
         if op in ("time.wait", "time.advance") and isinstance(param, int) and param > 72:
             try:
                 import campaign_guards as cg
@@ -1915,6 +1971,56 @@ class Hoi4McpRuntime:
                     "code": "WARTIME_LONG_WAIT_ADVISORY",
                     "operation": op,
                     "headline": f"Wartime wait of {param}h ({round(param / 24.0, 1)}d) risks missing empty-tile breakthroughs; prefer 24-48h ticks during active offensives.",
+                })
+        if op in ("time.wait", "time.advance") and isinstance(param, int) and param >= 168:
+            neglected = []
+            raw_pol = state.get("politics") if isinstance(state.get("politics"), dict) else {}
+            pol_scale = float(raw_pol.get("fixed_scale") or 100000)
+            pp_now = (float(raw_pol["political_power_raw"]) / pol_scale) if raw_pol.get("political_power_raw") is not None else None
+            if isinstance(pp_now, (int, float)) and pp_now >= 250:
+                can_spend_pp = any(
+                    isinstance(l, dict) and l.get("can_select") and not l.get("installed")
+                    for l in (raw_pol.get("laws") or [])
+                ) or any(
+                    isinstance(a, dict) and a.get("can_appoint") and not a.get("installed")
+                    for a in ((raw_pol.get("advisors") or {}).get("candidates") or [])
+                ) or any(
+                    isinstance(i, dict) and i.get("can_select") and not i.get("installed") and i.get("currency") == "pp"
+                    for i in (raw_pol.get("ideas") or [])
+                )
+                if can_spend_pp:
+                    neglected.append(f"unspent_pp={round(pp_now, 0):.0f}")
+            raw_prd = state.get("production") if isinstance(state.get("production"), dict) else {}
+            sev_defs = [
+                f"{e.get('name') or e.get('resource')}={round(float(e['balance']), 1)}"
+                for e in ((raw_prd.get("resources") or {}).get("entries") or [])
+                if isinstance(e, dict) and isinstance(e.get("balance"), (int, float)) and float(e["balance"]) <= -8.0
+            ]
+            if sev_defs:
+                neglected.append("severe_resource_deficits(" + ",".join(sev_defs[:4]) + ")")
+            raw_res = state.get("research") if isinstance(state.get("research"), dict) else {}
+            trapped = [
+                str(s.get("technology") or s.get("tech") or "")
+                for s in (raw_res.get("slots") or [])
+                if isinstance(s, dict)
+                and (s.get("technology") or s.get("tech"))
+                and isinstance((s.get("decision_info") or {}).get("calendar_days_ahead"), (int, float))
+                and float((s.get("decision_info") or {})["calendar_days_ahead"]) >= 365
+            ]
+            if trapped:
+                neglected.append("ahead_of_time_research(" + ",".join(trapped[:3]) + ")")
+            if "strategic_plan" in state:
+                due_scheds = strategic_planner.evaluate_plan_schedules(state).get("due") or []
+                if due_scheds:
+                    neglected.append("overdue_plan(" + ",".join(due_scheds[:2]) + ")")
+            if neglected:
+                notes.append({
+                    "code": "CLOCK_RUNNING_RISK_AUDIT",
+                    "operation": op,
+                    "headline": (
+                        f"Advancing {round(param / 24.0, 1)}d while neglecting: {'; '.join(neglected)}. "
+                        "Do NOT rush the clock or stuff long ahead-of-time techs to avoid wait stops — spend PP, import severe deficits, fix research slots, and update overdue plans first."
+                    ),
                 })
         return notes
 

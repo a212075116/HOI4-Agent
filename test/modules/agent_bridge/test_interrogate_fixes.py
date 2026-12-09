@@ -285,7 +285,7 @@ class TestInterrogateFixes(unittest.TestCase):
 
     def test_render_prompt_handles_whitespace_case_and_unhashable_name(self):
         _, m1 = mcp_schemas.render_prompt("opening_grand_strategy", {"country_tag": "   ", "goal": "   "})
-        self.assertIn("for your country (goal: multi-year", m1[0]["content"]["text"])
+        self.assertIn("for your country (goal: early core/claim", m1[0]["content"]["text"])
         _, m2 = mcp_schemas.render_prompt("wartime_frontline_audit", {"theater": "HOMELAND"})
         self.assertIn("theater_map:homeland", m2[0]["content"]["text"])
         with self.assertRaisesRegex(ValueError, "UNKNOWN_PROMPT"):

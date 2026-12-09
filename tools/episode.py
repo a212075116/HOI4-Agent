@@ -1546,8 +1546,13 @@ def validate_decision(state,decision):
         if type(parameter)is not int or type(secondary)is not int or not 0<=parameter<1024 or not 0<=secondary<1024 or not training.get("available") or not line or line.get("deploy_check_available") is not True or line.get("native_deploy_allowed") is not True:
             raise ValueError("DEPLOYMENT_LINE_NOT_NATIVE_ELIGIBLE")
     if operation=="military.train":
-        training=state.get("military",{}).get("training",{});templates=[t for t in training.get("templates",[])if t.get("index")==parameter]
-        if not training.get("available")or len(templates)!=1 or not templates[0].get("native_queue_condition")or not 1<=secondary<=100000:
+        training=state.get("military",{}).get("training",{})
+        if type(parameter)is not int or parameter<0 or (parameter>>24):
+            raise ValueError("TRAINING_TEMPLATE_OR_PROVINCE_NOT_AVAILABLE")
+        tmpl_idx=parameter&0xff;par_cnt=(parameter>>8)&0xff;ser_cnt=(parameter>>16)&0xff
+        templates=[t for t in training.get("templates",[])if t.get("index")==tmpl_idx]
+        if (not training.get("available") or len(templates)!=1 or not templates[0].get("native_queue_condition")
+                or par_cnt>64 or (ser_cnt>99 and ser_cnt!=255) or not 1<=secondary<=100000):
             raise ValueError("TRAINING_TEMPLATE_OR_PROVINCE_NOT_AVAILABLE")
     if operation in ("trade.modify","trade.cancel"):
         trade=state.get("production",{}).get("trade",{});matches=[c for c in trade.get("contracts",[])if c.get("id")==parameter]

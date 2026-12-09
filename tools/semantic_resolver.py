@@ -1061,6 +1061,30 @@ def resolve_decision_aliases(state, raw_decision):
             rid, label = _resolve_from_catalog(op, "parameter", p_raw, cands)
             resolved["parameter"] = rid
             _record("parameter", p_raw, rid, label)
+        raw_cnt = resolved.pop("count", None)
+        raw_ser = resolved.pop("series", None)
+        if raw_cnt is not None or raw_ser is not None:
+            base_idx = resolved.get("parameter", 0)
+            if not _is_int(base_idx) or not (0 <= base_idx <= 255):
+                raise ValueError(f"TRAINING_PACK_REQUIRES_TEMPLATE_INDEX:{base_idx}")
+            cnt_byte = 0
+            if raw_cnt is not None:
+                if not _is_int(raw_cnt) or not (1 <= raw_cnt <= 64):
+                    raise ValueError(f"TRAINING_COUNT_OUT_OF_RANGE:{raw_cnt}")
+                cnt_byte = int(raw_cnt)
+            ser_byte = 0
+            if raw_ser is not None:
+                if isinstance(raw_ser, str) and raw_ser.strip().lower() in ("infinite", "inf", "0"):
+                    ser_byte = 255
+                elif _is_int(raw_ser) and raw_ser == 0:
+                    ser_byte = 255
+                elif _is_int(raw_ser) and 1 <= raw_ser <= 99:
+                    ser_byte = int(raw_ser)
+                else:
+                    raise ValueError(f"TRAINING_SERIES_OUT_OF_RANGE:{raw_ser}")
+            packed = int(base_idx) | (cnt_byte << 8) | (ser_byte << 16)
+            resolved["parameter"] = packed
+            _record("parameter", f"template={base_idx},count={raw_cnt},series={raw_ser}", packed, f"parallel={cnt_byte or 1},series={'inf' if ser_byte == 255 else (ser_byte or 1)}")
     elif op in ("peace.select_take_state", "peace.select_puppet"):
         opt_kind = "puppet" if op == "peace.select_puppet" else "take_state"
         peace_opts = [
@@ -1692,7 +1716,16 @@ def resolve_decision_aliases(state, raw_decision):
         if isinstance(resolved.get("secondary"), str):
             s_raw = resolved["secondary"].strip()
             norm = re.sub(r"[\s\-]+", "_", s_raw.lower())
-            _PROV_B_ALIAS = {"port": "naval_base", "harbor": "naval_base", "fort": "bunker", "land_fort": "bunker", "coastal_fort": "coastal_bunker", "hub": "supply_node", "supply_hub": "supply_node"}
+            _PROV_B_ALIAS = {
+                "port": "naval_base", "harbor": "naval_base",
+                "fort": "bunker", "land_fort": "bunker",
+                "coastal_fort": "coastal_bunker",
+                "hub": "supply_node", "supply_hub": "supply_node",
+                "land_facility": "land_facility", "army_facility": "land_facility", "陆军设施": "land_facility", "陆军实验设施": "land_facility",
+                "naval_facility": "naval_facility", "navy_facility": "naval_facility", "海军设施": "naval_facility", "海军实验设施": "naval_facility",
+                "air_facility": "air_facility", "aerodynamics_facility": "air_facility", "空军设施": "air_facility", "空军实验设施": "air_facility",
+                "nuclear_facility": "nuclear_facility", "nuke_facility": "nuclear_facility", "atomic_facility": "nuclear_facility", "核设施": "nuclear_facility", "核研究设施": "nuclear_facility",
+            }
             key_norm = _PROV_B_ALIAS.get(norm, norm)
             if key_norm in pb and _is_int(pb[key_norm]):
                 resolved["secondary"] = int(pb[key_norm])

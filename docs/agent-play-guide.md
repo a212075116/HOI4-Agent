@@ -1,6 +1,7 @@
 # HOI4 MCP Agent 接入与作战操作指南
 
-> **首次帮用户安装或带用户开局？** 请先阅读 [docs/llm-onboarding.md](llm-onboarding.md)：按标准流程完成安装配置，**全程用接地气的大白话沟通**，并在动游戏目录或启动游戏前，先解释清楚「独立沙盒模式」和「接入用户自己打开的游戏/存档」分别是干什么的，请用户二选一后再执行。
+> **首次帮用户安装或带用户开局？** 请先阅读 [docs/llm-onboarding.md](llm-onboarding.md)：按标准流程完成安装配置，**全程用接地气的大白话沟通**，先请用户二选一「独立沙盒模式 / 接入自己打开的游戏」；**进入游戏推进时间前，还必须主动询问本次游玩目标**（① 顶级高手实战/速通 vs ② 全功能覆盖测试 [TODO：未来支持大 MOD 测试]）及**目标时间前至少要完成的里程碑**，并写入 `hoi4_plan`（绝不把“熬到目标时间”当成跑表任务）。
+> **对 HOI4 `1.20.1.0` 玩法不够熟？** 开局前先花 30 秒读 [docs/hoi4-gameplay-primer.md](hoi4-gameplay-primer.md)（核心铁律：严禁为少打断 `time.wait` 塞超前科技、吃核心扩张 > 和平种田、新版学说/MIO/实验设施与贸易止损）。
 
 本指南面向通过 MCP (`tools/mcp_server.py`) 接管《钢铁雄心 IV》单人局的 Agent/LLM，说明连接方式、参数语义、硬门禁与错误恢复方法。
 
@@ -56,7 +57,8 @@
 | `research.start` | `parameter=<slot 0..N>`, `secondary=<candidates[][0] 整数 id 或科研名称>` |
 | `production.create` | `parameter=<equipment_choices[][0] 代币或装备名>`, 会占用 1 家空闲军工；返回含 `assigned_factories` 与剩余 `mil_free` |
 | `production.assign` | `parameter=<line_index 或装备名>`, `secondary=<新总分配工厂数 0..15>`（是**替换总量**，非增量） |
-| `construction.queue` / `cancel` | `queue(state_id 或州名, building_type 或 "civ"/"mil"/"dockyard"/"infra")` 支持民工/军工/船坞/基建/机场/防空/雷达/合成炼油/油库/火箭/核反应堆（见 `construction.building_types` 与 `can_queue_types`）；`cancel(queue_index, count)`（`count=0` 取消整条） |
+| `construction.queue` / `queue_province` / `cancel` | `queue(state_id 或州名, building_type 或 "civ"/"mil"/"dockyard"/"infra")` 支持州建筑；`queue_province(prov_id, "naval_base"/"bunker"/"coastal_bunker"/"supply_node"/"land_facility"/"naval_facility"/"air_facility"/"nuclear_facility")` 支持省建筑与四大实验设施；`cancel(queue_index, count)`（`count=0` 取消整条） |
+| `military.train` | `military.train(template_index_or_name, deployment_province, count=1..64, series=1..99\|"infinite")`：支持单行内直接排多师并行与多轮次（禁止机械刷多个 1/1 单师行） |
 | `trade.import` / `modify` / `cancel` | 基于原生资源缺口（`production.resource_deficits`）与报价表 `trade.offers`/`contracts` 调整战略资源进口 |
 | `air.*` / `navy.*` / `supply.set_motorization` | `1.20.1.0` 全量可用：空军联队训练/划区/制空截击、海军舰队划区/巡逻/回港、补给枢纽摩托化等级（`0..2`） |
 | `events.accept_popup` / `dismiss_popup` | 对 `can_accept=true` 的外交提案（租借法案、军通、入阵营等，附 `sender_tag`）可用 `accept_popup(id, 0)` 接受或 `dismiss_popup(id, 0)` 拒绝 |

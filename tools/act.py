@@ -340,7 +340,7 @@ def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, o
         raise ValueError("TIME_ACTION_UNAVAILABLE")
     if operation=="military.deploy" and (not snapshot.get("capabilities",{}).get("training",{}).get("deploy_available") or type(hours)is not int or not 0<=hours<1024 or type(technology)is not int or not 0<=technology<1024):
         raise ValueError("DEPLOYMENT_UNAVAILABLE_OR_INVALID_GROUP_LINE")
-    if operation=="military.train" and (not snapshot.get("capabilities",{}).get("training",{}).get("start_available") or type(hours)is not int or not 0<=hours<256 or type(technology)is not int or not 1<=technology<=100000):
+    if operation=="military.train" and (not snapshot.get("capabilities",{}).get("training",{}).get("start_available") or type(hours)is not int or hours<0 or (hours>>24) or ((hours>>8)&0xff)>64 or (((hours>>16)&0xff)>99 and ((hours>>16)&0xff)!=255) or type(technology)is not int or not 1<=technology<=100000):
         raise ValueError("TRAINING_UNAVAILABLE_OR_INVALID_TEMPLATE_PROVINCE")
     if operation in ("trade.modify","trade.cancel"):
         cap="modify_available"if operation=="trade.modify"else"cancel_available"

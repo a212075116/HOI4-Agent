@@ -571,7 +571,8 @@ static unsigned ConQueueLen(const ConstructionView& view) {
 }
 
 static bool IsSupportedProvinceBuildingName(const std::string& name) {
-    return name == "naval_base" || name == "bunker" || name == "coastal_bunker" || name == "supply_node";
+    return name == "naval_base" || name == "bunker" || name == "coastal_bunker" || name == "supply_node" ||
+           name == "land_facility" || name == "naval_facility" || name == "air_facility" || name == "nuclear_facility";
 }
 
 static int ConstructionQueueProvince(unsigned provinceId, unsigned buildingToken) {

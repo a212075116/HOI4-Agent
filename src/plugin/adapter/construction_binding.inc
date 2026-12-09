@@ -107,7 +107,8 @@ bool ConstructionJson(const char* path) {
         fprintf(file,",\"province_and_railway_supported\":true,\"province_building_types\":{");
         bool fp=true;
         for(const auto& tp : types) {
-            if(tp.second=="naval_base"||tp.second=="bunker"||tp.second=="coastal_bunker"||tp.second=="supply_node") {
+            if(tp.second=="naval_base"||tp.second=="bunker"||tp.second=="coastal_bunker"||tp.second=="supply_node"||
+               tp.second=="land_facility"||tp.second=="naval_facility"||tp.second=="air_facility"||tp.second=="nuclear_facility") {
                 if(!fp)fputc(',',file);
                 fp=false;
                 ResearchJsonString(file,tp.second);
