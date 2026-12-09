@@ -306,7 +306,7 @@ class Hoi4McpRuntime:
             "--userdata",
             str(paths["userdata"]),
             "--game",
-            str((Path(game_dir) if game_dir else ROOT.parent).resolve()),
+            str((Path(game_dir) if game_dir else (Path(os.environ["HOI4_GAME_DIR"]) if os.environ.get("HOI4_GAME_DIR", "").strip() else ROOT.parent)).resolve()),
         ]
         if paths.get("nosound"):
             cmd.append("--nosound")
@@ -1046,7 +1046,8 @@ class Hoi4McpRuntime:
             host_p = self.real_host_dir if self.real_host_dir is not None else default_real
             if host_p == default_real:
                 if not private_host_allowed(host_p, ROOT):
-                    real_game = ROOT.parent
+                    env_game = os.environ.get("HOI4_GAME_DIR", "").strip()
+                    real_game = Path(env_game) if env_game else ROOT.parent
                     if (real_game / "hoi4.exe").is_file() and (real_game / "hoi4mcpagent" / "bridge.cfg").is_file():
                         deploy_real_game.ensure_real_host_dir(real_game, ROOT)
                 if not private_host_allowed(host_p, ROOT):

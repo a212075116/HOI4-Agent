@@ -47,6 +47,29 @@ def private_report_roots(project):
     return tuple(dict.fromkeys(roots))
 
 
+def _bridge_cfg_binds_host(game_dir: Path, project: Path, host: Path) -> bool:
+    cfg_path = game_dir / 'hoi4mcpagent' / 'bridge.cfg'
+    if not cfg_path.is_file():
+        return False
+    vals: dict[str, str] = {}
+    try:
+        for line in cfg_path.read_text(encoding='utf-8', errors='ignore').splitlines():
+            s = line.strip()
+            if not s or s.startswith('#') or '=' not in s:
+                continue
+            k, v = s.split('=', 1)
+            vals[k.strip().lower()] = v.strip()
+        if vals.get('enabled') != '1':
+            return False
+        ar = vals.get('action_root', '')
+        sd = vals.get('session_dir', '')
+        if not ar or not sd:
+            return False
+        return Path(ar).resolve() == project and Path(sd).resolve() == host
+    except (OSError, ValueError):
+        return False
+
+
 def private_host_allowed(host, project):
     host = Path(host).resolve()
     project = Path(project).resolve()
@@ -61,8 +84,12 @@ def private_host_allowed(host, project):
             import json
             meta = json.loads(real_marker.read_text(encoding='utf-8'))
             real_exe = Path(meta.get('exe', '')).resolve()
+            if not real_exe.is_file() or real_exe.name.lower() != 'hoi4.exe':
+                return False
             expected_exe = (project.parent / 'hoi4.exe').resolve()
-            return real_exe.is_file() and real_exe == expected_exe
+            if real_exe == expected_exe:
+                return True
+            return _bridge_cfg_binds_host(real_exe.parent, project, host)
         except (OSError, ValueError, TypeError):
             return False
     return False

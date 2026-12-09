@@ -201,6 +201,21 @@ int main(int argc,char** argv){
   Check(ActionRoot()==1,"bridge-cfg-action-root-enabled");
   Check(strstr(g_actionRoot,"\\reports")!=NULL&&g_actionUser[0]!=0,"bridge-cfg-paths-populated");
   printf("bridge-cfg checks=%d failed=%d fixture_only=1\n",checks,failed);return failed?1:0;
+ }else if(argc>1&&!strcmp(argv[1],"--bridge-cfg-denied")){
+  SetEnvironmentVariableW(L"HOI4_AGENT_BRIDGE_READONLY",NULL);
+  SetEnvironmentVariableA("HOI4_AGENT_BRIDGE_ACTION_ROOT",NULL);
+  SetEnvironmentVariableA("HOI4_AGENT_BRIDGE_SESSION_DIR",NULL);
+  AgentObservation_OnGameThread(thread);
+  Check(g_view!=NULL&&g_enabled==1,"bridge-cfg-denied-observation-enabled");
+  Check(ActionRoot()==0,"bridge-cfg-invalid-root-denied");
+  printf("bridge-cfg-denied checks=%d failed=%d fixture_only=1\n",checks,failed);return failed?1:0;
+ }else if(argc>1&&!strcmp(argv[1],"--env-action-root")){
+  Check(ActionRoot()==1,"env-action-root-enabled");
+  Check(strstr(g_actionRoot,"\\reports")!=NULL&&g_actionUser[0]!=0,"env-action-root-paths-populated");
+  printf("env-action-root checks=%d failed=%d fixture_only=1\n",checks,failed);return failed?1:0;
+ }else if(argc>1&&!strcmp(argv[1],"--env-action-root-denied")){
+  Check(ActionRoot()==0,"env-action-root-denied");
+  printf("env-action-root-denied checks=%d failed=%d fixture_only=1\n",checks,failed);return failed?1:0;
  }else{
   int i;DWORD reasons[]={AO_OK,AO_UNSUPPORTED,AO_MULTIPLAYER,AO_WORLD_UNAVAILABLE,AO_DATE_UNAVAILABLE,AO_INCONSISTENT,AO_MODE_UNAVAILABLE,AO_NATIVE_FAULT};
   SetEnvironmentVariableW(L"HOI4_AGENT_BRIDGE_READONLY",L"1");

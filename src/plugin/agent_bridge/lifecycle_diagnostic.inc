@@ -1,10 +1,27 @@
 static int g_lifecycleStage;
 static int g_lifecycleStartedStage;
+static int LifecycleDiagnostic_ValidRoot(char* root) {
+    char marker[4096];
+    DWORD attr;
+    size_t len, i;
+    if (!root) return 0;
+    len = strlen(root);
+    while (len && (root[len - 1] == '\r' || root[len - 1] == '\n' || root[len - 1] == ' ' || root[len - 1] == '\t')) root[--len] = 0;
+    for (i = 0; i < len; ++i) if (root[i] == '/') root[i] = '\\';
+    while (len > 3 && root[len - 1] == '\\') root[--len] = 0;
+    if (len < 4 || strstr(root, "..")) return 0;
+    if (!(((root[0] >= 'A' && root[0] <= 'Z') || (root[0] >= 'a' && root[0] <= 'z')) && root[1] == ':' && root[2] == '\\')) return 0;
+    attr = GetFileAttributesA(root);
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY) || (attr & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
+    if (_snprintf_s(marker, sizeof(marker), _TRUNCATE, "%s\\bridge_project.json", root) < 0) return 0;
+    attr = GetFileAttributesA(marker);
+    return attr != INVALID_FILE_ATTRIBUTES && !(attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
+}
 static int LifecycleDiagnostic_PrivateHost(char* request,size_t capacity) {
     char root[2048],exe[4096],prefix[4096],userfile[4096],userdata[4096];
     DWORD n=GetEnvironmentVariableA("HOI4_AGENT_BRIDGE_DIAGNOSTIC_ROOT",root,sizeof(root));
     FILE* file=NULL;size_t length;
-    if(!n || n>=sizeof(root) || !strstr(root,"HOI4-Agent-Bridge") ||
+    if(!n || n>=sizeof(root) || !LifecycleDiagnostic_ValidRoot(root) ||
        !GetModuleFileNameA(NULL,exe,sizeof(exe)) || !strrchr(exe,'\\'))return 0;
     *strrchr(exe,'\\')=0;
     if(_snprintf_s(prefix,sizeof(prefix),_TRUNCATE,"%s\\test\\reports\\",root)<0 ||

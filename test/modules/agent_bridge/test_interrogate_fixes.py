@@ -318,6 +318,40 @@ class TestInterrogateFixes(unittest.TestCase):
             epr._clean_tracked_working_tree(dst)
             self.assertFalse(ro.exists())
 
+    def test_standalone_repo_outside_game_dir_deploy_and_private_host_allowed(self):
+        import deploy_real_game
+        import private_host_scope
+
+        with tempfile.TemporaryDirectory(prefix="hoi4_standalone_repo_") as td:
+            troot = Path(td).resolve()
+            game = troot / "games" / "Hearts of Iron IV"
+            repo = troot / "workspace" / "HOI4-Agent"
+            backup = troot / "backup"
+            game.mkdir(parents=True)
+            (repo / "build" / "Release").mkdir(parents=True)
+            (repo / "bindings").mkdir(parents=True)
+            (repo / "bridge_project.json").write_text('{"project":"HOI4-Agent-Bridge"}\n', encoding="utf-8")
+            (game / "hoi4.exe").write_bytes(b"EXE")
+            (game / "version_real.dll").write_bytes(b"SYS_VER_REAL")
+            (repo / "build" / "Release" / "version.dll").write_bytes(b"PROXY_VER")
+            (repo / "build" / "Release" / "hoi4mcpagent.dll").write_bytes(b"PLUGIN_DLL")
+            (repo / "bindings" / "hoi4.symbols").write_text("schema=1\n", encoding="utf-8")
+
+            dep = deploy_real_game.deploy_to_real_game(game, backup, repo)
+            self.assertTrue(dep["deployed_matches_release"])
+            real_host = repo / "test" / "reports" / "real_host"
+            self.assertTrue(private_host_scope.private_host_allowed(real_host, repo))
+
+            # Tampering bridge.cfg to point at another repo must fail closed
+            other_repo = troot / "workspace" / "other"
+            other_repo.mkdir(parents=True)
+            cfg = game / "hoi4mcpagent" / "bridge.cfg"
+            cfg.write_text(
+                f"enabled=1\naction_root={other_repo}\nsession_dir={real_host}\nuserdir={troot}\n",
+                encoding="utf-8",
+            )
+            self.assertFalse(private_host_scope.private_host_allowed(real_host, repo))
+
 
 if __name__ == "__main__":
     unittest.main()

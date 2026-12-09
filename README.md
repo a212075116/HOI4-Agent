@@ -131,13 +131,15 @@ args = ["<REPO_ROOT>\\tools\\mcp_server.py"]
 - **方式 B — 接入真实单人局观战（安全备份部署）**：
   ```powershell
   # 1. 游戏未运行时先备份并安全部署（自动保护原版及第三方系统加载器 DLL）
-  python tools/deploy_real_game.py --deploy
-  python tools/deploy_real_game.py --status
+  # 若本仓库克隆在 HOI4 目录之外，请通过 --game 指定游戏目录（或设置环境变量 HOI4_GAME_DIR）：
+  python tools/deploy_real_game.py --game "C:\Program Files (x86)\Steam\steamapps\common\Hearts of Iron IV" --deploy
+  python tools/deploy_real_game.py --game "C:\Program Files (x86)\Steam\steamapps\common\Hearts of Iron IV" --status
+  # （若本仓库直接位于 HOI4 根目录内，可省略 --game 参数）
 
   # 2. 正常启动 HOI4 进入单人局并暂停，随后让 Agent 调用 hoi4_attach_session(host="auto")
 
   # 3. 随时可一键还原原始文件
-  python tools/deploy_real_game.py --restore
+  python tools/deploy_real_game.py --game "C:\Program Files (x86)\Steam\steamapps\common\Hearts of Iron IV" --restore
   ```
 
 ---

@@ -31,6 +31,7 @@ def _fixture_is_current():
             ROOT / "test/modules/agent_bridge/observation_fixture.c",
             ROOT / "src/plugin/agent_bridge/observation.c",
             ROOT / "src/plugin/agent_bridge/observation.h",
+            ROOT / "src/plugin/agent_bridge/actions.inc",
         )
         if p.is_file()
     ]
@@ -223,25 +224,61 @@ class ObservationTests(unittest.TestCase):
         import shutil
         import tempfile
         with tempfile.TemporaryDirectory(prefix="hoi4_bridge_cfg_") as tmp:
-            troot = Path(tmp)
+            troot = Path(tmp).resolve()
             game = troot / "game"
-            repo = game / "HOI4-Agent-Bridge"
-            sess = repo / "test" / "reports" / "real_host"
-            user = troot / "real_documents_userdir"
             (game / "hoi4mcpagent").mkdir(parents=True)
-            (repo / "test" / "reports").mkdir(parents=True)
-            sess.mkdir(parents=True)
-            user.mkdir(parents=True)
             exe_copy = game / "observation_fixture.exe"
             shutil.copy2(FIXTURE, exe_copy)
+            user = troot / "real_documents_userdir"
+            user.mkdir(parents=True)
+
+            # 1. Public repo name ("HOI4-Agent") and arbitrary standalone folder outside game dir both succeed.
+            for repo in (game / "HOI4-Agent", troot / "standalone_workspace" / "my_custom_hoi4_bot"):
+                sess = repo / "test" / "reports" / "real_host"
+                sess.mkdir(parents=True)
+                (repo / "bridge_project.json").write_text('{"project":"HOI4-Agent-Bridge"}\n', encoding="utf-8")
+                (game / "hoi4mcpagent" / "bridge.cfg").write_text(
+                    f"enabled=1\naction_root={repo.resolve()}\nsession_dir={sess.resolve()}\nuserdir={user.resolve()}\n",
+                    encoding="utf-8",
+                )
+                r_cfg = subprocess.run([str(exe_copy), "--bridge-cfg"], capture_output=True, text=True, timeout=15)
+                self.assertEqual(r_cfg.returncode, 0, r_cfg.stdout + r_cfg.stderr)
+                self.assertIn("failed=0", r_cfg.stdout)
+                self.assertTrue((sess / "reports").is_dir())
+
+                # Env-var mode (HOI4_AGENT_BRIDGE_ACTION_ROOT + SESSION_DIR) also works for arbitrary folder names.
+                env_sess = repo / "test" / "reports" / "env_session"
+                env_user = repo / "test" / "reports" / "env_userdir"
+                env_sess.mkdir(parents=True)
+                env_user.mkdir(parents=True)
+                (env_sess / "userdir.txt").write_text(str(env_user.resolve()) + "\n", encoding="utf-8")
+                env = dict(os.environ)
+                env["HOI4_AGENT_BRIDGE_ACTION_ROOT"] = str(repo.resolve())
+                env["HOI4_AGENT_BRIDGE_SESSION_DIR"] = str(env_sess.resolve())
+                r_env = subprocess.run([str(exe_copy), "--env-action-root"], capture_output=True, text=True, env=env, timeout=15)
+                self.assertEqual(r_env.returncode, 0, r_env.stdout + r_env.stderr)
+                self.assertIn("failed=0", r_env.stdout)
+
+            # 2. Directory lacking bridge_project.json is strictly rejected in both bridge.cfg and env modes.
+            bad_repo = troot / "untrusted_dir"
+            bad_sess = bad_repo / "test" / "reports" / "real_host"
+            bad_sess.mkdir(parents=True)
+            (bad_sess / "userdir.txt").write_text(str(bad_sess.resolve()) + "\n", encoding="utf-8")
             (game / "hoi4mcpagent" / "bridge.cfg").write_text(
-                f"enabled=1\naction_root={repo.resolve()}\nsession_dir={sess.resolve()}\nuserdir={user.resolve()}\n",
+                f"enabled=1\naction_root={bad_repo.resolve()}\nsession_dir={bad_sess.resolve()}\nuserdir={user.resolve()}\n",
                 encoding="utf-8",
             )
-            r_cfg = subprocess.run([str(exe_copy), "--bridge-cfg"], capture_output=True, text=True, timeout=15)
-            self.assertEqual(r_cfg.returncode, 0, r_cfg.stdout + r_cfg.stderr)
-            self.assertIn("failed=0", r_cfg.stdout)
-            self.assertTrue((sess / "reports").is_dir())
+            r_deny_cfg = subprocess.run([str(exe_copy), "--bridge-cfg-denied"], capture_output=True, text=True, timeout=15)
+            self.assertEqual(r_deny_cfg.returncode, 0, r_deny_cfg.stdout + r_deny_cfg.stderr)
+            self.assertIn("failed=0", r_deny_cfg.stdout)
+
+            env_bad = dict(os.environ)
+            env_bad["HOI4_AGENT_BRIDGE_ACTION_ROOT"] = str(bad_repo.resolve())
+            env_bad["HOI4_AGENT_BRIDGE_SESSION_DIR"] = str(bad_sess.resolve())
+            r_deny_env = subprocess.run([str(exe_copy), "--env-action-root-denied"], capture_output=True, text=True, env=env_bad, timeout=15)
+            self.assertEqual(r_deny_env.returncode, 0, r_deny_env.stdout + r_deny_env.stderr)
+            self.assertIn("failed=0", r_deny_env.stdout)
+
             r_dis = subprocess.run([str(exe_copy), "--disabled"], capture_output=True, text=True, timeout=15)
             self.assertEqual(r_dis.returncode, 0, r_dis.stdout + r_dis.stderr)
 

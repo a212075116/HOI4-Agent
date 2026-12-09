@@ -140,6 +140,8 @@ def check_1201_contracts() -> tuple[bool, str]:
 
 def check_cpp_ascii() -> tuple[bool, str]:
     bad = []
+    hardcoded_name = []
+    hardcoded_re = re.compile(rb"strstr\s*\([^;\n]*HOI4-Agent-Bridge")
     count = 0
     for p in (ROOT / "src").rglob("*"):
         if not p.is_file() or "minihook" in p.parts:
@@ -150,9 +152,13 @@ def check_cpp_ascii() -> tuple[bool, str]:
         raw = p.read_bytes()
         if any(b >= 128 for b in raw):
             bad.append(p.relative_to(ROOT).as_posix())
+        if hardcoded_re.search(raw):
+            hardcoded_name.append(p.relative_to(ROOT).as_posix())
     if bad:
         return False, f"non_ascii_files={bad}"
-    return True, f"{count} own C/C++ source files strictly ASCII"
+    if hardcoded_name:
+        return False, f"hardcoded_repo_name_strstr={hardcoded_name}"
+    return True, f"{count} own C/C++ source files strictly ASCII (0 hardcoded repo-name path checks)"
 
 
 def check_rva_1201_hygiene() -> tuple[bool, str]:

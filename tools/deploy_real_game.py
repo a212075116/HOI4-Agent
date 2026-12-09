@@ -314,7 +314,7 @@ def deploy_to_real_game(game_dir: Path, backup_dir: Path, repo_root: Path = ROOT
     backup_dir = backup_dir.resolve()
     repo_root = repo_root.resolve()
     if not (game_dir / "hoi4.exe").is_file():
-        raise ValueError(f"HOI4_EXE_NOT_FOUND:{game_dir}")
+        raise ValueError(f"HOI4_EXE_NOT_FOUND:{game_dir} (pass --game \"<HOI4_INSTALL_DIR>\" or set HOI4_GAME_DIR)")
     running = _running_hoi4_at_root(game_dir)
     if running:
         raise RuntimeError(f"REAL_HOI4_CURRENTLY_RUNNING:{running}")
@@ -449,11 +449,23 @@ def restore_real_game(game_dir: Path, backup_dir: Path, repo_root: Path = ROOT) 
     return status
 
 
+def _default_game_dir(repo_root: Path = ROOT) -> Path:
+    env_dir = os.environ.get("HOI4_GAME_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    return repo_root.parent
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Safely deploy or restore HOI4-Agent-Bridge DLLs in the real HOI4 folder"
     )
-    parser.add_argument("--game", type=Path, default=ROOT.parent, help="Real HOI4 installation directory")
+    parser.add_argument(
+        "--game",
+        type=Path,
+        default=_default_game_dir(),
+        help="Real HOI4 installation directory (default: $HOI4_GAME_DIR or repo parent directory)",
+    )
     parser.add_argument(
         "--backup-dir",
         type=Path,

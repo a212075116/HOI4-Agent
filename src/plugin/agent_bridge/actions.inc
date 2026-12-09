@@ -97,17 +97,45 @@ static int EnsureRealHostReportsDir(const char* root, const char* sessDir, char*
     CloseHandle(h);
     return 1;
 }
+static int IsRegularNonReparseFile(const char* path) {
+    BY_HANDLE_FILE_INFORMATION info;
+    HANDLE h;
+    if (!path || !path[0]) return 0;
+    h = CreateFileA(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (!GetFileInformationByHandle(h, &info) ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) {
+        CloseHandle(h);
+        return 0;
+    }
+    CloseHandle(h);
+    return 1;
+}
+static int ValidBridgeActionRoot(const char* root) {
+    char marker[4096];
+    HANDLE h;
+    size_t len;
+    if (!root || !root[0] || strstr(root, "..")) return 0;
+    len = strlen(root);
+    if (len < 4 || !(((root[0] >= 'A' && root[0] <= 'Z') || (root[0] >= 'a' && root[0] <= 'z')) && root[1] == ':' && root[2] == '\\')) return 0;
+    h = CampaignDirectoryHandle(root);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    CloseHandle(h);
+    if (_snprintf_s(marker, sizeof(marker), _TRUNCATE, "%s\\bridge_project.json", root) < 0) return 0;
+    return IsRegularNonReparseFile(marker);
+}
 static int ActionRoot(void) {
     char root[2048],prefix[4096],exe[4096],file[4096],user[4096],cfgEnabled[32];FILE* input=NULL;size_t n,i;
     DWORD got,sess;
     SetLastError(0);
     got=GetEnvironmentVariableA("HOI4_AGENT_BRIDGE_ACTION_ROOT",root,sizeof(root));
     if(got>0 || GetLastError()!=ERROR_ENVVAR_NOT_FOUND) {
-        if(!got || got>=sizeof(root) || !strstr(root,"HOI4-Agent-Bridge"))return 0;
+        if(!got || got>=sizeof(root))return 0;
+        NormalizeWindowsPath(root);
+        if(!ValidBridgeActionRoot(root))return 0;
         sess=GetEnvironmentVariableA("HOI4_AGENT_BRIDGE_SESSION_DIR",exe,sizeof(exe));
         if(sess && sess<sizeof(exe)) {
-            for(i=0;i<sess;++i)if(exe[i]=='/')exe[i]='\\';
-            while(sess && exe[sess-1]=='\\')exe[--sess]=0;
+            NormalizeWindowsPath(exe);
         } else {
             if(!GetModuleFileNameA(NULL,exe,sizeof(exe)) || !strrchr(exe,'\\'))return 0;
             *strrchr(exe,'\\')=0;
@@ -127,7 +155,7 @@ static int ActionRoot(void) {
     if(!ReadBridgeConfigValue("enabled",cfgEnabled,sizeof(cfgEnabled)) || strcmp(cfgEnabled,"1")!=0)return 0;
     if(!ReadBridgeConfigValue("action_root",root,sizeof(root)))return 0;
     NormalizeWindowsPath(root);
-    if(!root[0] || !strstr(root,"HOI4-Agent-Bridge") || strstr(root,".."))return 0;
+    if(!ValidBridgeActionRoot(root))return 0;
     if(!ReadBridgeConfigValue("session_dir",exe,sizeof(exe)) || !exe[0]) {
         if(_snprintf_s(exe,sizeof(exe),_TRUNCATE,"%s\\test\\reports\\real_host",root)<0)return 0;
     }
