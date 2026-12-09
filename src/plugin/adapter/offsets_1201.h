@@ -250,3 +250,10 @@ static const unsigned kRva1201_AirEquipListDtor = 0x31be20u;
 static const unsigned kRva1201_AirRebaseWingCmdCtor = 0x19d03a0u;
 static const unsigned kRva1201_AirDisbandWingCmdCtor = 0x19cefb0u;
 static const unsigned kRva1201_BuildRailwayCmdCtor = 0x11d10c0u;
+
+// Isolated Test-Only Fast-Sim & Console Fixture (test_fastsim_and_fixture.inc)
+static const unsigned kRva1201_FastSimQueueTick = 0x1f3670u;
+static const unsigned kRva1201_FastSimProcessCommands = 0x22c9c20u;
+static const unsigned kRva1201_GlobalNoRender = 0x33e3f0fu;
+static const unsigned kRva1201_GlobalNoGui = 0x33e3f99u;
+static const unsigned kRva1201_GlobalDebugSmooth = 0x3104510u;

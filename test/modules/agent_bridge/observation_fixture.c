@@ -731,3 +731,8 @@ int NativeAdapter_DiplomacyCallAlly(unsigned allyCountryId,unsigned enemyCountry
 int NativeAdapter_DiplomacyCallAllyConfirmed(unsigned allyCountryId,unsigned enemyCountryId){(void)allyCountryId;(void)enemyCountryId;return -1;}
 int NativeAdapter_FocusDescribe(const char* path,unsigned index){(void)path;(void)index;return 0;}
 int NativeAdapter_WorldJson(const char* path){(void)path;return 0;}
+int NativeAdapter_TestFastSimEnabled(void){return 0;}
+int NativeAdapter_TestFastSimBurst(unsigned maxHours,unsigned waitFlags,const NativeWaitWatch* watches,unsigned watchCount,unsigned maxBurstMs,unsigned* advancedOut,unsigned* stopReasonOut,unsigned long long* stopUnitOut,unsigned* lostProvOut,int* stopKindOut){(void)maxHours;(void)waitFlags;(void)watches;(void)watchCount;(void)maxBurstMs;if(advancedOut)*advancedOut=0;if(stopReasonOut)*stopReasonOut=0;if(stopUnitOut)*stopUnitOut=0;if(lostProvOut)*lostProvOut=0;if(stopKindOut)*stopKindOut=-1;return 0;}
+int NativeAdapter_TestFixtureConsoleEnabled(void){return 0;}
+int NativeAdapter_TestFixtureRunConsole(const char* cmdName,const char* const* argv,int argc,int* okOut,char* msgOut,unsigned msgCap){(void)cmdName;(void)argv;(void)argc;if(okOut)*okOut=0;if(msgOut&&msgCap)msgOut[0]=0;return 0;}
+int NativeAdapter_NavyRefitShipCheck(void){return -1;}

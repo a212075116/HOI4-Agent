@@ -341,28 +341,83 @@ static int ProductionDockyardsAssignedCheck() {
     return actual == g_navDockWant ? 1 : 0;
 }
 
+static uintptr_t NavyReadShipVariantPtr(uintptr_t shipObj) {
+    uintptr_t items = 0;
+    unsigned cnt = 0;
+    if (!shipObj || !Ptr((void*)(shipObj + 0x60u), items) || !Read((void*)(shipObj + 0x6cu), &cnt, 4) ||
+        !cnt || cnt > 64u || !items) return 0;
+    uintptr_t bestVar = 0;
+    int64_t bestAmt = -1;
+    for (unsigned i = 0; i < cnt; ++i) {
+        uintptr_t vp = 0;
+        int64_t amt = 0;
+        if (!Ptr((void*)(items + (size_t)i * 0x10u), vp) || !Read((void*)(items + (size_t)i * 0x10u + 8u), &amt, 8)) continue;
+        if (vp && amt > bestAmt) { bestAmt = amt; bestVar = vp; }
+    }
+    return bestVar;
+}
+
+static uint64_t g_refitTfId = 0;
+static uint64_t g_refitShipId = 0;
+static uintptr_t g_refitTargetVar = 0;
+
 static int NavyRefitShip(uint64_t tfId, unsigned packedShipAndVariant) {
     // low 16-bit = target variant choice index in production+0xa0; high 16-bit = ship index in task force
     unsigned varIdx = packedShipAndVariant & 0xffffu;
     unsigned shipIdx = (packedShipAndVariant >> 16) & 0xffffu;
     ConstructionView pview;
     std::vector<NavyFleetRow> fleets;
-    uintptr_t variant = 0; int maxD = 5; uint64_t varRefId = 0;
+    uintptr_t variant = 0, tgtType = 0; int maxD = 5; uint64_t varRefId = 0;
     if (!NavyExt1201Ready() || !NavalProd1201Ready() || !NativeAdapter_TimeCanControl() ||
         !ProductionCurrent(pview) || !ProductionVariant(pview, varIdx, variant) ||
         !NavalVariantIsNavalPod(variant, &maxD) || !Read((void*)(variant + 8), &varRefId, 8) || !varRefId ||
-        !NavyRows(fleets)) return 0;
+        !Ptr((void*)(variant + 0x3f0u), tgtType) || !tgtType || !NavyRows(fleets)) return 0;
     for (const auto& f : fleets) {
         for (const auto& tf : f.tasks) {
             if (tf.id != tfId) continue;
             uintptr_t sItems = 0; unsigned sCnt = 0; uintptr_t shipObj = 0;
             if (!Ptr((void*)(tf.address + 0x348u), sItems) || !Read((void*)(tf.address + 0x354u), &sCnt, 4) ||
                 shipIdx >= sCnt || !Ptr((void*)(sItems + (size_t)shipIdx * 8), shipObj) || !shipObj) return 0;
+            uintptr_t shipVar = NavyReadShipVariantPtr(shipObj), shipType = 0;
+            if (!shipVar || shipVar == variant || !Ptr((void*)(shipVar + 0x3f0u), shipType) || shipType != tgtType) return 0;
+            uint64_t shipId = 0;
+            if (!Read((void*)(shipObj + 8), &shipId, 8) || !shipId) return 0;
             g_navLineBeforeCnt = NavalCountAllLines(pview);
+            g_refitTfId = tfId;
+            g_refitShipId = shipId;
+            g_refitTargetVar = variant;
             return NavySubmitRefitShipPod(shipObj, tf.address, varRefId);
         }
     }
     return 0;
+}
+
+static int NavyRefitShipCheck() {
+    ConstructionView pview;
+    std::vector<NavyFleetRow> fleets;
+    if (!NavyExt1201Ready() || !NavalProd1201Ready() || !ProductionCurrent(pview) || !NavyRows(fleets)) return -1;
+    if (NavalCountAllLines(pview) > g_navLineBeforeCnt) return 1;
+    for (const auto& f : fleets) {
+        for (const auto& tf : f.tasks) {
+            if (tf.id != g_refitTfId) continue;
+            int32_t orderType = 0;
+            if (Read((void*)(tf.address + 0x4b8u), &orderType, 4) && orderType == 2) return 1;
+            uintptr_t sItems = 0; unsigned sCnt = 0;
+            if (!Ptr((void*)(tf.address + 0x348u), sItems) || !Read((void*)(tf.address + 0x354u), &sCnt, 4)) return -1;
+            bool stillInTf = false;
+            for (unsigned i = 0; i < sCnt && i < 8192u; ++i) {
+                uintptr_t so = 0; uint64_t sid = 0;
+                if (Ptr((void*)(sItems + (size_t)i * 8), so) && so && Read((void*)(so + 8), &sid, 8) && sid == g_refitShipId) {
+                    stillInTf = true;
+                    if (NavyReadShipVariantPtr(so) == g_refitTargetVar) return 1;
+                    break;
+                }
+            }
+            if (!stillInTf) return 1;
+            return 0;
+        }
+    }
+    return 1;
 }
 
 // ============================================================================

@@ -53,7 +53,7 @@ HOI4-Agent-Bridge Python Runtime (stdlib-only, tools/)
 AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI-Compatible API)
 ```
 
-更多架构、新手引导与玩法铁律见 [docs/llm-onboarding.md](docs/llm-onboarding.md)、[docs/hoi4-gameplay-primer.md](docs/hoi4-gameplay-primer.md)、[docs/architecture.md](docs/architecture.md)、[docs/mcp-server.md](docs/mcp-server.md) 与 [docs/agent-play-guide.md](docs/agent-play-guide.md)。
+更多架构、新手引导、玩法铁律与自动化双测试套件见 [docs/llm-onboarding.md](docs/llm-onboarding.md)、[docs/hoi4-gameplay-primer.md](docs/hoi4-gameplay-primer.md)、[docs/architecture.md](docs/architecture.md)、[docs/mcp-server.md](docs/mcp-server.md)、[docs/agent-play-guide.md](docs/agent-play-guide.md) 与 [docs/automated-testing-suites.md](docs/automated-testing-suites.md)。
 
 ---
 

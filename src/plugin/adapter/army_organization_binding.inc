@@ -150,7 +150,7 @@ bool LeaderRecruitBindingsReady() {
     return ArmyOrgBindingsReady() &&
         ResearchType(type, ".?AVCCreateUnitLeaderCommand@@") && type == A1194(0x2a12748) &&
         ResearchFileSlot(type, 9) == A1194(0x11ee9d0) && ResearchFileSlot(type, 10) == A1194(0x11e00f0) &&
-        ArmyOrgCode(A1194(0x11cdf70)) && ArmyOrgCode(A1194(0x725220)) && ArmyOrgCode(A1194(0x739550));
+        TimeCode(A1194(0x11cdf70), 48) && ArmyOrgCode(A1194(0x725220)) && ArmyOrgCode(A1194(0x739550));
 }
 
 bool LeaderRecruitCountRead(const MilitaryView& view, unsigned leaderType, unsigned& countOut) {

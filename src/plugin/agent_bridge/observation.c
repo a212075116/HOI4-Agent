@@ -28,6 +28,7 @@ static void ActionInvalidate(void);
 static int ActionIdleForFrameGap(void);
 static int Singleplayer(void);
 static int g_loadFailed, g_worldDestroyed;
+static int g_fastSimActive, g_fastSimInBurst;
 static void* g_activeApp;
 typedef void (__fastcall *AoDiplomaticExecFn)(void*);
 static AoDiplomaticExecFn g_diplomaticExec;
@@ -408,7 +409,7 @@ void AgentObservation_OnGameThread(DWORD expectedThread) {
     }
     if (g_enabled != 1) {ReleaseSRWLockExclusive(&g_publishLock);return;}
     now = GetTickCount64();
-    if (g_revision && now - g_last < 200) {ReleaseSRWLockExclusive(&g_publishLock);return;}
+    if (g_revision && now - g_last < (g_fastSimActive ? 1000u : 200u)) {ReleaseSRWLockExclusive(&g_publishLock);return;}
     if(g_loadDepth || g_loadFailed || g_worldDestroyed) {
         PublishInvalidLoad();g_last=now;ReleaseSRWLockExclusive(&g_publishLock);return;
     }

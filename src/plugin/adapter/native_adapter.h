@@ -376,6 +376,7 @@ int NativeAdapter_ProductionNavalCreatedCheck(void);
 int NativeAdapter_ProductionAssignDockyards(unsigned lineIdx,unsigned desired);
 int NativeAdapter_ProductionDockyardsAssignedCheck(void);
 int NativeAdapter_NavyRefitShip(unsigned long long tfId,unsigned packedShipAndVariant);
+int NativeAdapter_NavyRefitShipCheck(void);
 int NativeAdapter_AirDeployWing(unsigned stateId,unsigned packedCountAndVariant);
 int NativeAdapter_AirWingDeployedCheck(void);
 int NativeAdapter_AirRebaseWing(unsigned long long wingId,unsigned targetStateId);
@@ -398,6 +399,10 @@ int NativeAdapter_IntelligenceBecomeSpyMaster(void);
 int NativeAdapter_IntelligenceSpyMasterConfirmedCheck(void);
 int NativeAdapter_PeacePass(unsigned long long world,unsigned long long revision);
 int NativeAdapter_PeacePassed(void);
+int NativeAdapter_TestFastSimEnabled(void);
+int NativeAdapter_TestFastSimBurst(unsigned maxHours,unsigned waitFlags,const NativeWaitWatch* watches,unsigned watchCount,unsigned maxBurstMs,unsigned* advancedOut,unsigned* stopReasonOut,unsigned long long* stopUnitOut,unsigned* lostProvOut,int* stopKindOut);
+int NativeAdapter_TestFixtureConsoleEnabled(void);
+int NativeAdapter_TestFixtureRunConsole(const char* cmdName,const char* const* argv,int argc,int* okOut,char* msgOut,unsigned msgCap);
 
 #ifdef __cplusplus
 }

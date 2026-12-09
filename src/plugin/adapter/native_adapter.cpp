@@ -312,6 +312,7 @@ bool EventsSignature(uint64_t& hash) {
     return true;
 }
 #include "wait_binding.inc"
+#include "test_fastsim_and_fixture.inc"
 void Append(const std::string& line) {
     HANDLE file=CreateFileW(g_log.c_str(),FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
     if(file==INVALID_HANDLE_VALUE) {OutputDebugStringA("[hoi4mcpagent] function log write failed\n");return;}
@@ -813,6 +814,7 @@ int NativeAdapter_ProductionNavalCreatedCheck(void){NativeReadScope rs;try{retur
 int NativeAdapter_ProductionAssignDockyards(unsigned lineIdx,unsigned desired){NativeReadScope rs;try{return ProductionAssignDockyards(lineIdx,desired);}catch(...){return 0;}}
 int NativeAdapter_ProductionDockyardsAssignedCheck(void){NativeReadScope rs;try{return ProductionDockyardsAssignedCheck();}catch(...){return -1;}}
 int NativeAdapter_NavyRefitShip(unsigned long long tfId,unsigned packedShipAndVariant){NativeReadScope rs;try{return NavyRefitShip(tfId,packedShipAndVariant);}catch(...){return 0;}}
+int NativeAdapter_NavyRefitShipCheck(void){NativeReadScope rs;try{return NavyRefitShipCheck();}catch(...){return -1;}}
 int NativeAdapter_AirDeployWing(unsigned stateId,unsigned packedCountAndVariant){NativeReadScope rs;try{return AirDeployWing(stateId,packedCountAndVariant);}catch(...){return 0;}}
 int NativeAdapter_AirWingDeployedCheck(void){NativeReadScope rs;try{return AirWingDeployedCheck();}catch(...){return -1;}}
 int NativeAdapter_AirRebaseWing(unsigned long long wingId,unsigned targetStateId){NativeReadScope rs;try{return AirRebaseWing(wingId,targetStateId);}catch(...){return 0;}}
@@ -835,3 +837,7 @@ int NativeAdapter_IntelligenceBecomeSpyMaster(void){NativeReadScope rs;try{retur
 int NativeAdapter_IntelligenceSpyMasterConfirmedCheck(void){NativeReadScope rs;try{return IntelligenceSpyMasterConfirmedCheck();}catch(...){return -1;}}
 int NativeAdapter_PeacePass(unsigned long long world,unsigned long long revision){NativeReadScope rs;try{return PeacePassEnqueue(world,revision);}catch(...){return 0;}}
 int NativeAdapter_PeacePassed(void){NativeReadScope rs;try{return PeacePassCompleted();}catch(...){return -1;}}
+int NativeAdapter_TestFastSimEnabled(void){NativeReadScope rs;try{return TestFastSimEnabled()?1:0;}catch(...){return 0;}}
+int NativeAdapter_TestFastSimBurst(unsigned maxHours,unsigned waitFlags,const NativeWaitWatch* watches,unsigned watchCount,unsigned maxBurstMs,unsigned* advancedOut,unsigned* stopReasonOut,unsigned long long* stopUnitOut,unsigned* lostProvOut,int* stopKindOut){NativeReadScope rs;try{return TestFastSimBurst(maxHours,waitFlags,watches,watchCount,maxBurstMs,advancedOut,stopReasonOut,stopUnitOut,lostProvOut,stopKindOut);}catch(...){return 0;}}
+int NativeAdapter_TestFixtureConsoleEnabled(void){NativeReadScope rs;try{return TestFixtureConsoleEnabled()?1:0;}catch(...){return 0;}}
+int NativeAdapter_TestFixtureRunConsole(const char* cmdName,const char* const* argv,int argc,int* okOut,char* msgOut,unsigned msgCap){NativeReadScope rs;try{return TestFixtureRunConsole(cmdName,argv,argc,okOut,msgOut,(size_t)msgCap)?1:0;}catch(...){return 0;}}

@@ -190,6 +190,7 @@ def check_rva_1201_hygiene() -> tuple[bool, str]:
         "plan1_combat_prod_binding.inc",
         "plan1_diplo_market_binding.inc",
         "plan1_navy_air_con_binding.inc",
+        "test_fastsim_and_fixture.inc",
     )
     block_comment_re = re.compile(r"/\*.*?\*/", re.DOTALL)
     raw_pat = re.compile(r"g_base\s*\+\s*(?:\([^)]*\)\s*)*0x[0-9A-Fa-f]+|0x[0-9A-Fa-f]+u?\s*\+\s*g_base")
