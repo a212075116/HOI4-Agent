@@ -15,20 +15,20 @@
 // 1. Navy Full Missions Helper, Engagement (134) & Repair Mode (135)
 // ============================================================================
 static bool NavyExt1201Ready() {
-    if (!AgentVersion1201(g_sha.c_str()) || !NavyBindings()) return false;
+    if (!AgentVersion120x(g_sha.c_str()) || !NavyBindings()) return false;
     DWORD vt = 0;
-    if (!ResearchType(vt, ".?AVCSetNavyEngagementCommand@@") || vt != 0x2a32900u) return false;
-    if (!ResearchType(vt, ".?AVCNavyRepairModeCommand@@") || vt != 0x2a2f128u) return false;
-    if (!ResearchType(vt, ".?AVCNavyDetachShipsAndRefitCommand@@") || vt != 0x2a2f368u) return false;
-    return TimeCode(kRva1201_NavyCanSetMission, 12) && TimeCode(kRva1201_NavySetEngagementCmdCtor, 12) && TimeCode(0x11f3830u, 12) &&
-           TimeCode(kRva1201_NavySetRepairModeCmdCtor, 12) && TimeCode(0x13f25c0u, 12) && TimeCode(kRva1201_NavyRefitShipCmdCtor, 12) &&
-           TimeCode(0x13f2470u, 12) && TimeCode(kRva1201_NavyTaskForceIsDetached, 12) && TimeCode(kRva1201_NavyTaskForceMinEngagement, 12) && TimeCode(kRva1201_OperatorNew, 12);
+    if (!ResearchType(vt, ".?AVCSetNavyEngagementCommand@@") || vt != A1201(0x2a32900u)) return false;
+    if (!ResearchType(vt, ".?AVCNavyRepairModeCommand@@") || vt != A1201(0x2a2f128u)) return false;
+    if (!ResearchType(vt, ".?AVCNavyDetachShipsAndRefitCommand@@") || vt != A1201(0x2a2f368u)) return false;
+    return TimeCode(A1201(kRva1201_NavyCanSetMission), 12) && TimeCode(A1201(kRva1201_NavySetEngagementCmdCtor), 12) && TimeCode(A1201(0x11f3830u), 12) &&
+           TimeCode(A1201(kRva1201_NavySetRepairModeCmdCtor), 12) && TimeCode(A1201(0x13f25c0u), 12) && TimeCode(A1201(kRva1201_NavyRefitShipCmdCtor), 12) &&
+           TimeCode(A1201(0x13f2470u), 12) && TimeCode(A1201(kRva1201_NavyTaskForceIsDetached), 12) && TimeCode(A1201(kRva1201_NavyTaskForceMinEngagement), 12) && TimeCode(A1201(kRva1201_OperatorNew), 12);
 }
 
 static bool NavyCanSetMission1201Pod(uintptr_t tfObj, unsigned mission) {
     if (!tfObj || mission > 9u) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*, int32_t, void*))(g_base + kRva1201_NavyCanSetMission))(
+        return ((unsigned char(__fastcall*)(void*, int32_t, void*))(g_base + A1201(kRva1201_NavyCanSetMission)))(
             (void*)(tfObj + 0x360u), (int32_t)mission, nullptr) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -38,7 +38,7 @@ static bool NavyCanSetMission1201Pod(uintptr_t tfObj, unsigned mission) {
 static bool NavyTfDetachedPod(uintptr_t tfObj) {
     if (!tfObj) return true;
     __try {
-        return ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_NavyTaskForceIsDetached))((void*)(tfObj + 0x4b0u)) != 0;
+        return ((unsigned char(__fastcall*)(void*))(g_base + A1201(kRva1201_NavyTaskForceIsDetached)))((void*)(tfObj + 0x4b0u)) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return true;
     }
@@ -47,7 +47,7 @@ static bool NavyTfDetachedPod(uintptr_t tfObj) {
 static int NavyTfMinEngagementPod(uintptr_t tfObj) {
     if (!tfObj) return 0;
     __try {
-        return ((int32_t(__fastcall*)(void*))(g_base + kRva1201_NavyTaskForceMinEngagement))((void*)(tfObj + 0x360u));
+        return ((int32_t(__fastcall*)(void*))(g_base + A1201(kRva1201_NavyTaskForceMinEngagement)))((void*)(tfObj + 0x360u));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -55,10 +55,10 @@ static int NavyTfMinEngagementPod(uintptr_t tfObj) {
 
 static int NavySubmitEngagementPod(uintptr_t tfObj, int32_t rule) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x48u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0x48u);
         if (!mem) return 0;
-        void* cmd = ((void*(__fastcall*)(void*, void*, int32_t))(g_base + kRva1201_NavySetEngagementCmdCtor))(mem, (void*)tfObj, rule);
-        return ExerciseSubmit(cmd, 0x2a32900u, 0x11f3830u);
+        void* cmd = ((void*(__fastcall*)(void*, void*, int32_t))(g_base + A1201(kRva1201_NavySetEngagementCmdCtor)))(mem, (void*)tfObj, rule);
+        return ExerciseSubmit(cmd, A1201(0x2a32900u), A1201(0x11f3830u));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -66,11 +66,11 @@ static int NavySubmitEngagementPod(uintptr_t tfObj, int32_t rule) {
 
 static int NavySubmitRepairModePod(uintptr_t tfObj, int32_t prio, unsigned char autoSplit) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x50u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0x50u);
         if (!mem) return 0;
-        void* cmd = ((void*(__fastcall*)(void*, void*, int32_t, unsigned char, unsigned char))(g_base + kRva1201_NavySetRepairModeCmdCtor))(
+        void* cmd = ((void*(__fastcall*)(void*, void*, int32_t, unsigned char, unsigned char))(g_base + A1201(kRva1201_NavySetRepairModeCmdCtor)))(
             mem, (void*)tfObj, prio, autoSplit, 0u);
-        return ExerciseSubmit(cmd, 0x2a2f128u, 0x13f25c0u);
+        return ExerciseSubmit(cmd, A1201(0x2a2f128u), A1201(0x13f25c0u));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -78,11 +78,11 @@ static int NavySubmitRepairModePod(uintptr_t tfObj, int32_t prio, unsigned char 
 
 static int NavySubmitRefitShipPod(uintptr_t shipObj, uintptr_t tfObj, uint64_t variantRefId) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x58u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0x58u);
         if (!mem) return 0;
         typedef void* (__fastcall* CtorFn)(void*, void*, void*, uint64_t, void*);
-        void* cmd = ((CtorFn)(g_base + kRva1201_NavyRefitShipCmdCtor))(mem, (void*)shipObj, (void*)tfObj, variantRefId, nullptr);
-        return ExerciseSubmit(cmd, 0x2a2f368u, 0x13f2470u);
+        void* cmd = ((CtorFn)(g_base + A1201(kRva1201_NavyRefitShipCmdCtor)))(mem, (void*)shipObj, (void*)tfObj, variantRefId, nullptr);
+        return ExerciseSubmit(cmd, A1201(0x2a2f368u), A1201(0x13f2470u));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -172,22 +172,23 @@ static int NavyRepairModeSetCheck() {
 // 2. Naval Dockyard Lines (136..137) & Ship Refit (138)
 // ============================================================================
 static bool NavalProd1201Ready() {
-    if (!AgentVersion1201(g_sha.c_str()) || !ProductionBindings() || !ProductionCreateBindings()) return false;
+    if (!AgentVersion120x(g_sha.c_str()) || !ProductionBindings() || !ProductionCreateBindings()) return false;
     DWORD vt = 0;
-    if (!ResearchType(vt, ".?AVCNavalProductionLine@@") || vt != 0x29fd3f0u) return false;
-    if (!ResearchType(vt, ".?AVCShipRefitProductionLine@@") || vt != 0x29fd9b0u) return false;
-    return TimeCode(kRva1201_EquipTypeIsNaval, 12) && TimeCode(kRva1201_NavalVariantMaxDockyards, 12) && TimeCode(kRva1201_NavalFreeDockyards, 12) &&
-           TimeCode(kRva1201_CountryGetRepairManager, 12) && TimeCode(kRva1201_ProdCreateNavalCmdCtor, 12) && TimeCode(kRva1201_ProdAssignDockyardsCmdCtor, 12) && TimeCode(kRva1201_OperatorNew, 12);
+    if (!ResearchType(vt, ".?AVCNavalProductionLine@@") || vt != A1201(0x29fd3f0u)) return false;
+    if (!ResearchType(vt, ".?AVCShipRefitProductionLine@@") || vt != A1201(0x29fd9b0u)) return false;
+    return TimeCode(A1201(kRva1201_EquipTypeIsNaval), 12) && TimeCode(A1201(kRva1201_NavalVariantMaxDockyards), 12) && TimeCode(A1201(kRva1201_NavalFreeDockyards), 12) &&
+           TimeCode(A1201(kRva1201_CountryGetRepairManager), 12) && TimeCode(A1201(kRva1201_ProdCreateNavalCmdCtor), 12) && TimeCode(A1201(kRva1201_ProdAssignDockyardsCmdCtor), 12) && TimeCode(A1201(kRva1201_OperatorNew), 12);
 }
 
 static bool NavalVariantIsNavalPod(uintptr_t variantObj, int* outMaxDockyards) {
     *outMaxDockyards = 5;
     if (!variantObj) return false;
+    const unsigned eqShift = AgentEqStatShift(g_sha.c_str());
     __try {
         uintptr_t eqType = 0;
-        if (!Ptr((void*)(variantObj + 0x3f0u), eqType) || !eqType) return false;
-        if (!((unsigned char(__fastcall*)(void*))(g_base + kRva1201_EquipTypeIsNaval))((void*)eqType)) return false;
-        *outMaxDockyards = ((int32_t(__fastcall*)(void*))(g_base + kRva1201_NavalVariantMaxDockyards))((void*)variantObj);
+        if (!Ptr((void*)(variantObj + 0x3f0u + eqShift), eqType) || !eqType) return false;
+        if (!((unsigned char(__fastcall*)(void*))(g_base + A1201(kRva1201_EquipTypeIsNaval)))((void*)eqType)) return false;
+        *outMaxDockyards = ((int32_t(__fastcall*)(void*))(g_base + A1201(kRva1201_NavalVariantMaxDockyards)))((void*)variantObj);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -197,8 +198,8 @@ static bool NavalVariantIsNavalPod(uintptr_t variantObj, int* outMaxDockyards) {
 static bool NavalDockyardStatsPod(uintptr_t prodObj, uintptr_t countryObj, int* outFree, int* outRepMax, int* outRepUsed) {
     *outFree = *outRepMax = *outRepUsed = 0;
     __try {
-        *outFree = ((int32_t(__fastcall*)(void*))(g_base + kRva1201_NavalFreeDockyards))((void*)prodObj);
-        uintptr_t repMgr = (uintptr_t)((void*(__fastcall*)(void*))(g_base + kRva1201_CountryGetRepairManager))((void*)countryObj);
+        *outFree = ((int32_t(__fastcall*)(void*))(g_base + A1201(kRva1201_NavalFreeDockyards)))((void*)prodObj);
+        uintptr_t repMgr = (uintptr_t)((void*(__fastcall*)(void*))(g_base + A1201(kRva1201_CountryGetRepairManager)))((void*)countryObj);
         if (repMgr) {
             Read((void*)(repMgr + 0x1a0u), outRepMax, 4);
             Read((void*)(repMgr + 0x1a4u), outRepUsed, 4);
@@ -224,8 +225,8 @@ static void ProductionNavalJson(FILE* file, const ConstructionView& view) {
         for (unsigned i = 0; i < count; ++i) {
             uintptr_t line = 0, variant = 0;
             if (!Ptr((void*)(data + (size_t)i * 8), line) || !line) continue;
-            bool isNaval = ResearchObject(line, 0x29fd3f0u);
-            bool isRefit = ResearchObject(line, 0x29fd9b0u);
+            bool isNaval = ResearchObject(line, A1201(0x29fd3f0u));
+            bool isRefit = ResearchObject(line, A1201(0x29fd9b0u));
             if (!isNaval && !isRefit) continue;
             uint64_t lid = 0, vid = 0; unsigned desired = 0, active = 0; int32_t amt = -1, maxD = 10;
             int64_t prog = 0, speed = 0, cost = 0; std::string vname;
@@ -273,12 +274,12 @@ static unsigned g_navDockWant = 0;
 
 static int ProductionCreateNavalSubmitPod(uint32_t countryId, uintptr_t variantObj) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x40u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0x40u);
         if (!mem) return 0;
         uint32_t cid = countryId;
-        void* cmd = ((void*(__fastcall*)(void*, const uint32_t*, void*, void*))(g_base + kRva1201_ProdCreateNavalCmdCtor))(
+        void* cmd = ((void*(__fastcall*)(void*, const uint32_t*, void*, void*))(g_base + A1201(kRva1201_ProdCreateNavalCmdCtor)))(
             mem, &cid, (void*)variantObj, nullptr);
-        return OfficerCommandQueueSubmit(cmd, 0x2a14968u) ? 1 : 0;
+        return OfficerCommandQueueSubmit(cmd, A1201(0x2a14968u)) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -286,10 +287,10 @@ static int ProductionCreateNavalSubmitPod(uint32_t countryId, uintptr_t variantO
 
 static int ProductionAssignDockyardsSubmitPod(uintptr_t lineObj, int32_t delta) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x38u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0x38u);
         if (!mem) return 0;
-        void* cmd = ((void*(__fastcall*)(void*, void*, int32_t))(g_base + kRva1201_ProdAssignDockyardsCmdCtor))(mem, (void*)lineObj, delta);
-        return OfficerCommandQueueSubmit(cmd, 0x2a16168u) ? 1 : 0;
+        void* cmd = ((void*(__fastcall*)(void*, void*, int32_t))(g_base + A1201(kRva1201_ProdAssignDockyardsCmdCtor)))(mem, (void*)lineObj, delta);
+        return OfficerCommandQueueSubmit(cmd, A1201(0x2a16168u)) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -322,7 +323,7 @@ static int ProductionAssignDockyards(unsigned lineIndex, unsigned desired) {
     if (!NavalProd1201Ready() || !NativeAdapter_TimeCanControl() || !ProductionCurrent(view) || desired > 15u) return 0;
     if (!Ptr((void*)(view.production + 0x58u), data) || !Read((void*)(view.production + 0x64u), &count, 4) ||
         lineIndex >= count || count > 2048 || !Ptr((void*)(data + (size_t)lineIndex * 8), line) || !line) return 0;
-    if (!ResearchObject(line, 0x29fd3f0u) && !ResearchObject(line, 0x29fd9b0u)) return 0;
+    if (!ResearchObject(line, A1201(0x29fd3f0u)) && !ResearchObject(line, A1201(0x29fd9b0u))) return 0;
     int32_t prev = 0;
     if (!Read((void*)(line + 0xe8u), &prev, 4) || prev < 0 || prev > 150) return 0;
     g_navDockLineIdx = lineIndex;
@@ -371,7 +372,7 @@ static int NavyRefitShip(uint64_t tfId, unsigned packedShipAndVariant) {
     if (!NavyExt1201Ready() || !NavalProd1201Ready() || !NativeAdapter_TimeCanControl() ||
         !ProductionCurrent(pview) || !ProductionVariant(pview, varIdx, variant) ||
         !NavalVariantIsNavalPod(variant, &maxD) || !Read((void*)(variant + 8), &varRefId, 8) || !varRefId ||
-        !Ptr((void*)(variant + 0x3f0u), tgtType) || !tgtType || !NavyRows(fleets)) return 0;
+        !Ptr((void*)(variant + EQ_OFF(0x3f0u)), tgtType) || !tgtType || !NavyRows(fleets)) return 0;
     for (const auto& f : fleets) {
         for (const auto& tf : f.tasks) {
             if (tf.id != tfId) continue;
@@ -379,7 +380,7 @@ static int NavyRefitShip(uint64_t tfId, unsigned packedShipAndVariant) {
             if (!Ptr((void*)(tf.address + 0x348u), sItems) || !Read((void*)(tf.address + 0x354u), &sCnt, 4) ||
                 shipIdx >= sCnt || !Ptr((void*)(sItems + (size_t)shipIdx * 8), shipObj) || !shipObj) return 0;
             uintptr_t shipVar = NavyReadShipVariantPtr(shipObj), shipType = 0;
-            if (!shipVar || shipVar == variant || !Ptr((void*)(shipVar + 0x3f0u), shipType) || shipType != tgtType) return 0;
+            if (!shipVar || shipVar == variant || !Ptr((void*)(shipVar + EQ_OFF(0x3f0u)), shipType) || shipType != tgtType) return 0;
             uint64_t shipId = 0;
             if (!Read((void*)(shipObj + 8), &shipId, 8) || !shipId) return 0;
             g_navLineBeforeCnt = NavalCountAllLines(pview);
@@ -424,15 +425,15 @@ static int NavyRefitShipCheck() {
 // 3. Air Wing Deploy (139), Rebase (140), Disband (141) & Airbases JSON
 // ============================================================================
 static bool AirLifecycle1201Ready() {
-    if (!AgentVersion1201(g_sha.c_str()) || !AirBindings() || !ProductionBindings()) return false;
+    if (!AgentVersion120x(g_sha.c_str()) || !AirBindings() || !ProductionBindings()) return false;
     DWORD vt = 0;
-    if (!ResearchType(vt, ".?AVCDeployAirWingCommand@@") || vt != 0x2a16528u) return false;
-    if (!ResearchType(vt, ".?AVCStratAirTransferCommand@@") || vt != 0x2a9ba48u) return false;
-    if (!ResearchType(vt, ".?AVCDeleteAirWingCommand@@") || vt != 0x2a9c288u) return false;
-    return TimeCode(kRva1201_AirDeployWingCmdCtor, 12) && TimeCode(0x11f2270u, 12) && TimeCode(kRva1201_EquipAmountListCtor, 12) &&
-           TimeCode(kRva1201_AirEquipListAddVariant, 12) && TimeCode(kRva1201_AirEquipListDtor, 12) && TimeCode(kRva1201_AirBaseGetUsedCapacity, 12) &&
-           TimeCode(kRva1201_AirBaseGetDefaultWingSize, 12) && TimeCode(kRva1201_AirRebaseWingCmdCtor, 12) && TimeCode(0x19d8370u, 12) &&
-           TimeCode(kRva1201_AirDisbandWingCmdCtor, 12) && TimeCode(0x19d7150u, 12) && TimeCode(kRva1201_OperatorNew, 12);
+    if (!ResearchType(vt, ".?AVCDeployAirWingCommand@@") || vt != A1201(0x2a16528u)) return false;
+    if (!ResearchType(vt, ".?AVCStratAirTransferCommand@@") || vt != A1201(0x2a9ba48u)) return false;
+    if (!ResearchType(vt, ".?AVCDeleteAirWingCommand@@") || vt != A1201(0x2a9c288u)) return false;
+    return TimeCode(A1201(kRva1201_AirDeployWingCmdCtor), 12) && TimeCode(A1201(0x11f2270u), 12) && TimeCode(A1201(kRva1201_EquipAmountListCtor), 12) &&
+           TimeCode(A1201(kRva1201_AirEquipListAddVariant), 12) && TimeCode(A1201(kRva1201_AirEquipListDtor), 12) && TimeCode(A1201(kRva1201_AirBaseGetUsedCapacity), 12) &&
+           TimeCode(A1201(kRva1201_AirBaseGetDefaultWingSize), 12) && TimeCode(A1201(kRva1201_AirRebaseWingCmdCtor), 12) && TimeCode(A1201(0x19d8370u), 12) &&
+           TimeCode(A1201(kRva1201_AirDisbandWingCmdCtor), 12) && TimeCode(A1201(0x19d7150u), 12) && TimeCode(A1201(kRva1201_OperatorNew), 12);
 }
 
 struct AirBaseRec { uintptr_t ptr = 0; uint64_t id = 0; unsigned stateId = 0; int baseType = 0, maxCap = 0, usedCap = 0; };
@@ -440,7 +441,7 @@ struct AirBaseRec { uintptr_t ptr = 0; uint64_t id = 0; unsigned stateId = 0; in
 static int AirBaseUsedCapPod(uintptr_t abPtr) {
     if (!abPtr) return 0;
     __try {
-        return ((int32_t(__fastcall*)(void*))(g_base + kRva1201_AirBaseGetUsedCapacity))((void*)abPtr);
+        return ((int32_t(__fastcall*)(void*))(g_base + A1201(kRva1201_AirBaseGetUsedCapacity)))((void*)abPtr);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -449,7 +450,7 @@ static int AirBaseUsedCapPod(uintptr_t abPtr) {
 static int AirBaseDefaultSizePod(uintptr_t abPtr, uintptr_t varPtr) {
     if (!abPtr || !varPtr) return 100;
     __try {
-        return ((int32_t(__fastcall*)(void*, void*))(g_base + kRva1201_AirBaseGetDefaultWingSize))((void*)abPtr, (void*)varPtr);
+        return ((int32_t(__fastcall*)(void*, void*))(g_base + A1201(kRva1201_AirBaseGetDefaultWingSize)))((void*)abPtr, (void*)varPtr);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 100;
     }
@@ -491,17 +492,17 @@ static void AirBasesExtraJson(FILE* file) {
 static int AirDeploySubmitPod(uint32_t countryId, uintptr_t airBaseObj, uintptr_t variantObj, int32_t count) {
     __try {
         __declspec(align(16)) unsigned char eqList[0x40] = {};
-        ((void(__fastcall*)(void*))(g_base + kRva1201_EquipAmountListCtor))(eqList);
-        ((void(__fastcall*)(void*, void*, int64_t))(g_base + kRva1201_AirEquipListAddVariant))(eqList, (void*)variantObj, (int64_t)count * 100000ll);
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0xa8u);
+        ((void(__fastcall*)(void*))(g_base + A1201(kRva1201_EquipAmountListCtor)))(eqList);
+        ((void(__fastcall*)(void*, void*, int64_t))(g_base + A1201(kRva1201_AirEquipListAddVariant)))(eqList, (void*)variantObj, (int64_t)count * 100000ll);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0xa8u);
         int ok = 0;
         if (mem) {
             int32_t cid = (int32_t)countryId, zero = 0;
             typedef void* (__fastcall* CtorFn)(void*, const int32_t*, const int32_t*, void*, void*, const void*, void*, unsigned char, void*);
-            void* cmd = ((CtorFn)(g_base + kRva1201_AirDeployWingCmdCtor))(mem, &cid, &zero, (void*)airBaseObj, nullptr, eqList, nullptr, 1u, nullptr);
-            ok = OfficerCommandQueueSubmit(cmd, 0x2a16528u) ? 1 : 0;
+            void* cmd = ((CtorFn)(g_base + A1201(kRva1201_AirDeployWingCmdCtor)))(mem, &cid, &zero, (void*)airBaseObj, nullptr, eqList, nullptr, 1u, nullptr);
+            ok = OfficerCommandQueueSubmit(cmd, A1201(0x2a16528u)) ? 1 : 0;
         }
-        ((void(__fastcall*)(void*, unsigned))(g_base + kRva1201_AirEquipListDtor))(eqList, 0u);
+        ((void(__fastcall*)(void*, unsigned))(g_base + A1201(kRva1201_AirEquipListDtor)))(eqList, 0u);
         return ok;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
@@ -510,11 +511,11 @@ static int AirDeploySubmitPod(uint32_t countryId, uintptr_t airBaseObj, uintptr_
 
 static int AirRebaseSubmitPod(uintptr_t wingObj, uintptr_t targetBaseObj, unsigned char toReserves) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x48u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0x48u);
         if (!mem) return 0;
         typedef void* (__fastcall* CtorFn)(void*, void*, void*, unsigned char, void*, uint32_t);
-        void* cmd = ((CtorFn)(g_base + kRva1201_AirRebaseWingCmdCtor))(mem, (void*)wingObj, (void*)targetBaseObj, toReserves, nullptr, 0u);
-        return ExerciseSubmit(cmd, 0x2a9ba48u, 0x19d8370u);
+        void* cmd = ((CtorFn)(g_base + A1201(kRva1201_AirRebaseWingCmdCtor)))(mem, (void*)wingObj, (void*)targetBaseObj, toReserves, nullptr, 0u);
+        return ExerciseSubmit(cmd, A1201(0x2a9ba48u), A1201(0x19d8370u));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -522,11 +523,11 @@ static int AirRebaseSubmitPod(uintptr_t wingObj, uintptr_t targetBaseObj, unsign
 
 static int AirDisbandSubmitPod(uint32_t countryId, uintptr_t wingObj) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x48u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0x48u);
         if (!mem) return 0;
         int32_t cid = (int32_t)countryId;
-        void* cmd = ((void*(__fastcall*)(void*, const int32_t*, void*))(g_base + kRva1201_AirDisbandWingCmdCtor))(mem, &cid, (void*)wingObj);
-        return ExerciseSubmit(cmd, 0x2a9c288u, 0x19d7150u);
+        void* cmd = ((void*(__fastcall*)(void*, const int32_t*, void*))(g_base + A1201(kRva1201_AirDisbandWingCmdCtor)))(mem, &cid, (void*)wingObj);
+        return ExerciseSubmit(cmd, A1201(0x2a9c288u), A1201(0x19d7150u));
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }
@@ -611,10 +612,10 @@ static int AirWingDisbandedCheck() {
 // 4. Construction: Province Buildings (142) & Railways (143)
 // ============================================================================
 static bool ProvAndRailCon1201Ready() {
-    if (!AgentVersion1201(g_sha.c_str()) || !ConstructionBindings()) return false;
+    if (!AgentVersion120x(g_sha.c_str()) || !ConstructionBindings()) return false;
     DWORD vt = 0;
-    if (!ResearchType(vt, ".?AVCBuildRailwayCommand@@") || vt != 0x2a18678u) return false;
-    return TimeCode(kRva1201_BuildRailwayCmdCtor, 12) && TimeCode(0x11f1b30u, 12) && TimeCode(0x11e00e0u, 12) && TimeCode(kRva1201_OperatorNew, 12);
+    if (!ResearchType(vt, ".?AVCBuildRailwayCommand@@") || vt != A1201(0x2a18678u)) return false;
+    return TimeCode(A1201(kRva1201_BuildRailwayCmdCtor), 12) && TimeCode(A1201(0x11f1b30u), 12) && TimeCode(A1201(0x11e00e0u), 12) && TimeCode(A1201(kRva1201_OperatorNew), 12);
 }
 
 static unsigned g_conQueueBeforeCnt = 0;
@@ -645,24 +646,24 @@ static int ConstructionQueueProvince(unsigned provinceId, unsigned buildingToken
     *(int32_t*)(cmd + 0x48u) = 1;
     *(unsigned char*)(cmd + 0x4cu) = 1u;
     g_conQueueBeforeCnt = ConQueueLen(view);
-    return OfficerCommandQueueSubmit(cmd, 0x2a15928u) ? 1 : 0;
+    return OfficerCommandQueueSubmit(cmd, A1201(0x2a15928u)) ? 1 : 0;
 }
 
 static int RailwaySubmitPod(uint32_t countryId, const int32_t* provs, unsigned count, int32_t targetLevel) {
     __try {
-        void* mem = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x50u);
+        void* mem = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0x50u);
         if (!mem) return 0;
         int32_t cid = (int32_t)countryId;
         struct IntArr { const int32_t* data; uint32_t cap; uint32_t count; uintptr_t alloc; } arr = { provs, count, count, 0 };
         typedef void* (__fastcall* CtorFn)(void*, const int32_t*, const void*, int32_t, unsigned char);
-        void* cmd = ((CtorFn)(g_base + kRva1201_BuildRailwayCmdCtor))(mem, &cid, &arr, targetLevel, 2u);
+        void* cmd = ((CtorFn)(g_base + A1201(kRva1201_BuildRailwayCmdCtor)))(mem, &cid, &arr, targetLevel, 2u);
         // Check ctor didn't zero path count on validation failure
         unsigned kept = 0;
         if (!cmd || !Read((BYTE*)cmd + 0x3cu, &kept, 4) || kept < 2u) {
             if (cmd) ((void(__fastcall*)(void*, unsigned))(*(void***)cmd)[0])(cmd, 1u);
             return 0;
         }
-        return OfficerCommandQueueSubmit(cmd, 0x2a18678u) ? 1 : 0;
+        return OfficerCommandQueueSubmit(cmd, A1201(0x2a18678u)) ? 1 : 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return 0;
     }

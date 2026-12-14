@@ -39,12 +39,12 @@ static bool PeaceActionCanStackPod(uintptr_t action) {
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 static bool PeaceStackableValidForActionPod(uintptr_t conf,uintptr_t action,const unsigned* pBidder,uint32_t stackTok) {
-    if(!conf||!action||!pBidder||!TimeCode(kRva1201_PeaceStackableValid,12))return false;
+    if(!conf||!action||!pBidder||!TimeCode(A1201(kRva1201_PeaceStackableValid),12))return false;
     __try {
         uint32_t savedStack=0x4c17u;
         Read((void*)(conf+0x210u),&savedStack,4);
         *(uint32_t*)(conf+0x210u)=stackTok;
-        unsigned char ok=((unsigned char(__fastcall*)(void*,void*,const unsigned*))(g_base+kRva1201_PeaceStackableValid))((void*)conf,(void*)action,pBidder);
+        unsigned char ok=((unsigned char(__fastcall*)(void*,void*,const unsigned*))(g_base+A1201(kRva1201_PeaceStackableValid)))((void*)conf,(void*)action,pBidder);
         *(uint32_t*)(conf+0x210u)=savedStack;
         return ok!=0;
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
@@ -57,7 +57,7 @@ static int PeaceGetPrice1201Pod(uintptr_t conf,int clickType,uintptr_t action,un
         Read((void*)(conf+0x210u),&savedStack,4);
         *(uint32_t*)(conf+0x208u)=beneficiary;
         *(uint32_t*)(conf+0x210u)=stackTok;
-        int p=((int(__fastcall*)(void*,int,void*))(g_base+kRva1201_PeaceGetActionPrice))((void*)conf,clickType,(void*)action);
+        int p=((int(__fastcall*)(void*,int,void*))(g_base+A1201(kRva1201_PeaceGetActionPrice)))((void*)conf,clickType,(void*)action);
         *(uint32_t*)(conf+0x208u)=savedBen;
         *(uint32_t*)(conf+0x210u)=savedStack;
         return p;
@@ -71,7 +71,7 @@ static bool PeaceClickAction1201Pod(uintptr_t conf,uintptr_t action,const unsign
         Read((void*)(conf+0x210u),&savedStack,4);
         *(uint32_t*)(conf+0x208u)=*pBidder;
         *(uint32_t*)(conf+0x210u)=stackTok;
-        ((void(__fastcall*)(void*,void*,const unsigned*,int))(g_base+kRva1201_PeaceClickAction))((void*)conf,(void*)action,pBidder,clickType);
+        ((void(__fastcall*)(void*,void*,const unsigned*,int))(g_base+A1201(kRva1201_PeaceClickAction)))((void*)conf,(void*)action,pBidder,clickType);
         *(uint32_t*)(conf+0x208u)=savedBen;
         *(uint32_t*)(conf+0x210u)=savedStack;
         return true;
@@ -79,10 +79,10 @@ static bool PeaceClickAction1201Pod(uintptr_t conf,uintptr_t action,const unsign
 }
 static void PeaceReadShipNamePod(uintptr_t shipPtr,std::string& outName) {
     outName.clear();
-    if(!shipPtr||!TimeCode(kRva1201_PeaceGetShipName,12))return;
+    if(!shipPtr||!TimeCode(A1201(kRva1201_PeaceGetShipName),12))return;
     const char* s=nullptr;
     __try {
-        const void* ns=((const void*(__fastcall*)(void*))(g_base+kRva1201_PeaceGetShipName))((void*)shipPtr);
+        const void* ns=((const void*(__fastcall*)(void*))(g_base+A1201(kRva1201_PeaceGetShipName)))((void*)shipPtr);
         if(ns) {
             NativeString tmp={};
             if(Read((void*)ns,&tmp,sizeof(tmp))&&tmp.size>0&&tmp.size<=120&&tmp.cap>=tmp.size&&tmp.cap<=65536) {
@@ -95,10 +95,10 @@ static void PeaceReadShipNamePod(uintptr_t shipPtr,std::string& outName) {
     }
 }
 static unsigned PeaceKindFromVtable(uintptr_t obj) {
-    if(ResearchObject(obj,0x2a51790u))return PK_PUPPET;
-    if(ResearchObject(obj,0x2a51670u))return PK_LIBERATE;
-    if(ResearchObject(obj,0x2a518b0u))return PK_FORCE_GOV;
-    if(ResearchObject(obj,0x2a519d0u))return PK_TAKE_NAVY;
+    if(ResearchObject(obj,A1201(0x2a51790u)))return PK_PUPPET;
+    if(ResearchObject(obj,A1201(0x2a51670u)))return PK_LIBERATE;
+    if(ResearchObject(obj,A1201(0x2a518b0u)))return PK_FORCE_GOV;
+    if(ResearchObject(obj,A1201(0x2a519d0u)))return PK_TAKE_NAVY;
     return PK_TAKE_STATE;
 }
 struct PeaceQuote {uint64_t world=0,revision=0,id=0;int raw=0;unsigned round=0,staged=0;bool valid=false;};
@@ -174,13 +174,13 @@ bool PeaceCollect(PeaceView& v) {
             }
             v.options.push_back(x);
         }
-        if(AgentVersion1201(g_sha.c_str())) {
+        if(AgentVersion120x(g_sha.c_str())) {
             struct ExtraSpec { unsigned off; DWORD vt; unsigned kindTag; bool isNavy; };
-            static const ExtraSpec kExtras[4] = {
-                {0x68u, 0x2a51790u, PK_PUPPET, false},
-                {0x50u, 0x2a51670u, PK_LIBERATE, false},
-                {0x80u, 0x2a518b0u, PK_FORCE_GOV, false},
-                {0x98u, 0x2a519d0u, PK_TAKE_NAVY, true},
+            const ExtraSpec kExtras[4] = {
+                {0x68u, A1201(0x2a51790u), PK_PUPPET, false},
+                {0x50u, A1201(0x2a51670u), PK_LIBERATE, false},
+                {0x80u, A1201(0x2a518b0u), PK_FORCE_GOV, false},
+                {0x98u, A1201(0x2a519d0u), PK_TAKE_NAVY, true},
             };
             for(const auto& es : kExtras) {
                 std::vector<uintptr_t> extActions;
@@ -209,8 +209,8 @@ bool PeaceCollect(PeaceView& v) {
                     }
                     x.canStack=PeaceActionCanStackPod(action);
                     if(v.active) {
-                        uintptr_t existing=(uintptr_t)((void* (__fastcall*)(void*,void*))(g_base+kRva1201_PeaceFindExistingBid))((void*)v.conf,(void*)action);
-                        uintptr_t other=(uintptr_t)((void* (__fastcall*)(void*,const unsigned*,void*))(g_base+kRva1201_PeaceFindOtherBid))((void*)v.conf,&v.country,(void*)action);
+                        uintptr_t existing=(uintptr_t)((void* (__fastcall*)(void*,void*))(g_base+A1201(kRva1201_PeaceFindExistingBid)))((void*)v.conf,(void*)action);
+                        uintptr_t other=(uintptr_t)((void* (__fastcall*)(void*,const unsigned*,void*))(g_base+A1201(kRva1201_PeaceFindOtherBid)))((void*)v.conf,&v.country,(void*)action);
                         x.selected=existing!=0;x.other=other!=0;
                         if(!x.selected&&kind==0&&PeaceCheckCanPerformPod(action,v.conf,&v.country)) {
                             x.price=PeaceGetPrice1201Pod(v.conf,0,action,v.country,0x4c17u);
@@ -229,7 +229,7 @@ bool PeaceCollect(PeaceView& v) {
             }
         }
     }
-    if(AgentVersion1201(g_sha.c_str())&&v.staged>0) {
+    if(AgentVersion120x(g_sha.c_str())&&v.staged>0) {
         std::vector<uintptr_t> stg;
         if(PeacePtrs(v.conf,0x1a0u,stg,128)) {
             for(size_t i=0;i<stg.size();++i) {
@@ -252,7 +252,7 @@ bool PeaceCollect(PeaceView& v) {
 }
 void PeaceWrite(FILE* f,const PeaceView& v,bool available) {
     if(!available){fprintf(f,"{\"available\":false,\"pending\":false,\"reason\":\"PEACE_CONTEXT_OR_BUILD_UNAVAILABLE\"}");return;}
-    bool extSup=AgentVersion1201(g_sha.c_str());
+    bool extSup=AgentVersion120x(g_sha.c_str());
     fprintf(f,"{\"available\":true,\"pending\":%s,\"complete\":%s,\"capability_catalog_version\":1,\"scope\":\"%s\",\"supported_actions\":[\"peace.select_take_state\",%s\"peace.submit\",\"peace.done\"]",
             v.pending?"true":"false",v.supported?"true":"false",
             extSup?"winner_full_bba_multi_round":"winner_take_state_multi_round",
@@ -309,7 +309,7 @@ int PeaceSelect(unsigned target,unsigned state,uint64_t world,uint64_t revision)
     PeaceView v;if(!target||!state||!PeaceQuoted(v,world,revision))return 0;const PeaceOption* chosen=nullptr;
     for(const auto& x:v.options)if(x.kindTag==PK_TAKE_STATE&&x.target==target&&x.state==state&&x.selectable){if(chosen)return 0;chosen=&x;}
     if(!chosen)return 0;unsigned before=v.staged;
-    if(AgentVersion1201(g_sha.c_str())) {
+    if(AgentVersion120x(g_sha.c_str())) {
         if(!PeaceClickAction1201Pod(v.conf,chosen->action,&v.country,0,0x4c17u))return 0;
     } else {
         ((void (__fastcall*)(void*,void*,const unsigned*,int))(g_base+A1194(0xeb0400)))((void*)v.conf,(void*)chosen->action,&v.country,0);
@@ -321,7 +321,7 @@ int PeaceSelect(unsigned target,unsigned state,uint64_t world,uint64_t revision)
     return 1;
 }
 int PeaceSelectPuppet(unsigned target,unsigned state,uint64_t world,uint64_t revision) {
-    if(!AgentVersion1201(g_sha.c_str()))return 0;
+    if(!AgentVersion120x(g_sha.c_str()))return 0;
     PeaceView v;if(!target||!state||!PeaceQuoted(v,world,revision))return 0;const PeaceOption* chosen=nullptr;
     for(const auto& x:v.options)if(x.kindTag==PK_PUPPET&&x.target==target&&x.state==state&&x.selectable){if(chosen)return 0;chosen=&x;}
     if(!chosen)return 0;unsigned before=v.staged;
@@ -329,14 +329,14 @@ int PeaceSelectPuppet(unsigned target,unsigned state,uint64_t world,uint64_t rev
     g_peaceQuote.valid=false;
     uintptr_t data=0,item=0;unsigned after=0,owner=0,loser=0,id=0,subj=0;
     if(!Read((void*)(v.conf+0x1ac),&after,4)||after!=before+1||!Ptr((void*)(v.conf+0x1a0),data)||!Ptr((void*)(data+before*8),item)||
-       !ResearchObject(item,0x2a51790u)||!Read((void*)(item+0x30),&owner,4)||owner!=v.country||!Read((void*)(item+0x34),&loser,4)||loser!=target||!Read((void*)(item+0x48),&id,4)||id!=state||!Read((void*)(item+0x50),&subj,4)||subj!=target)return -1;
+       !ResearchObject(item,A1201(0x2a51790u))||!Read((void*)(item+0x30),&owner,4)||owner!=v.country||!Read((void*)(item+0x34),&loser,4)||loser!=target||!Read((void*)(item+0x48),&id,4)||id!=state||!Read((void*)(item+0x50),&subj,4)||subj!=target)return -1;
     return 1;
 }
 // Universal 1.20.1.0 peace demand & stackable selector (opcode 123):
 // - param in 1..options.size(): select options[param-1] with optional stackable (0=none, 1=dmz, 2=war_rep, 3=res_rights, 4=dismantle)
 // - param = (0x10000 | staged_index): apply stackable (0..4) onto already-staged Puppet/ForceGov action in conf+0x1a0
 int PeaceSelectAction(unsigned param,unsigned stackableCode,uint64_t world,uint64_t revision) {
-    if(!AgentVersion1201(g_sha.c_str())||stackableCode>4u)return 0;
+    if(!AgentVersion120x(g_sha.c_str())||stackableCode>4u)return 0;
     PeaceView v;if(!param||!PeaceQuoted(v,world,revision))return 0;
     uint32_t stackTok=kPeaceStackableTokens[stackableCode];
     if(param&0x10000u) {
@@ -392,14 +392,14 @@ int PeaceCompleted(bool done) {
     if(!v.pending||v.id!=g_peaceActionId)return 1;return v.staged==0&&v.round>g_peaceActionRound?1:0;
 }
 int PeacePassEnqueue(uint64_t world,uint64_t revision) {
-    if(!AgentVersion1201(g_sha.c_str())||!TimeCode(kRva1201_PeacePassCmdCtor,12)||!TimeCode(0x1ed6160u,12))return 0;
+    if(!AgentVersion120x(g_sha.c_str())||!TimeCode(A1201(kRva1201_PeacePassCmdCtor),12)||!TimeCode(A1201(0x1ed6160u),12))return 0;
     PeaceView v;if(!PeaceQuoted(v,world,revision)||v.staged!=0)return 0;
-    void* mem=((void* (__fastcall*)(size_t))(g_base+kRva1201_OperatorNew))(0x30u);if(!mem)return 0;
-    void* cmd=((void* (__fastcall*)(void*,const unsigned*))(g_base+kRva1201_PeacePassCmdCtor))(mem,&v.country);
+    void* mem=((void* (__fastcall*)(size_t))(g_base+A1201(kRva1201_OperatorNew)))(0x30u);if(!mem)return 0;
+    void* cmd=((void* (__fastcall*)(void*,const unsigned*))(g_base+A1201(kRva1201_PeacePassCmdCtor)))(mem,&v.country);
     unsigned owner=0;
-    if(cmd!=mem||!ResearchObject((uintptr_t)cmd,0x2b014d0u)||!Read((BYTE*)cmd+0x28u,&owner,4)||owner!=v.country){ConstructionRelease(cmd);return 0;}
+    if(cmd!=mem||!ResearchObject((uintptr_t)cmd,A1201(0x2b014d0u))||!Read((BYTE*)cmd+0x28u,&owner,4)||owner!=v.country){ConstructionRelease(cmd);return 0;}
     g_peaceActionId=v.id;g_peaceActionRound=v.round;g_peaceActionKind=3;g_peaceQuote.valid=false;
-    return ExerciseSubmit(cmd,0x2b014d0u,0x1ed6160u);
+    return ExerciseSubmit(cmd,A1201(0x2b014d0u),A1201(0x1ed6160u));
 }
 int PeacePassCompleted() {
     if(g_peaceActionKind!=3||!g_peaceActionId)return -1;PeaceView v;if(!PeaceFind(v))return -1;

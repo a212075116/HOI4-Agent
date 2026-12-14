@@ -158,14 +158,14 @@ bool OfficerMioBindingsReady() {
 bool OfficerReadMioList(uintptr_t owner,std::vector<uintptr_t>& out) {
     out.clear();
     uintptr_t mgr=0,items=0;unsigned cnt=0;
-    if(AgentVersion1201(g_sha.c_str())) {
+    if(AgentVersion120x(g_sha.c_str())) {
         if(!Ptr((void*)(owner+0xf68),mgr) || !mgr)return false;
         if(!Ptr((void*)(mgr+0x130),items) || !Read((void*)(mgr+0x13c),&cnt,4) || cnt>256)return false;
     } else {
         if(!Ptr((void*)(owner+0xfc0),mgr) || !mgr)return false;
         if(!Ptr((void*)(mgr+0xf0),items) || !Read((void*)(mgr+0xfc),&cnt,4) || cnt>256)return false;
     }
-    DWORD mioVt=AgentVersion1201(g_sha.c_str())?0x29e92b8u:A1194(0x29e4568);
+    DWORD mioVt=A1194(0x29e4568);
     for(unsigned i=0;i<cnt;++i) {
         uintptr_t org=0;
         if(!Ptr((void*)(items+i*8),org))return false;
@@ -177,13 +177,13 @@ bool OfficerReadMioList(uintptr_t owner,std::vector<uintptr_t>& out) {
 void OfficerReadMioNames(uintptr_t org,std::string& keyOut,std::string& nameOut) {
     keyOut.clear();nameOut.clear();
     if(!org)return;
-    if(AgentVersion1201(g_sha.c_str())) {
+    if(AgentVersion120x(g_sha.c_str())) {
         OfficerReadNativeString(org+0x40,keyOut);
         OfficerReadNativeString(org+0x60,nameOut);
         if(keyOut.empty()) {
             uint32_t tok=0; int32_t maxTok=0; uintptr_t arr=0;
-            if(Read((void*)(org+0x38),&tok,4) && Read(g_base+kRva1201_GlobalTokenTableMax,&maxTok,4) &&
-               Ptr(g_base+kRva1201_GlobalTokenTablePtr,arr) && arr && (int32_t)tok>=0 && (int32_t)tok<=maxTok) {
+            if(Read((void*)(org+0x38),&tok,4) && Read(g_base+A1201(kRva1201_GlobalTokenTableMax),&maxTok,4) &&
+               Ptr(g_base+A1201(kRva1201_GlobalTokenTablePtr),arr) && arr && (int32_t)tok>=0 && (int32_t)tok<=maxTok) {
                 OfficerReadNativeString(arr+(size_t)(int32_t)tok*0x20u,keyOut);
             }
         }
@@ -438,7 +438,7 @@ void ProductionMioJson(FILE* f,const ConstructionView& view) {
     if(MioTraits1201Ready())fprintf(f,",\"mio_traits_supported\":true");
     fprintf(f,",\"mios\":[");
     unsigned emitted=0;
-    bool is1201=AgentVersion1201(g_sha.c_str());
+    bool is1201=AgentVersion120x(g_sha.c_str());
     for(unsigned i=0;i<(unsigned)mios.size();++i) {
         uintptr_t org=mios[i];
         if(!org)continue;
@@ -449,11 +449,11 @@ void ProductionMioJson(FILE* f,const ConstructionView& view) {
         if(is1201)Read((void*)(org+0x134),&availPts,4);
         std::string key,name;OfficerReadMioNames(org,key,name);
         bool unlocked=is1201
-            ? (((unsigned char (__fastcall*)(void*,void*))(g_base+kRva1201_MioIsAvailable))((void*)org,nullptr)!=0 &&
-               ((unsigned char (__fastcall*)(void*))(g_base+kRva1201_MioIsVisible))((void*)org)!=0)
+            ? (((unsigned char (__fastcall*)(void*,void*))(g_base+A1201(kRva1201_MioIsAvailable)))((void*)org,nullptr)!=0 &&
+               ((unsigned char (__fastcall*)(void*))(g_base+A1201(kRva1201_MioIsVisible)))((void*)org)!=0)
             : (((unsigned char (__fastcall*)(void*,void*))(g_base+A1194(0xe28af0)))((void*)org,nullptr)!=0 &&
                ((unsigned char (__fastcall*)(void*))(g_base+A1194(0xe28b60)))((void*)org)!=0);
-        bool hasCap=((unsigned char (__fastcall*)(void*))(g_base+(is1201?kRva1201_MioHasCapacity:A1194(0xe281e0))))((void*)org)!=0;
+        bool hasCap=((unsigned char (__fastcall*)(void*))(g_base+(is1201?A1201(kRva1201_MioHasCapacity):A1194(0xe281e0))))((void*)org)!=0;
         fprintf(f,"%s{\"id\":%u,\"mio_id\":\"%016llx\",\"key\":",emitted?",":"",i,idPtr);ResearchJsonString(f,key);
         fprintf(f,",\"name\":");ResearchJsonString(f,name);
         fprintf(f,",\"size\":%d,\"assigned_tasks\":%d,\"available_trait_points\":%d,\"unlocked\":%s,\"has_capacity\":%s}",

@@ -20,10 +20,10 @@ bool UnitLogisticsBindings() {
 // Validate the sorted cached archetype pool before calling the native aggregate getter.
 bool UnitLogisticsNewAggregate(uintptr_t pool,uintptr_t type,DWORD typeTable,long long& amount){
     uintptr_t parent=0,items=0;unsigned wanted=0,count=0,capacity=0,previous=0;bool first=true;amount=0;
-    if(!ProductionTypeChainSafe(type)||!Ptr((void*)(type+0x538),parent)||!ResearchObject(parent,typeTable)||!Read((void*)(parent+0x478),&wanted,4)||
+    if(!ProductionTypeChainSafe(type)||!Ptr((void*)(type+EQ_OFF(0x538)),parent)||!ResearchObject(parent,typeTable)||!Read((void*)(parent+EQ_OFF(0x478)),&wanted,4)||
        !Ptr((void*)(pool+8),items)||!Read((void*)(pool+0x10),&capacity,4)||!Read((void*)(pool+0x14),&count,4)||count>256||capacity>4096||count>capacity||(count&&!items))return false;
     for(unsigned i=0;i<count;++i){uintptr_t rowType=0;unsigned key=0;long long value=0;
-        if(!Ptr((void*)(items+i*24),rowType)||!ResearchObject(rowType,typeTable)||!Read((void*)(rowType+0x478),&key,4)||
+        if(!Ptr((void*)(items+i*24),rowType)||!ResearchObject(rowType,typeTable)||!Read((void*)(rowType+EQ_OFF(0x478)),&key,4)||
            !Read((void*)(items+i*24+16),&value,8)||value<0||value>1000000000000ll||(!first&&key<=previous))return false;
         first=false;previous=key;if(key==wanted)amount=value;
     }return true;
@@ -46,7 +46,7 @@ bool UnitLogisticsRead(const MilitaryView& own,uintptr_t unit,UnitLogisticsView&
         uintptr_t poolItems=0;unsigned poolCap=0,prevKey=0;bool firstRow=true;
         if(!Ptr((void*)(pool+8),poolItems)||!Read((void*)(pool+0x10),&poolCap,4)||!Read((void*)(pool+0x14),&poolCount,4)||poolCount>256||poolCap>4096||poolCount>poolCap||(poolCount&&!poolItems))return false;
         for(unsigned j=0;j<poolCount;++j) {uintptr_t rowType=0;unsigned key=0;long long value=0;
-            if(!Ptr((void*)(poolItems+j*24),rowType)||!ResearchObject(rowType,equipmentType)||!Read((void*)(rowType+0x478),&key,4)||
+            if(!Ptr((void*)(poolItems+j*24),rowType)||!ResearchObject(rowType,equipmentType)||!Read((void*)(rowType+EQ_OFF(0x478)),&key,4)||
                !Read((void*)(poolItems+j*24+16),&value,8)||value<0||value>1000000000000ll||(!firstRow&&key<=prevKey))return false;
             firstRow=false;prevKey=key;poolRows[j]={key,value};
         }
@@ -58,7 +58,7 @@ bool UnitLogisticsRead(const MilitaryView& own,uintptr_t unit,UnitLogisticsView&
             if(n==1) {if(!UnitLogisticsNewAggregate(pool,row.type,equipmentType,reference))return false;}
             else {
                 uintptr_t parent=0;unsigned wanted=0;
-                if(!ProductionTypeChainSafe(row.type)||!Ptr((void*)(row.type+0x538),parent)||!ResearchObject(parent,equipmentType)||!Read((void*)(parent+0x478),&wanted,4))return false;
+                if(!ProductionTypeChainSafe(row.type)||!Ptr((void*)(row.type+EQ_OFF(0x538)),parent)||!ResearchObject(parent,equipmentType)||!Read((void*)(parent+EQ_OFF(0x478)),&wanted,4))return false;
                 unsigned lo=0,hi=poolCount;
                 while(lo<hi){unsigned mid=lo+(hi-lo)/2;if(poolRows[mid].key<wanted)lo=mid+1;else if(poolRows[mid].key>wanted)hi=mid;else{reference=poolRows[mid].value;break;}}
             }

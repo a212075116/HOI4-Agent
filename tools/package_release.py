@@ -17,7 +17,7 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-HOI4_TARGET_VERSION = "1.20.1.0"
+HOI4_TARGET_VERSION = "1.20.2.0"
 REQUIRED_DLLS = ("version.dll", "hoi4mcpagent.dll")
 VALID_VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 ASCII_DRIVE_PATH_RE = re.compile(rb"[A-Za-z]:[\\/][^\x00\r\n]{3,200}")
@@ -41,9 +41,11 @@ def read_target_hoi4_sha256(repo_root: Path = ROOT) -> str:
     if not hdr.is_file():
         raise FileNotFoundError(f"MISSING_AGENT_VERSION_HEADER:{hdr}")
     text = hdr.read_text(encoding="ascii")
-    m = re.search(r'#define\s+AGENT_VERSION_1201\s+"([0-9a-fA-F]{64})"', text)
+    m = re.search(r'#define\s+AGENT_VERSION_1202\s+"([0-9a-fA-F]{64})"', text)
     if not m:
-        raise RuntimeError(f"MISSING_AGENT_VERSION_1201_SHA256:{hdr}")
+        m = re.search(r'#define\s+AGENT_VERSION_1201\s+"([0-9a-fA-F]{64})"', text)
+    if not m:
+        raise RuntimeError(f"MISSING_AGENT_VERSION_1202_SHA256:{hdr}")
     return m.group(1).lower()
 
 
@@ -108,8 +110,8 @@ def render_release_notes(
         f"# HOI4-Agent {version} (HOI4 {hoi4_version} Win64)\n\n"
         f"本预编译包由 GitHub Actions（`windows-latest`）在通过 `python tools/verify_all.py --build` **11/11 全量门禁**后自动构建并发布，供无需安装 Visual Studio 2022 的用户直接使用。\n\n"
         f"## 适用版本（强校验）\n\n"
-        f"- **游戏版本**：Hearts of Iron IV `{hoi4_version}`（单人局，全 DLC）\n"
-        f"- **已验证 `hoi4.exe` SHA-256**：`{hoi4_image_sha256}`（未知版本自动 fail-closed 关闭写操作）\n"
+        f"- **游戏版本**：Hearts of Iron IV `{hoi4_version}`（单人局，全 DLC；同时向下兼容 `1.20.1.0`）\n"
+        f"- **已验证 `{hoi4_version}` `hoi4.exe` SHA-256**：`{hoi4_image_sha256}`（未知版本自动 fail-closed 关闭写操作）\n"
         f"- **运行依赖**：Windows 10/11 x64、Python 3.11+（纯标准库，无第三方 pip 依赖）、Microsoft Visual C++ 2015–2022 Redistributable (x64)（通常已随 Steam 安装）\n\n"
         f"## 免编译快速使用\n\n"
         f"1. 克隆或下载同版本源码仓库（`{version}`）。\n"

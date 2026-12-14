@@ -42,7 +42,7 @@ bool NavyRows(std::vector<NavyFleetRow>& fleets) {
             if(pathCount&&(!Read((void*)(path+(pathCount-1)*4),&row.destination,4)||!row.destination||row.destination>100000))return false;
             if(std::find(seenTasks.begin(),seenTasks.end(),row.id)!=seenTasks.end())return false;seenTasks.push_back(row.id);
             for(unsigned k=0;k<ships;++k){NavyShipRow ship;uintptr_t address=0;if(!Ptr((void*)(shipItems+k*8),address)||!ResearchObject(address,A3(0x2957f28,0x29d4888))||!Read((void*)(address+8),&ship.id,8)||!ship.id||!AirText(address+0x98,ship.key)||ship.key.empty()||ship.key.size()>256||std::find(seenShips.begin(),seenShips.end(),ship.id)!=seenShips.end())return false;seenShips.push_back(ship.id);
-                if(healthReady&&Read((void*)(address+0x6f8),&ship.strength,8)&&Read((void*)(address+0x308),&ship.maxStrength,8)&&Read((void*)(address+0x700),&ship.organization,8)&&
+                if(healthReady&&Read((void*)(address+EQ_OFF(0x6f8)),&ship.strength,8)&&Read((void*)(address+0x308),&ship.maxStrength,8)&&Read((void*)(address+EQ_OFF(0x700)),&ship.organization,8)&&
                    ship.strength>=0&&ship.maxStrength>=0&&ship.strength<=9000000000000ll&&ship.maxStrength<=9000000000000ll&&ship.organization>=0&&ship.organization<=9000000000000ll) {
                     ((void* (__fastcall*)(void*,long long*))(g_base+A3(0xc3ac60,0xc91360)))((void*)address,&ship.strengthRatio);
                     ((void* (__fastcall*)(void*,long long*))(g_base+A3(0xc37e70,0xc8e570)))((void*)address,&ship.maxOrganization);
@@ -67,7 +67,7 @@ static bool NavyExt1201Ready();
 static bool NavyCanSetMission1201Pod(uintptr_t,unsigned);
 static void NavyTaskExtraJson(FILE*,const NavyTaskRow&);
 bool NavyTypeEligible(const NavyFleetRow& fleet,const NavyTaskRow& row,unsigned mission) {
-    if(AgentVersion1201(g_sha.c_str())&&NavyExt1201Ready()) {
+    if(AgentVersion120x(g_sha.c_str())&&NavyExt1201Ready()) {
         if(mission>9u||row.mission==mission||row.ships.empty())return false;
         if(mission!=0u&&mission!=7u&&mission!=8u&&fleet.regions.empty())return false;
         if(mission==5u||mission==6u)return NavyCanSetMission1201Pod(row.address,mission);
@@ -108,7 +108,7 @@ int NavyRegionAdded(uint64_t id,unsigned target) {std::vector<NavyFleetRow> flee
 int NavySetType(uint64_t id,unsigned mission) {
     std::vector<NavyFleetRow> fleets;if(!NativeAdapter_TimeCanControl()||!NavyRows(fleets))return 0;for(const auto& f:fleets)for(const auto& row:f.tasks)if(row.id==id){if(!NavyTypeLegal(f,row,mission))return 0;return ExerciseSubmit(NavyTypeCommand(row,mission),A3(0x29af430,0x2a2a808),A3(0x1358b30,0x13ee8c0));}return 0;
 }
-int NavyTypeSet(uint64_t id,unsigned mission) {unsigned maxM=AgentVersion1201(g_sha.c_str())?9u:1u;std::vector<NavyFleetRow> fleets;if(mission>maxM||!NavyRows(fleets))return -1;for(const auto& f:fleets)for(const auto& row:f.tasks)if(row.id==id)return row.mission==mission?1:0;return -1;}
+int NavyTypeSet(uint64_t id,unsigned mission) {unsigned maxM=AgentVersion120x(g_sha.c_str())?9u:1u;std::vector<NavyFleetRow> fleets;if(mission>maxM||!NavyRows(fleets))return -1;for(const auto& f:fleets)for(const auto& row:f.tasks)if(row.id==id)return row.mission==mission?1:0;return -1;}
 bool NavyRegionOptions(const char* path,uint64_t id) {
     ResearchView own;std::vector<NavyFleetRow> fleets;std::vector<AirRegionRow> regions;uint64_t before=1469598103934665603ull,after=before;
     if(!ResearchCurrent(own)||!NavyRows(fleets)||!NavySignature(before)||!PublicStrategicRegions(own,0,regions))return false;auto it=std::find_if(fleets.begin(),fleets.end(),[&](const NavyFleetRow& f){return f.id==id;});if(it==fleets.end())return false;

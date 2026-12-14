@@ -84,7 +84,7 @@ void* MilitaryAccessObserverTarget() {
     return g_base+0x1103030;
 }
 int MilitaryAccessRequest(unsigned target,uint64_t world) {
-    if(AgentVersion1201(g_sha.c_str()))return MilitaryAccessRequest1201(target);
+    if(AgentVersion120x(g_sha.c_str()))return MilitaryAccessRequest1201(target);
     ResearchView own;std::vector<DiplomacyRow> rows;if(!world||world!=MilitaryWorld()||!MilitaryAccessRequestBindings()||!NativeAdapter_TimeCanControl()||!ResearchCurrent(own)||MilitaryAccessPending(own)||!DiplomacyRows(own,rows,true))return 0;
     auto row=std::find_if(rows.begin(),rows.end(),[&](const DiplomacyRow& r){return r.id==target;});if(row==rows.end()||!row->canRequestAccess)return 0;
     void* command=DiplomacyBuildCommand(own,target,nullptr,kMilitaryAccessCommand,true);if(!command)return 0;
@@ -96,4 +96,4 @@ int MilitaryAccessRequest(unsigned target,uint64_t world) {
         AcquireSRWLockExclusive(&g_militaryLock);bool observed=g_militaryRequest.stage>=2;if(!observed)g_militaryRequest=MilitaryRequestState{};ReleaseSRWLockExclusive(&g_militaryLock);return observed?1:0;
     }return 1;
 }
-int MilitaryAccessRequested(unsigned target,uint64_t world) {if(AgentVersion1201(g_sha.c_str()))return MilitaryAccessConfirmed1201(target);auto request=MilitaryRequestSnapshot();return world==MilitaryWorld()&&world==request.world&&target==request.target?(request.stage>=2?1:0):-1;}
+int MilitaryAccessRequested(unsigned target,uint64_t world) {if(AgentVersion120x(g_sha.c_str()))return MilitaryAccessConfirmed1201(target);auto request=MilitaryRequestSnapshot();return world==MilitaryWorld()&&world==request.world&&target==request.target?(request.stage>=2?1:0):-1;}

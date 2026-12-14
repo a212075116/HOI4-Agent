@@ -67,7 +67,7 @@ bool InventoryShortagesRead(const InventoryView& view,std::vector<InventoryShort
     for(unsigned i=0;i<count;++i){
         uintptr_t arch=0;unsigned char isArch=0;NativeString text={};
         if(!Ptr((void*)(items+i*8),arch)||!arch||!ResearchObject(arch,A1194(0x29b5e20)))continue;
-        if(!Read((void*)(arch+0x5b5),&isArch,1)||!isArch)continue;
+        if(!Read((void*)(arch+EQ_OFF(0x5b5)),&isArch,1)||!isArch)continue;
         if(!Read((void*)(arch+0x18),&text,sizeof(text))||!text.size||text.size>240||text.cap<text.size)continue;
         std::string key(text.size,'\0');
         if(!Read(NativeString_Data(&text),key.data(),text.size)||!seen.insert(key).second)continue;

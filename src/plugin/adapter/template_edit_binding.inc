@@ -84,13 +84,13 @@ bool TemplateReadSubUnitCatalog(const ResearchView& own, uintptr_t status, std::
         if (!asciiOk) continue;
         unsigned flags = 0;
         unsigned char canDesignByte = 0, canTrainSpecialByte = 0, canTrainNormalByte = 0;
-        if (!Read((void*)(item + 0x590), &row.manpower, 4) ||
-            !Read((void*)(item + 0x5a0), &row.trainingTime, 4) ||
-            !Read((void*)(item + 0x5a4), &row.category, 4) ||
-            !Read((void*)(item + 0x5a8), &flags, 4) ||
-            !Read((void*)(item + 0x5bf), &canDesignByte, 1) ||
-            !Read((void*)(item + 0x5c3), &canTrainSpecialByte, 1) ||
-            !Read((void*)(item + 0x5c4), &canTrainNormalByte, 1)) {
+        if (!Read((void*)(item + EQ_OFF(0x590)), &row.manpower, 4) ||
+            !Read((void*)(item + EQ_OFF(0x5a0)), &row.trainingTime, 4) ||
+            !Read((void*)(item + EQ_OFF(0x5a4)), &row.category, 4) ||
+            !Read((void*)(item + EQ_OFF(0x5a8)), &flags, 4) ||
+            !Read((void*)(item + EQ_OFF(0x5bf)), &canDesignByte, 1) ||
+            !Read((void*)(item + EQ_OFF(0x5c3)), &canTrainSpecialByte, 1) ||
+            !Read((void*)(item + EQ_OFF(0x5c4)), &canTrainNormalByte, 1)) {
             return false;
         }
         row.isSupport = ((flags >> 24) & 1u) != 0;
@@ -125,19 +125,21 @@ bool TemplateDesignerBindings() {
 
 struct DivisionDesignerScope {
     void* model = nullptr;
+    size_t modelSize = 0x908u;
     explicit DivisionDesignerScope(unsigned country) {
         if (!TemplateDesignerBindings()) return;
-        void* raw = ((void* (__fastcall*)(size_t))(g_base + A1194(0x25a01dc)))(0x908);
+        modelSize = 0x908u + AgentEqStatShift(g_sha.c_str());
+        void* raw = ((void* (__fastcall*)(size_t))(g_base + A1194(0x25a01dc)))(modelSize);
         if (!raw) return;
         model = ((void* (__fastcall*)(void*, const unsigned*, unsigned char))(g_base + A1194(0x172ac10)))(raw, &country, 0);
         if (!model) {
-            ((void (__fastcall*)(void*, size_t))(g_base + A1194(0x25a0218)))(raw, 0x908);
+            ((void (__fastcall*)(void*, size_t))(g_base + A1194(0x25a0218)))(raw, modelSize);
         }
     }
     ~DivisionDesignerScope() {
         if (model) {
             ((void (__fastcall*)(void*))(g_base + A1194(0x172ae00)))(model);
-            ((void (__fastcall*)(void*, size_t))(g_base + A1194(0x25a0218)))(model, 0x908);
+            ((void (__fastcall*)(void*, size_t))(g_base + A1194(0x25a0218)))(model, modelSize);
             model = nullptr;
         }
     }
@@ -162,7 +164,7 @@ bool DesignerEvaluateStats(DivisionDesignerScope& designer, void* dataPtr, void*
     uintptr_t dataOut = 0;
     uintptr_t statsPtr = 0;
     if (!Ptr((void*)((uintptr_t)designer.model + 0x08), dataOut) || !dataOut ||
-        !Ptr((void*)((uintptr_t)designer.model + 0x8e8), statsPtr) || !ResearchObject(statsPtr, A1194(0x2807710))) {
+        !Ptr((void*)((uintptr_t)designer.model + EQ_OFF(0x8e8)), statsPtr) || !ResearchObject(statsPtr, A1194(0x2807710))) {
         return false;
     }
     if (!Read((void*)(dataOut + 0x178), &out.manpower, 4) ||
@@ -185,10 +187,10 @@ bool DesignerEvaluateStats(DivisionDesignerScope& designer, void* dataPtr, void*
         rd(0x058, out.supplyConsumption) && rd(0x060, out.suppression) &&
         rd(0x080, out.fuelCapacity) && rd(0x180, out.airAttack) &&
         rd(0x1e0, out.maxOrg) && rd(0x1e8, out.maxStrength) &&
-        rd(0x1f0, out.maximumSpeed) && rd(0x1f8, out.armor) &&
-        rd(0x200, out.piercing) && rd(0x208, out.reliability) &&
-        rd(0x218, out.weight) && rd(0x228, out.fuelConsumption) &&
-        rd(0x268, out.buildCostIc);
+        rd(EQ_OFF(0x1f0), out.maximumSpeed) && rd(EQ_OFF(0x1f8), out.armor) &&
+        rd(EQ_OFF(0x200), out.piercing) && rd(EQ_OFF(0x208), out.reliability) &&
+        rd(EQ_OFF(0x218), out.weight) && rd(EQ_OFF(0x228), out.fuelConsumption) &&
+        rd(EQ_OFF(0x268), out.buildCostIc);
 }
 
 void DesignerStatsWriteJson(FILE* file, const DesignerStats& st) {
@@ -271,7 +273,7 @@ void TemplateEditJson(FILE* file, const ResearchView& own, uintptr_t status, con
     for (size_t i = 0; i < catalog.size(); ++i) {
         const auto& s = catalog[i];
         std::string eq;
-        bool hasEq = hasProd && TrainingEquipmentJson(nullptr, s.object + 0x310, true, production + 0x200, &eq);
+        bool hasEq = hasProd && TrainingEquipmentJson(nullptr, s.object + EQ_OFF(0x310), true, production + 0x200, &eq);
         fprintf(file, "%s{\"id\":%u,\"key\":", i ? "," : "", s.id);
         ResearchJsonString(file, s.key);
         fprintf(file, ",\"is_support\":%s,\"category\":%d,\"manpower\":%d,\"training_time\":%d,\"can_design\":%s,\"can_train\":%s,\"unlocked\":%s,\"equipment\":%s,\"runtime_stats\":",

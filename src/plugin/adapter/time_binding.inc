@@ -80,7 +80,7 @@ bool TimeAlarmBindings() {
         DWORD count=NativeFunctionBytes(handler,4096);const BYTE* code=count?FileAt(handler,count):nullptr;
         if(!code || !TimeCode(handler))return false;
         unsigned matches=0;DWORD alarm=0;
-        for(DWORD at=0;at+14<=count;++at)if(!memcmp(code+at,"\x8b\xd7\x48\x8b\x0d",5) && code[at+9]==0xe8) {
+        for(DWORD at=0;at+14<=count;++at)if(code[at]==0x8b && (code[at+1]==0xd7 || code[at+1]==0xd6) && !memcmp(code+at+2,"\x48\x8b\x0d",3) && code[at+9]==0xe8) {
             int root=0,call=0;memcpy(&root,code+at+5,4);memcpy(&call,code+at+10,4);
             if(handler+at+9+root==NativeAdapter_Symbol(NSY_GAMESTATE)) {++matches;alarm=handler+at+14+call;}
         }

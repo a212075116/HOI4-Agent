@@ -13,7 +13,7 @@ static bool g_testNoRenderApplied = false;
 
 static bool TestIsIsolatedHostExe() {
     if (g_testIsolatedHostCached != 0) return g_testIsolatedHostCached == 1;
-    if (!AgentVersion1201(g_sha.c_str())) {
+    if (!AgentVersion120x(g_sha.c_str())) {
         g_testIsolatedHostCached = -1;
         return false;
     }
@@ -63,10 +63,10 @@ static bool TestFixtureConsoleEnabled() {
 
 static void TestApplyNoRenderFlags() {
     if (g_testNoRenderApplied || !TestNoRenderEnabled()) return;
-    if (Writable(kRva1201_GlobalNoRender) && Writable(kRva1201_GlobalNoGui) && Writable(kRva1201_GlobalDebugSmooth)) {
-        *(unsigned char*)(g_base + kRva1201_GlobalNoRender) = 1;
-        *(unsigned char*)(g_base + kRva1201_GlobalNoGui) = 1;
-        *(unsigned char*)(g_base + kRva1201_GlobalDebugSmooth) = 0;
+    if (Writable(A1201(kRva1201_GlobalNoRender)) && Writable(A1201(kRva1201_GlobalNoGui)) && Writable(A1201(kRva1201_GlobalDebugSmooth))) {
+        *(unsigned char*)(g_base + A1201(kRva1201_GlobalNoRender)) = 1;
+        *(unsigned char*)(g_base + A1201(kRva1201_GlobalNoGui)) = 1;
+        *(unsigned char*)(g_base + A1201(kRva1201_GlobalDebugSmooth)) = 0;
         g_testNoRenderApplied = true;
     }
 }
@@ -114,7 +114,7 @@ static int TestFastSimBurst(
     if (stopUnitOut) *stopUnitOut = 0;
     if (lostProvOut) *lostProvOut = 0;
     if (stopKindOut) *stopKindOut = -1;
-    if (!TestFastSimEnabled() || !maxHours || !Execute(kRva1201_FastSimQueueTick) || !Execute(kRva1201_FastSimProcessCommands)) {
+    if (!TestFastSimEnabled() || !maxHours || !Execute(A1201(kRva1201_FastSimQueueTick)) || !Execute(A1201(kRva1201_FastSimProcessCommands))) {
         return 0;
     }
     TestApplyNoRenderFlags();
@@ -134,8 +134,8 @@ static int TestFastSimBurst(
 
     typedef void (__fastcall *QueueTickFn)(void*);
     typedef void (__fastcall *ProcessCmdsFn)(void*);
-    QueueTickFn queueTick = (QueueTickFn)(g_base + kRva1201_FastSimQueueTick);
-    ProcessCmdsFn processCmds = (ProcessCmdsFn)(g_base + kRva1201_FastSimProcessCommands);
+    QueueTickFn queueTick = (QueueTickFn)(g_base + A1201(kRva1201_FastSimQueueTick));
+    ProcessCmdsFn processCmds = (ProcessCmdsFn)(g_base + A1201(kRva1201_FastSimProcessCommands));
 
     ULONGLONG t0 = GetTickCount64();
     unsigned advanced = 0;
@@ -228,7 +228,7 @@ static int TestFastSimBurst(
 static void TestFreeCmdString(CmdString* s) {
     if (!s) return;
     if (s->cap > CMD_SSO_MAX && s->u.ptr) {
-        ((void (__cdecl*)(void*))(g_base + kRva1201_OperatorDelete))(s->u.ptr);
+        ((void (__cdecl*)(void*))(g_base + A1201(kRva1201_OperatorDelete)))(s->u.ptr);
     }
     memset(s, 0, sizeof(*s));
     s->cap = CMD_SSO_MAX;
@@ -246,7 +246,7 @@ static bool TestInitCmdString(CmdString* dst, const char* text) {
         return true;
     }
     size_t allocSz = len + 1;
-    char* heap = (char*)((void* (__cdecl*)(size_t))(g_base + kRva1201_OperatorNew))(allocSz);
+    char* heap = (char*)((void* (__cdecl*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(allocSz);
     if (!heap) return false;
     memcpy(heap, text, len);
     heap[len] = 0;

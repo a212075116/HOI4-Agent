@@ -2,7 +2,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-> **Non-Vision, Non-Cheat, Structured State & Semantic Action Bridge + MCP Server for Hearts of Iron IV (`1.20.1.0` Full-DLC)**
+> **Non-Vision, Non-Cheat, Structured State & Semantic Action Bridge + MCP Server for Hearts of Iron IV (`1.20.2.0` / `1.20.1.0` Full-DLC)**
 >
 > 让大模型 / AI Agent 仅通过**游戏内部结构化状态观察**与**经原生校验的语义行动接口**自主游玩《钢铁雄心 IV》单人局——**零截图、零 OCR、零键鼠模拟、零控制台作弊、零战争迷雾透视**。
 >
@@ -18,7 +18,7 @@
 
 | 层级 | 核心能力 | 当前实机状态 |
 | :--- | :--- | :--- |
-| **原生游戏桥接（C/C++ x64）** | `version.dll` 代理载体 + `hoi4mcpagent.dll` 原生适配层，主线程安全派发 **151 个操作码**（`action_protocol.h`），只读共享内存快照 v3 + 原子文件回执 | HOI4 **`1.20.1.0`** 全 DLC 实机验证（未知版本按映像 SHA-256 严格 fail-closed 关闭） |
+| **原生游戏桥接（C/C++ x64）** | `version.dll` 代理载体 + `hoi4mcpagent.dll` 原生适配层，主线程安全派发 **151 个操作码**（`action_protocol.h`），只读共享内存快照 v3 + 原子文件回执 | HOI4 **`1.20.2.0`** 实机双套件验收通过（向下兼容 `1.20.1.0` 全 DLC；未知版本按映像 SHA-256 严格 fail-closed） |
 | **Stdio MCP Server（纯标准库）** | [tools/mcp_server.py](tools/mcp_server.py) 提供 **12 个 MCP Tools**、**8 个只读 Resources**、**4 个 Prompts**；无需外部 API 密钥即可直连 Antigravity / Claude Code / Codex / OpenCode | 单回合回执 `< 1.5 KB`、`delta` 摘要 `~0.5–1 KB`，战时 `time.wait` 内联 `wartime_tactical` |
 | **纯运行时数学计算器** | **25 项纯实时内存计算器**（零磁盘扫描、零战争迷雾）：经济/民转军、产线配厂、模板/双轨主力与填线裁编（`#25`）、包饺子与弹性诱敌、最快打投、全 DLC 治理 | `hoi4_calculate` 零行动配额调用；`alerts.recommended_calculators` 高信噪比主动推荐 |
 | **确定性无作弊战术宏** | **9 个战术宏**（支持 `dry_run=true` 预演）：单快照 1 回合多点闪击+推进（`tactical_strike_or_exploit` 最高 24 师 / 12 目标）、一键和会收尾（`resolve_peace_conference`）、自动拆军编组等 | 关键多步宏与 `unit_disband` 批处理统一单次最终 `capture()`，将操作链路压缩 5–8× |
@@ -39,7 +39,7 @@
 ## 系统架构
 
 ```text
-Hearts of Iron IV (1.20.1.0, Singleplayer)
+Hearts of Iron IV (1.20.2.0 / 1.20.1.0, Singleplayer)
   └─ version.dll (proxy -> version_real.dll) -> hoi4mcpagent.dll (151 native opcodes)
        ├─ Read-Only Shared Memory Snapshot v3 (session / world / date / revision / capabilities)
        └─ Atomic Request/Receipt IPC (64B/72B typed protocol, main-thread native dispatch)
@@ -57,7 +57,7 @@ AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI
 
 ---
 
-## 已覆盖的 `1.20.1.0` 全 DLC 能力矩阵
+## 已覆盖的 `1.20.2.0` / `1.20.1.0` 全 DLC 能力矩阵
 
 - **基础治理与经济**：科研查询/开启/替换/关窗、国策树解析/选定/自动排队续跑、民/军/船坞/基建/省建筑/铁路建设与取消、装备生产线创建/分配/换型保效率/转产、资源贸易合同管理、政治法案/顾问/理念/决议、国家燃油与补给枢纽摩托化。
 - **陆海空军事与战时微操**：64 位完整部队 ID、编组/对半拆军/元帅集团军群/将领派驻与特质学习（`military.leader_learn_trait`）、指挥官技能（`force_attack` / `last_stand` / `staff_office_plan`）、战线/进攻线/指定师进攻/二线撤退线/守港区域防御、0 经验复制模板/改编制/裁师/训练与部署、零迷雾相邻边界 `visible_enemy_divisions`、全 18 位空军任务与转场/部署/解散、全 10 任务海军与交战/维修/改装/造船。
@@ -75,7 +75,7 @@ AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI
 ### 1. 环境要求
 
 - **操作系统**：Windows 10/11 x64
-- **游戏版本**：正版《钢铁雄心 IV》（当前全量原生偏移适配目标为 **`1.20.1.0`**）
+- **游戏版本**：正版《钢铁雄心 IV》（当前全量原生偏移适配目标为 **`1.20.2.0`**，同时向下兼容 **`1.20.1.0`**）
 - **运行库**：Microsoft Visual C++ 2015–2022 Redistributable (x64)（通常已随 Steam 安装）
 - **编译环境**（仅从源码自行编译原生 DLL 时需要）：Visual Studio 2022（`v143` 工具集）、Windows SDK 10.0
 - **Python**：Python 3.11+（MCP Server 与全部 25 个计算器均为**零第三方依赖纯标准库**）
@@ -84,7 +84,7 @@ AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI
 
 **方式 1 — 免装 Visual Studio（推荐，使用 GitHub Releases 预编译包）**
 
-1. 从 GitHub **Releases** 下载对应 `HOI4 1.20.1.0` 的 `HOI4-Agent-<tag>-win64-hoi4-1.20.1.0.zip` 与 `SHA256SUMS.txt`（由 GitHub Actions 通过 11/11 全量门禁后自动构建，附公开构建日志与 Build Provenance Attestation）。
+1. 从 GitHub **Releases** 下载对应 `HOI4 1.20.2.0` 的 `HOI4-Agent-<tag>-win64-hoi4-1.20.2.0.zip` 与 `SHA256SUMS.txt`（由 GitHub Actions 通过 11/11 全量门禁后自动构建，附公开构建日志与 Build Provenance Attestation）。
 2. 核对 SHA-256 后将 zip 解压到本仓库根目录，产物会自动落位至 `build/Release/version.dll` 与 `build/Release/hoi4mcpagent.dll`，可直接衔接下方 `deploy_real_game.py --deploy`。
 3. 未签名的 `version.dll` 代理加载器 + MinHook 可能被 Windows Defender 误报；若介意请直接采用下方方式 2 从源码自行编译。
 
@@ -94,7 +94,7 @@ AI Agent / LLM Client (Antigravity / Claude Code / Codex CLI / OpenCode / OpenAI
 # 编译 Release x64（产物输出至本仓库 build/Release/，不触碰游戏目录）
 msbuild hoi4mcpagent.sln /p:Configuration=Release /p:Platform=x64
 
-# 一键运行全部离线校验（check_project 429 项 + 协议 SSOT + 1.20.1.0/MCP 契约 + 全部 750+ 单元测试 + 19 项顶层契约测试 + ASCII/RVA/文档规范）
+# 一键运行全部离线校验（check_project 429 项 + 协议 SSOT + 1.20.x/MCP 契约 + 全部 770+ 单元测试 + 19 项顶层契约测试 + ASCII/RVA/文档规范）
 python tools/verify_all.py
 
 # 如需连同 MSBuild Release x64 编译及原生 C/C++ 夹具一并验证（共 11 项门禁）：
@@ -151,9 +151,10 @@ args = ["<REPO_ROOT>\\tools\\mcp_server.py"]
 ## 实机验证记录与诚实边界
 
 - **已验证实机证据**：
+  - **HOI4 `1.20.2.0` 自动化双套件实机验收**：已适配全部 1,105 个原生 RVA 与 `1.20.2.0` 新增 `EEquipmentStat::max_strength_factor` 带来的 `+8B` 装备/模板/船体结构体偏移；**套件一（全功能摸底）** 实测 `PASS=123`（活跃 DLC 134 项中 91.8%）| `DLC_NOT_ACTIVE=16/16` fail-closed | **`FAIL=0`** | `26/26` 计算器 | `9/9` 战术宏 | `4/4` 边界探测；**套件二（零作弊排列组合暴力测试）** **`PASS`**（0 崩溃、`53` 项操作码、`77/77` 链路、`43/43` 四层 Oracle、纯逻辑极速泵 `3.06–3.16 天/秒`）。
   - **HOI4 `1.20.1.0` 全 DLC 真机（CHI）**：通过 Stdio MCP Server 连续多轮游玩至 **`1937-10-20`**，完整跑通裁编精简（85→45 满装师）、`visible_enemy_divisions` 空城闪击（10 天打投鲁系 SND、收编两广 GDC、打投冀察 HBC 及多轮和会）、将领特质学习、全 DLC 19 类原生写操作复核，并转入抗战防线微操与战时经济切换。
   - **HOI4 `1.19.4.2` 隔离实机（GER）**：通过独立 HTTP 驱动连续完成 **500 次有效行动 / 15,374 游戏小时**，打赢奥地利战争、完成多轮和会并开启第二场对捷克战争。
-  - **自动化回归**：离线单测 **742+ 项**、顶层契约脚本 **19/19**、项目静态不变量 **429/429** 通过。
+  - **自动化回归**：离线单测 **770+ 项**、顶层契约脚本 **19/19**、项目静态不变量 **429/429** 通过。
 - **尚未宣称完成的边界**：
   - 尚未宣称完整二战全球多大国终局通关或海空大规模协同会战全覆盖；
   - 1.20.1.0 仍有三项细粒度原生写入待后续实机验证后再开放：给科研槽直接挂 MIO（`CSetIndustrialOrganisationTaskCommand`）、招募新科学家（`CRecruitScientistCommand`）及新版阵营目标/规则系统（`NFactions::CAddFactionGoalCommand` 等；目前仅绑经典 7 项阵营外交）；
@@ -172,7 +173,7 @@ HOI4-Agent/
 │  └─ operations.json      # 1..151 操作码单一真相源（自动生成 C 头文件并驱动 Python 侧）
 ├─ src/
 │  ├─ carrier/             # version.dll 代理加载载体源码
-│  └─ plugin/              # hoi4mcpagent.dll：agent_bridge 协议层 (opcodes_gen.h) + adapter 适配层 (offsets_1201.h) + MinHook
+│  └─ plugin/              # hoi4mcpagent.dll：agent_bridge 协议层 (opcodes_gen.h) + adapter 适配层 (offsets_1201.h / rva_map_1202.h) + MinHook
 ├─ tools/
 │  ├─ mcp_server.py        # Stdio MCP Server 主入口（配合 mcp_schemas / mcp_fast_batch / mcp_wait_loop）
 │  ├─ mcp_macros.py        # 9 个确定性无作弊战术宏
@@ -184,7 +185,7 @@ HOI4-Agent/
 │  ├─ package_release.py   # Release 预编译 DLL 确定性打包与零路径泄漏校验脚本
 │  ├─ deploy_real_game.py  # 真机安全备份、部署与一键 --restore 回滚脚本
 │  └─ watch_llm_play.py    # 独立 OpenAI-Compatible API 闭环驱动与观战脚本
-├─ test/modules/agent_bridge/ # 742+ 离线单元测试与原生 C/C++ 夹具测试
+├─ test/modules/agent_bridge/ # 770+ 离线单元测试与原生 C/C++ 夹具测试
 ├─ bindings/               # 按映像 SHA-256 隔离的运行时符号配置表
 ├─ docs/                   # 架构、MCP 指南、路线图与各子系统验收文档（每篇 <=300 行）
 ├─ bridge_project.json     # 机器可读的禁视觉/安全边界与能力声明

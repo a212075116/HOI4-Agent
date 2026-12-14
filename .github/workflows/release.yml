@@ -83,7 +83,7 @@ jobs:
             "release", "create", $env:TAG_NAME,
             $env:ZIP_PATH,
             $env:SUMS_PATH,
-            "--title", "HOI4-Agent $($env:TAG_NAME) (HOI4 1.20.1.0 Win64)",
+            "--title", "HOI4-Agent $($env:TAG_NAME) (HOI4 1.20.2.0 Win64)",
             "--notes-file", "dist/RELEASE_NOTES.md",
             "--verify-tag"
           )

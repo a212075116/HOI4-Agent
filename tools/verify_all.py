@@ -194,7 +194,9 @@ def check_rva_1201_hygiene() -> tuple[bool, str]:
     )
     block_comment_re = re.compile(r"/\*.*?\*/", re.DOTALL)
     raw_pat = re.compile(r"g_base\s*\+\s*(?:\([^)]*\)\s*)*0x[0-9A-Fa-f]+|0x[0-9A-Fa-f]+u?\s*\+\s*g_base")
+    bare_krva_pat = re.compile(r"(?<!A1201\()\b(kRva1201_[A-Za-z0-9_]+)\b")
     raw_hits = []
+    bare_hits = []
     for fn in migrated:
         try:
             raw_txt = (adapter / fn).read_text(encoding="ascii")
@@ -202,12 +204,37 @@ def check_rva_1201_hygiene() -> tuple[bool, str]:
             return False, f"non_ascii_inc:{fn}:{exc}"
         stripped = block_comment_re.sub("", raw_txt)
         code_lines = [l.split("//")[0] for l in stripped.splitlines()]
-        hits = raw_pat.findall("\n".join(code_lines))
+        joined = "\n".join(code_lines)
+        hits = raw_pat.findall(joined)
         if hits:
             raw_hits.append(f"{fn}:{len(hits)}")
+        bhits = bare_krva_pat.findall(joined)
+        if bhits:
+            bare_hits.append(f"{fn}:{len(bhits)}")
     if raw_hits:
         return False, f"raw_gbase_rvas_found={raw_hits}"
-    return True, f"offsets_1201.h={len(entries)} unique RVAs, 0 raw g_base+0x across {len(migrated)} 1.20.1.0 .inc files"
+    if bare_hits:
+        return False, f"bare_kRva1201_not_wrapped_in_A1201={bare_hits}"
+
+    map1202_hdr = adapter / "rva_map_1202.h"
+    if not map1202_hdr.is_file():
+        return False, "missing src/plugin/adapter/rva_map_1202.h"
+    try:
+        m2_txt = map1202_hdr.read_text(encoding="ascii")
+    except UnicodeDecodeError as exc:
+        return False, f"non_ascii_rva_map_1202:{exc}"
+    m2_pairs = [
+        (int(a, 16), int(b, 16))
+        for a, b in re.findall(r"\{\s*(0x[0-9A-Fa-f]+)u\s*,\s*(0x[0-9A-Fa-f]+)u\s*\}", m2_txt)
+    ]
+    m2_keys = [a for a, _ in m2_pairs]
+    if len(m2_pairs) < 900 or m2_keys != sorted(set(m2_keys)):
+        return False, f"invalid_rva_map_1202_sort_or_size={len(m2_pairs)}"
+    m2_key_set = set(m2_keys)
+    missing_1202 = [n for n, v in zip(names, vals) if v not in m2_key_set]
+    if missing_1202:
+        return False, f"offsets_1201_missing_in_rva_map_1202={missing_1202[:5]}"
+    return True, f"offsets_1201.h={len(entries)} unique RVAs, rva_map_1202.h={len(m2_pairs)} pairs, 0 raw g_base+0x & 0 bare kRva1201 across {len(migrated)} .inc files"
 
 
 def check_docs_hygiene() -> tuple[bool, str]:

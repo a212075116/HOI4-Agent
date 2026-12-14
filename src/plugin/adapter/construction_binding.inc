@@ -103,7 +103,7 @@ bool ConstructionJson(const char* path) {
         fprintf(file,":%u",supportedTypes[ti].first);
     }
     fprintf(file,"}");
-    if(AgentVersion1201(g_sha.c_str())) {
+    if(AgentVersion120x(g_sha.c_str())) {
         fprintf(file,",\"province_and_railway_supported\":true,\"province_building_types\":{");
         bool fp=true;
         for(const auto& tp : types) {

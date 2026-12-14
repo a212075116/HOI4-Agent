@@ -34,7 +34,7 @@ bool AirRegionLegal(const AirWingRow& row,unsigned region) {
 }
 static bool AirMissionBitAllowed(unsigned mission) {
     if (!mission || (mission & (mission - 1u)) != 0) return false;
-    if (AgentVersion1201(g_sha.c_str())) {
+    if (AgentVersion120x(g_sha.c_str())) {
         return (mission & 0x3f7ffu) != 0; // All 17 non-training EAirMission bits (1..131072 excl. 0x800 training)
     }
     return mission == 1u || mission == 4u;
@@ -49,7 +49,7 @@ bool AirMissionLegal(const AirWingRow& row,unsigned mission,unsigned enabled) {
 }
 void AirMissionWingJson(FILE* file,const AirWingRow& row) {
     bool ready=AirMissionBindings();fprintf(file,",\"supported_mission_mask\":%u,\"assigned_region\":%u,\"mission_controls_available\":%s,\"air_superiority\":{\"enabled\":%s,\"can_enable\":%s,\"can_disable\":%s},\"interception\":{\"enabled\":%s,\"can_enable\":%s,\"can_disable\":%s}",row.capabilities,row.region,ready?"true":"false",(row.mask&1)?"true":"false",ready&&AirMissionLegal(row,1,1)?"true":"false",ready&&AirMissionLegal(row,1,0)?"true":"false",(row.mask&4)?"true":"false",ready&&AirMissionLegal(row,4,1)?"true":"false",ready&&AirMissionLegal(row,4,0)?"true":"false");
-    if(AgentVersion1201(g_sha.c_str())) {
+    if(AgentVersion120x(g_sha.c_str())) {
         static const struct { unsigned bit; const char* name; } kMissions[] = {
             {1u,"air_superiority"},{2u,"cas"},{4u,"interception"},{8u,"strategic_bomber"},
             {16u,"naval_bomber"},{32u,"drop_nuke"},{64u,"paradrop"},{128u,"naval_kamikaze"},

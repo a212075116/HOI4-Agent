@@ -1,6 +1,6 @@
-# 自动化实机测试双套件与纯逻辑极速模拟（HOI4 1.20.1.0）
+# 自动化实机测试双套件与纯逻辑极速模拟（HOI4 1.20.2.0 / 1.20.1.0）
 
-本文档说明仓库内面向 `HOI4 1.20.1.0` 的**纯逻辑极速推演引擎（Fast-Sim）**及两套职责严格分离的真机自动化测试套件：
+本文档说明仓库内面向 `HOI4 1.20.2.0`（向下兼容 `1.20.1.0`）的**纯逻辑极速推演引擎（Fast-Sim）**及两套职责严格分离的真机自动化测试套件：
 
 1. **套件一（[tools/capability_audit.py](../tools/capability_audit.py)）—— 作弊式全功能摸底测试**：通过测试专用控制台侧通道快速构造全场景（战争、和会、附庸、科研设施、装备变体等），逐一实机检验全部 150 个命名原生操作码、25 项计算器、9 项战术宏与非法边界拒收，自动输出《全功能摸底报告》（`capability_audit_report.md` / `.json`）。
 2. **套件二（[tools/brute_force_test.py](../tools/brute_force_test.py)）—— 零作弊排列组合暴力测试**：严格 **0 作弊**（禁用控制台侧通道），在 `Fast-Sim` 加速下跨系统排列组合执行真实合法链路，通过四层 Oracle 断言证明「读后写一致性、资源/工厂/时间守恒、物理上界防捷径、与正常游玩等价」，并预留 `--mod` 参数以支持后续大型 MOD 自动化测试，自动输出《暴力测试报告》（`brute_force_report.md` / `.json`）。
@@ -11,7 +11,7 @@
 
 | 机制 | 实现位置 | 硬隔离条件 | 对正常玩家 / MCP 影响 |
 |---|---|---|---|
-| **纯逻辑极速泵（Fast-Sim）** | `src/plugin/adapter/test_fastsim_and_fixture.inc` | 必须同时满足：`1.20.1.0` 精确映像 SHA-256 + `hoi4.exe` 位于 `\test\reports\` + 显式环境变量 `HOI4_AGENT_TEST_FASTSIM=1` | **0 影响**（真机部署与默认隔离局永久关闭） |
+| **纯逻辑极速泵（Fast-Sim）** | `src/plugin/adapter/test_fastsim_and_fixture.inc` | 必须同时满足：`1.20.2.0` / `1.20.1.0` 精确映像 SHA-256 + `hoi4.exe` 位于 `\test\reports\` + 显式环境变量 `HOI4_AGENT_TEST_FASTSIM=1` | **0 影响**（真机部署与默认隔离局永久关闭） |
 | **测试专用控制台侧通道** | `test_fastsim_and_fixture.inc` + `tools/test_fixture_client.py` | 同上，且须显式开启 `HOI4_AGENT_TEST_FIXTURE_CONSOLE=1`；不进入 `action_protocol.h`（仍严格 `1..151`）且不暴露给 `mcp_server.py` | **0 影响**（套件二强制 `fixture_console=False` 并做锁定断言） |
 | **无渲染降载开关** | `g_norender=1` / `g_nogui=1` / `g_debug_smooth=0` | 仅限 `\test\reports\` 隔离主机 + `HOI4_AGENT_TEST_NORENDER=1`；跳过地图/UI 绘制但保留完整 Clausewitz AI 与内存状态 | **0 影响** |
 
@@ -32,19 +32,20 @@ python tools/capability_audit.py --out-dir test/reports/capability_audit_latest
 ### 运行机制
 - 依次启动 3 个完全隔离的测试舞台：`1936 GER`（科研/建筑/产线/设计器/军工/训练/编组/战线/海空/外交/存档回环/计算器/战术宏/边界拒收）、`1936 ITA`（开局实战进攻/合法宣战/埃塞俄比亚真实和会/占领法案与释放国家）、`1936 ENG`（附庸自治度/召唤盟友/间谍大师 fail-closed 探测）。
 - 自动读取 `equipment.designer_observe` 的实时 `dlc_bits`，如实区分 5 种状态，绝不伪造通过：
-  - `PASS`：在真实 `hoi4.exe 1.20.1.0` 上执行并返回合法回执；
+  - `PASS`：在真实 `hoi4.exe`（`1.20.2.0` / `1.20.1.0`）上执行并返回合法回执；
   - `DLC_NOT_ACTIVE`：当前纯 Steam 隔离主机未加载对应 DLC（例如未启用 La Resistance `0x20` 或 Arms Against Tyranny `0x400`），且已实机验证桥接正确返回 `CONTEXT_UNAVAILABLE`（fail-closed）；
   - `BLOCKED_BY_SCENARIO`：代码路径可用，但短窗内未构出特定前置条件（例如缺旧库存转产或特定伞兵编制）；
   - `FAIL`：暴露出的真实缺陷。
 
-### 实机摸底基线（`1.20.1.0`，Steam 隔离主机 `dlc_bits=0x1f`）
-- **150 项命名操作码**：`PASS=122`（活跃 DLC 134 项中通过 **91.0%**）| `DLC_NOT_ACTIVE=16`（16/16 fail-closed 核验）| `BLOCKED_BY_SCENARIO=10` | `FAIL=2`（均为测试脚本前置参数，后续已修齐）；
+### 实机摸底基线（`1.20.2.0`，Steam 隔离主机 `dlc_bits=0x1f`）
+- **150 项命名操作码**：`PASS=123`（活跃 DLC 134 项中通过 **91.8%**）| `DLC_NOT_ACTIVE=16`（16/16 fail-closed 核验）| `BLOCKED_BY_SCENARIO=11` | **`FAIL=0`**；
 - **25 项纯运行时计算器 + `all_summary`**：`26/26 PASS`；
 - **9 项确定性战术宏（`dry_run=True`）**：`9/9 PASS`；
 - **核心子系统与非法边界探测**：`state_digest` / `theater_map`（18 行 ASCII 地图）全部 `PASS`，4/4 越界请求（`count=65`、`series=100`、非法操作、过期 revision）全部按预期拒收。
-- **直接抓出并修复的 2 处原生 C++ 缺陷**：
+- **实机抓出并修复的原生 C++ 缺陷**：
   1. `navy.refit_ship`（opcode 138）：补齐 `CShip + 0x60/0x6c` 同型船体预校验与专用 `NativeAdapter_NavyRefitShipCheck()`，消除跨船体静默忽略及暂停态拆队改型 119 秒超时；
-  2. `military.leader_recruit`（opcode 89）：修复 `CCreateUnitLeaderCommand` 叶构造函数 `0x11d17c0` 因无 `.pdata` 被 `ArmyOrgCode` 误判导致 1.20.1.0 静默不可用的缺陷。
+  2. `military.leader_recruit`（opcode 89）：修复 `CCreateUnitLeaderCommand` 叶构造函数因无 `.pdata` 被 `ArmyOrgCode` 误判导致静默不可用的缺陷；
+  3. **`1.20.2.0` 适配验证**：全量重映射 1,105 个原生 RVA（`rva_map_1202.h`），补齐 `EEquipmentStat::max_strength_factor` 插入导致的 `+8B` 装备/编制/船体偏移（`EQ_OFF()` + `CDivisionDesignerModel` `0x910` 分配尺寸 + 79 项设计器属性表），并修复 `pause_in_hours` 寄存器分配（`8b d6`）与 `combat_context` 调用偏移（`0xbf8/0xc11`）。
 
 ---
 
@@ -67,11 +68,11 @@ python tools/brute_force_test.py --mod mod/my_large_mod.mod --ger-days 180 --ita
    - 验证 1936 年内绝不可能出现异常灭亡主要大国（`FRA`/`POL`/`SOV`/`ENG`/`USA`）、政治点暴涨或工厂数违背产能物理上界的作弊捷径。
 4. **L4 正常游玩等价性（Realism Envelope）**：核对 90 天内自然国策完成数、事件/弹窗处理闭环、工业自然增长以及战时 `all_summary` / `theater_map` / `state_digest` 全链路健康度。
 
-### 实机验收基线（`1.20.1.0` Vanilla）
-- **总结论**：**`PASS`**（总墙钟 `2m50s`，0 崩溃、0 异常）；
+### 实机验收基线（`1.20.2.0` Vanilla）
+- **总结论**：**`PASS`**（总墙钟 `1m54s`，0 崩溃、0 异常）；
 - **零作弊点亮独立原生操作码**：`53` 项；
-- **跨系统排列组合链路**：`79/79 PASS`（`0 FAIL`）；
+- **跨系统排列组合链路**：`77/77 PASS`（`0 FAIL`）；
 - **四层 Oracle 断言**：`43/43 PASS`（`0 FAIL`）；
 - **双场景真实推演数据**：
-  - `1936 GER`（90 天，`1936-01-01 -> 1936-04-01`）：纯模拟耗时 `40.54s`（`2.22 天/秒`），完成 `+2` 项国策，工厂 `63 -> 66`，`PP 2.3 -> 97.9`，处理 4 个真实事件/弹窗；
-  - `1936 ITA` 战时（60 天，`1936-01-01 -> 1936-03-02`）：纯模拟耗时 `27.77s`（`2.16 天/秒`），开局发起真实边境进攻与占领法案切换，工厂 `41 -> 42`，`PP 2.2 -> 71.0`，处理 5 个真实事件/弹窗。
+  - `1936 GER`（90 天，`1936-01-01 -> 1936-04-01`）：纯模拟耗时 `29.41s`（**`3.06 天/秒`**），完成 `+2` 项国策，工厂 `63 -> 66`，`PP 2.3 -> 97.9`，处理 4 个真实事件/弹窗；
+  - `1936 ITA` 战时（60 天，`1936-01-01 -> 1936-03-02`）：纯模拟耗时 `18.97s`（**`3.16 天/秒`**），开局发起真实边境进攻，工厂 `41 -> 41`，`PP 2.2 -> 71.0`，处理 3 个真实事件/弹窗。

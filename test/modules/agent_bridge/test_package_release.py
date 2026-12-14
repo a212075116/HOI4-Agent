@@ -32,7 +32,7 @@ class TestPackageRelease(unittest.TestCase):
         repo = td / "repo"
         hdr = repo / "src" / "plugin" / "adapter" / "agent_version.h"
         hdr.parent.mkdir(parents=True, exist_ok=True)
-        hdr.write_text('#define AGENT_VERSION_1201 "' + ("a" * 64) + '"\n', encoding="ascii")
+        hdr.write_text('#define AGENT_VERSION_1202 "' + ("a" * 64) + '"\n', encoding="ascii")
         mh = repo / "src" / "plugin" / "SDK_RVA" / "minihook" / "LICENSE.txt"
         mh.parent.mkdir(parents=True, exist_ok=True)
         mh.write_text("MinHook BSD-2-Clause License\n", encoding="utf-8")
@@ -75,7 +75,7 @@ class TestPackageRelease(unittest.TestCase):
             self.assertIn("build/Release/version.dll", sums_txt)
             self.assertIn("build/Release/hoi4mcpagent.dll", sums_txt)
             notes_txt = notes.read_text(encoding="utf-8")
-            self.assertIn("HOI4 1.20.1.0", notes_txt)
+            self.assertIn("HOI4 1.20.2.0", notes_txt)
             self.assertIn("a" * 64, notes_txt)
             self.assertIn("Windows Defender", notes_txt)
 

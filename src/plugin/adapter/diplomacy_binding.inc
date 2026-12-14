@@ -34,7 +34,7 @@ int MilitaryAccessRequest1201(unsigned targetId);
 int MilitaryAccessConfirmed1201(unsigned targetId);
 void Diplomacy1201ExtraTargetJson(FILE* file, const ResearchView& own, unsigned targetId);
 bool DiplomacyStopBindings() {
-    if(AgentVersion1201(g_sha.c_str()))return MarketAid1201Ready();
+    if(AgentVersion120x(g_sha.c_str()))return MarketAid1201Ready();
     const BYTE key[]={0x81,0xf9,0xd7,0x2c,0,0};const BYTE mode[]={0x45,0x84,0xe4,0x74,0x0c,0xc6,0x43,0x71,0};
     const BYTE* k=FileAt(0x12f0a9d,sizeof(key));const BYTE* m=FileAt(0x12f0ddf,sizeof(mode));
     return DiplomacyBindings()&&k&&m&&!memcmp(k,key,sizeof(key))&&!memcmp(m,mode,sizeof(mode))&&
@@ -125,7 +125,8 @@ void DiplomacyJson(FILE* file,const ResearchView& own) {
             if(!row.id||row.id==own.country||!exists)continue;if(!TradeTag(own,row.id,row.tag)){valid=false;break;}rows.push_back(row);}
         if(!valid){fprintf(file,"{\"available\":false,\"reason\":\"COUNTRY_CATALOG_INCONSISTENT\"}");return;}
         fprintf(file,"{\"available\":true,\"catalog_complete\":true,\"capability_catalog_version\":1,\"supported_actions\":[\"diplomacy.justification_options\",\"diplomacy.justify_state\"");
-        if(DeclarationBindings())fprintf(file,",\"diplomacy.declaration_options\",\"diplomacy.declare_war\"");
+        if(DeclarationBindings())fprintf(file,",\"diplomacy.declaration_options\",\"diplomacy.declare_war\"");
+
         if(WarCancelBindings())fprintf(file,",\"diplomacy.cancel_justification\"");
         if(WorldDiplomacyBindings())fprintf(file,",\"diplomacy.call_ally\"");
         if(MarketAid1201Ready()) {
@@ -161,7 +162,7 @@ void DiplomacyJson(FILE* file,const ResearchView& own) {
     fprintf(file,"],\"military_access\":");MilitaryAccessJson(file,own,rows);fprintf(file,",\"war_justification\":");WarJustificationCatalog(file);fprintf(file,",\"declaration\":");DeclarationCatalog(file);fprintf(file,"}");
 }
 int DiplomacyChange(unsigned target,bool start) {
-    if(AgentVersion1201(g_sha.c_str()))return DiplomacyChange1201(target,start);
+    if(AgentVersion120x(g_sha.c_str()))return DiplomacyChange1201(target,start);
     if(!start&&!DiplomacyStopBindings())return 0;
     ResearchView own;std::vector<DiplomacyRow> rows;if(!target||!NativeAdapter_TimeCanControl()||!ResearchCurrent(own)||!DiplomacyRows(own,rows,true))return 0;
     auto row=std::find_if(rows.begin(),rows.end(),[&](const DiplomacyRow& v){return v.id==target;});if(row==rows.end()||!(start?row->canStart:row->canStop))return 0;
@@ -172,6 +173,6 @@ int DiplomacyChange(unsigned target,bool start) {
 }
 int DiplomacyImprove(unsigned target){return DiplomacyChange(target,true);}
 int DiplomacyStop(unsigned target){return DiplomacyChange(target,false);}
-int DiplomacyChanged(unsigned target,bool start) {if(AgentVersion1201(g_sha.c_str()))return DiplomacyChanged1201(target,start);ResearchView own;bool active=false;return target==g_diplomacySentTarget&&start==g_diplomacySentStart&&DiplomacyBindings()&&ResearchCurrent(own)&&DiplomacyActive(own,target,active)?(active==start?1:0):-1;}
+int DiplomacyChanged(unsigned target,bool start) {if(AgentVersion120x(g_sha.c_str()))return DiplomacyChanged1201(target,start);ResearchView own;bool active=false;return target==g_diplomacySentTarget&&start==g_diplomacySentStart&&DiplomacyBindings()&&ResearchCurrent(own)&&DiplomacyActive(own,target,active)?(active==start?1:0):-1;}
 int DiplomacyImproved(unsigned target){return DiplomacyChanged(target,true);}
 int DiplomacyStopped(unsigned target){return DiplomacyChanged(target,false);}

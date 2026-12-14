@@ -1,4 +1,4 @@
-"""Suite 1: Cheat-Assisted Full-Capability Live Audit for HOI4-Agent-Bridge (1.20.1.0).
+"""Suite 1: Cheat-Assisted Full-Capability Live Audit for HOI4-Agent-Bridge (1.20.2.0 / 1.20.1.0).
 
 Strictly internal QA harness running ONLY on isolated `test/reports/` hosts with
 `HOI4_AGENT_TEST_FASTSIM=1` and `HOI4_AGENT_TEST_FIXTURE_CONSOLE=1`. Never alters
@@ -30,7 +30,7 @@ import mcp_macros
 from observe import observe
 import op_registry
 import state_digest
-from test_fixture_client import IsolatedTestHost
+from test_fixture_client import IsolatedTestHost, detect_hoi4_version
 import theater_map
 
 LAR_DLC_OPCODES = frozenset({
@@ -71,8 +71,9 @@ class _AuditDryRunRuntime:
 class AuditLedger:
     """Tracks exact live verification status of every capability without faking passes."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, game_version: str | None = None) -> None:
         self.started_utc = datetime.now(timezone.utc).isoformat()
+        self.game_version = game_version or detect_hoi4_version()
         self.dlc_info: dict = {}
         self.opcodes: dict[str, dict] = {
             name: {
@@ -129,6 +130,7 @@ class AuditLedger:
         return {
             "started_utc": self.started_utc,
             "finished_utc": datetime.now(timezone.utc).isoformat(),
+            "game_version": self.game_version,
             "dlc_info": self.dlc_info,
             "opcodes_total": len(self.opcodes),
             "opcodes_by_status": counts,
@@ -146,7 +148,7 @@ class AuditLedger:
             "# HOI4-Agent-Bridge 全功能实机摸底测试报告（Suite 1）",
             "",
             f"- **测试时间 (UTC)**：{s['started_utc']} -> {s['finished_utc']}",
-            "- **目标版本**：HOI4 `1.20.1.0`（隔离测试局 + 纯逻辑极速泵 + 内部测试场景速构通道）",
+            f"- **目标版本**：HOI4 `{self.game_version}`（隔离测试局 + 纯逻辑极速泵 + 内部测试场景速构通道）",
             f"- **实测隔离主机 DLC 位掩码**：`0x{int(dlc_bits):x}` (`{self.dlc_info}`)",
             f"- **150 项命名操作码汇总**：`PASS={cnt.get('PASS', 0)}` | `DLC_NOT_ACTIVE={cnt.get('DLC_NOT_ACTIVE', 0)}` | `FAIL={cnt.get('FAIL', 0)}` | `BLOCKED_BY_SCENARIO={cnt.get('BLOCKED_BY_SCENARIO', 0)}` | `NOT_TESTED={cnt.get('NOT_TESTED', 0)}`",
             f"- **25 项纯运行时计算器 + all_summary**：`{s['calculators_passed']}`",
@@ -833,8 +835,8 @@ def audit_stage_ger(ledger: AuditLedger, game_dir: Path | None) -> None:
         tmpls = (mil.get("training") or {}).get("templates") or []
         if units and len(tmpls) >= 2:
             u_ch = units[-1]
-            u_tname = str(u_ch.get("template") or "")
-            alt_t = next((t for t in tmpls if str(t.get("name") or "") != u_tname), None)
+            u_tid = str(((u_ch.get("logistics") or {}).get("equipment") or {}).get("template_id") or "")
+            alt_t = next((t for t in tmpls if str(t.get("id") or "") != u_tid), None)
             if alt_t is None:
                 alt_t = tmpls[1]
             _call_op(ledger, stage, host, pid, "military.unit_change_template", 0, int(alt_t["index"]), unit=u_ch["id"])

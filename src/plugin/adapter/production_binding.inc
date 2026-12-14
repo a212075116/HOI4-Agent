@@ -39,7 +39,7 @@ bool ProductionLine(const ConstructionView& view,unsigned index,uintptr_t& line)
 }
 bool ProductionName(uintptr_t variant,std::string& name) {
     NativeString text={};if(!ResearchObject(variant,g_production.variant)||!Read((void*)(variant+0x28),&text,sizeof(text))||text.size>240||text.cap<text.size)return false;
-    if(!text.size){uintptr_t type=0;if(!Ptr((void*)(variant+0x3f0),type)||!Read((void*)(type+0x18),&text,sizeof(text))||text.size>240||text.cap<text.size)return false;}
+    if(!text.size){uintptr_t type=0;if(!Ptr((void*)(variant+EQ_OFF(0x3f0)),type)||!Read((void*)(type+0x18),&text,sizeof(text))||text.size>240||text.cap<text.size)return false;}
     name.resize(text.size);return !text.size||Read(NativeString_Data(&text),name.data(),text.size);
 }
 bool ProductionCreateBindings();
@@ -48,20 +48,20 @@ bool ProductionTypeChainSafe(uintptr_t type) {
     std::set<uintptr_t> seen;
     for(unsigned depth=0;depth<64;++depth) {
         uintptr_t parent=0;uint64_t base=0,extra=0;
-        if(!type || !seen.insert(type).second || !ResearchObject(type,table) || !Ptr((void*)(type+0x538),parent) || !parent ||
-           !Read((void*)(type+0x5a0),&base,8) || !Read((void*)(type+0x5a8),&extra,8))return false;
+        if(!type || !seen.insert(type).second || !ResearchObject(type,table) || !Ptr((void*)(type+EQ_OFF(0x538)),parent) || !parent ||
+           !Read((void*)(type+EQ_OFF(0x5a0)),&base,8) || !Read((void*)(type+EQ_OFF(0x5a8)),&extra,8))return false;
         if(parent==type)return true;type=parent;
     }return false;
 }
 bool ProductionNewVariantSupported(uintptr_t variant,bool& supported) {
     supported=false;uintptr_t type=0;unsigned char buildable=0;
-    if(!ResearchObject(variant,g_production.variant) || !Ptr((void*)(variant+0x3f0),type) || !ProductionTypeChainSafe(type) || !Read((void*)(type+0x445),&buildable,1) || buildable>1)return false;
+    if(!ResearchObject(variant,g_production.variant) || !Ptr((void*)(variant+EQ_OFF(0x3f0)),type) || !ProductionTypeChainSafe(type) || !Read((void*)(type+EQ_OFF(0x445)),&buildable,1) || buildable>1)return false;
     unsigned char a=((unsigned char (__fastcall*)(void*))(g_base+A1194(0xcf4fe0)))((void*)type);
     unsigned char b=((unsigned char (__fastcall*)(void*))(g_base+A1194(0xcf4e10)))((void*)type);
     unsigned char blocked=((unsigned char (__fastcall*)(void*))(g_base+A1194(0xcf5620)))((void*)type);
     if(a>1 || b>1 || blocked>1)return false;supported=(a||b)&&buildable&&!blocked;return true;
 }
-bool ProductionMilitaryVariant(uintptr_t variant){uintptr_t type=0;if(!Ptr((void*)(variant+0x3f0),type)||!type)return false;
+bool ProductionMilitaryVariant(uintptr_t variant){uintptr_t type=0;if(!Ptr((void*)(variant+EQ_OFF(0x3f0)),type)||!type)return false;
     if(AgentVersionNew(g_sha.c_str())){bool supported=false;return ProductionNewVariantSupported(variant,supported)&&supported;}
     return ((unsigned char (__fastcall*)(void*))(g_base+0xc97600))((void*)type)||((unsigned char (__fastcall*)(void*))(g_base+0xc97430))((void*)type);
 }
@@ -162,7 +162,7 @@ bool ProductionNewChoicesSignature(const ConstructionView& view,uint64_t& hash) 
     hash=1469598103934665603ull;hash=(hash^count)*1099511628211ull;std::set<uint64_t> ids;std::set<uintptr_t> items;
     for(unsigned i=0;i<count;++i) {uintptr_t item=0,type=0;uint64_t id=0;
         if(!Ptr((void*)(data+i*8),item)||!items.insert(item).second||!ResearchObject(item,g_production.variant)||!Read((void*)(item+8),&id,8)||!id||
-           !ids.insert(id).second||!Ptr((void*)(item+0x3f0),type)||!type)return false;
+           !ids.insert(id).second||!Ptr((void*)(item+EQ_OFF(0x3f0)),type)||!type)return false;
         hash=(hash^id^(uint64_t)i^(uint64_t)type)*1099511628211ull;
     }return true;
 }

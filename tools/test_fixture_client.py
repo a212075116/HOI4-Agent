@@ -6,9 +6,11 @@ MCP gameplay (`mcp_server.py`) or deployed to real user HOI4 installations.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import time
 import uuid
@@ -66,8 +68,37 @@ def _resolve_game_dir(game_dir: Path | str | None = None) -> Path:
     return ROOT.parent.resolve()
 
 
+def detect_hoi4_version(game_dir: Path | str | None = None) -> str:
+    """Detect the installed HOI4 build version label from hoi4.exe SHA-256."""
+    exe = _resolve_game_dir(game_dir) / "hoi4.exe"
+    if not exe.is_file():
+        return "1.20.2.0"
+    try:
+        h = hashlib.sha256()
+        with exe.open("rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        digest = h.hexdigest().lower()
+    except OSError:
+        return "1.20.2.0"
+    known = {
+        "AGENT_VERSION_1202": "1.20.2.0",
+        "AGENT_VERSION_1201": "1.20.1.0",
+        "AGENT_VERSION_1194": "1.19.4.2",
+        "AGENT_VERSION_OLD": "1.19.3",
+    }
+    hdr = ROOT / "src" / "plugin" / "adapter" / "agent_version.h"
+    if hdr.is_file():
+        txt = hdr.read_text(encoding="ascii", errors="ignore")
+        for macro, ver in known.items():
+            m = re.search(rf'#define\s+{macro}\s+"([0-9a-fA-F]{{64}})"', txt)
+            if m and m.group(1).lower() == digest:
+                return ver
+    return f"unknown({digest[:12]})"
+
+
 class IsolatedTestHost:
-    """Context-managed isolated HOI4 1.20.1.0 test process under `test/reports/`."""
+    """Context-managed isolated HOI4 1.20.x test process under `test/reports/`."""
 
     def __init__(
         self,

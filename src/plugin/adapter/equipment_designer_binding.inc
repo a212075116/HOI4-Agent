@@ -30,22 +30,57 @@ static const char* const kEqDesignerStatNames[78] = {
     "acclimatization_cold_climate_gain_factor", "night_penalty", "build_cost_ic"
 };
 
+static const char* const kEqDesignerStatNames1202[79] = {
+    "default_morale", "defense", "breakthrough", "hardness", "soft_attack", "hard_attack",
+    "recon", "entrenchment", "initiative", "casualty_trickleback", "supply_consumption_factor",
+    "supply_consumption", "suppression", "suppression_factor", "experience_loss_factor",
+    "equipment_capture_factor", "fuel_capacity", "recovery", "additional_collateral_damage",
+    "surface_detection", "sub_detection", "surface_visibility", "sub_visibility",
+    "carrier_sub_detection", "carrier_surface_detection", "lg_attack", "lg_armor_piercing",
+    "hg_attack", "hg_armor_piercing", "torpedo_attack", "sub_attack", "anti_air_attack",
+    "amphibious_defense", "naval_speed", "naval_range", "mines_planting", "mines_sweeping",
+    "naval_light_gun_hit_chance_factor", "naval_heavy_gun_hit_chance_factor",
+    "naval_torpedo_hit_chance_factor", "naval_torpedo_damage_reduction_factor",
+    "naval_torpedo_enemy_critical_chance_factor", "num_convoys_in_regions",
+    "convoy_raiding_coordination", "patrol_coordination", "search_and_destroy_coordination",
+    "air_range", "air_defence", "air_attack", "air_agility", "air_bombing", "air_superiority",
+    "naval_strike_attack", "naval_strike_targetting", "air_ground_attack", "air_visibility_factor",
+    "railway_gun_attack", "railway_gun_attack_range_index_in_define", "railway_gun_annex_ratio",
+    "railway_gun_hours_between_redistribution", "max_organisation", "max_strength",
+    "max_strength_factor", "maximum_speed", "armor_value", "ap_attack", "reliability",
+    "reliability_factor", "weight", "thrust", "fuel_consumption", "fuel_consumption_factor",
+    "strategic_attack", "carrier_size", "submarine_carrier_size",
+    "acclimatization_hot_climate_gain_factor", "acclimatization_cold_climate_gain_factor",
+    "night_penalty", "build_cost_ic"
+};
+
+static int DesignerStatCount() {
+    return AgentVersion1202(g_sha.c_str()) ? 79 : 78;
+}
+
+static const char* DesignerStatName(int sid) {
+    if (AgentVersion1202(g_sha.c_str())) {
+        return (sid >= 0 && sid < 79) ? kEqDesignerStatNames1202[sid] : nullptr;
+    }
+    return (sid >= 0 && sid < 78) ? kEqDesignerStatNames[sid] : nullptr;
+}
+
 bool EquipmentDesigner1201Ready() {
-    if (!AgentVersion1201(g_sha.c_str()) || !ProductionBindings() || !InventoryBindings()) return false;
+    if (!AgentVersion120x(g_sha.c_str()) || !ProductionBindings() || !InventoryBindings()) return false;
     DWORD vt = 0;
-    if (!ResearchType(vt, ".?AVCEquipmentDatabase@@") || vt != 0x29bab70u) return false;
-    if (!ResearchType(vt, ".?AVCEquipmentType@@") || vt != 0x29baa50u) return false;
-    if (!ResearchType(vt, ".?AVCEquipmentModule@@") || vt != 0x29baa00u) return false;
-    if (!ResearchType(vt, ".?AVCEquipmentUpgrade@@") || vt != 0x2a53338u) return false;
-    if (!ResearchType(vt, ".?AVCEquipmentVariant@@") || vt != 0x29d2e80u) return false;
-    if (!ResearchType(vt, ".?AVCCreateEquipmentVariantCommand@@") || vt != 0x2aa1f90u) return false;
+    if (!ResearchType(vt, ".?AVCEquipmentDatabase@@") || vt != A1201(0x29bab70u)) return false;
+    if (!ResearchType(vt, ".?AVCEquipmentType@@") || vt != A1201(0x29baa50u)) return false;
+    if (!ResearchType(vt, ".?AVCEquipmentModule@@") || vt != A1201(0x29baa00u)) return false;
+    if (!ResearchType(vt, ".?AVCEquipmentUpgrade@@") || vt != A1201(0x2a53338u)) return false;
+    if (!ResearchType(vt, ".?AVCEquipmentVariant@@") || vt != A1201(0x29d2e80u)) return false;
+    if (!ResearchType(vt, ".?AVCCreateEquipmentVariantCommand@@") || vt != A1201(0x2aa1f90u)) return false;
     const DWORD funcs[] = {
-        kRva1201_DesignerGetDlcMask, kRva1201_DesignerEquipTypeIsAir, kRva1201_DesignerEquipTypeIsLand, kRva1201_EquipTypeIsNaval, kRva1201_DesignerEquipTypeIsRailway, kRva1201_DesignerEquipTypeIsDesignable,
-        kRva1201_DesignerGetDefaultModule, kRva1201_DesignerIsModuleAllowed, kRva1201_DesignerGetInstallXpCost, kRva1201_DesignerGetUpgradeMaxLevel,
-        kRva1201_DesignerDraftInitFromType, kRva1201_DesignerDraftCopyFromParent, kRva1201_DesignerDraftDtor, kRva1201_DesignerDraftSetSlotModule, kRva1201_DesignerDraftSetUpgradeLevel, kRva1201_DesignerDraftSetMio,
-        kRva1201_DesignerDraftRecalculate, kRva1201_DesignerDraftValidate, kRva1201_DesignerDraftValidateAir, kRva1201_DesignerDraftCalcXpCost,
-        kRva1201_DesignerCreateVariantCmdCtor, kRva1201_DesignerCreateVariantCmdCheck, kRva1201_DesignerCreateVariantCmdDtor, kRva1201_StringAssign,
-        kRva1201_DesignerDraftCalcMioCost, kRva1201_DesignerMioRefValid, kRva1201_PdxRefResolve, kRva1201_DesignerMioSupportsType, kRva1201_OperatorNew, kRva1201_OperatorDelete
+        A1201(kRva1201_DesignerGetDlcMask), A1201(kRva1201_DesignerEquipTypeIsAir), A1201(kRva1201_DesignerEquipTypeIsLand), A1201(kRva1201_EquipTypeIsNaval), A1201(kRva1201_DesignerEquipTypeIsRailway), A1201(kRva1201_DesignerEquipTypeIsDesignable),
+        A1201(kRva1201_DesignerGetDefaultModule), A1201(kRva1201_DesignerIsModuleAllowed), A1201(kRva1201_DesignerGetInstallXpCost), A1201(kRva1201_DesignerGetUpgradeMaxLevel),
+        A1201(kRva1201_DesignerDraftInitFromType), A1201(kRva1201_DesignerDraftCopyFromParent), A1201(kRva1201_DesignerDraftDtor), A1201(kRva1201_DesignerDraftSetSlotModule), A1201(kRva1201_DesignerDraftSetUpgradeLevel), A1201(kRva1201_DesignerDraftSetMio),
+        A1201(kRva1201_DesignerDraftRecalculate), A1201(kRva1201_DesignerDraftValidate), A1201(kRva1201_DesignerDraftValidateAir), A1201(kRva1201_DesignerDraftCalcXpCost),
+        A1201(kRva1201_DesignerCreateVariantCmdCtor), A1201(kRva1201_DesignerCreateVariantCmdCheck), A1201(kRva1201_DesignerCreateVariantCmdDtor), A1201(kRva1201_StringAssign),
+        A1201(kRva1201_DesignerDraftCalcMioCost), A1201(kRva1201_DesignerMioRefValid), A1201(kRva1201_PdxRefResolve), A1201(kRva1201_DesignerMioSupportsType), A1201(kRva1201_OperatorNew), A1201(kRva1201_OperatorDelete)
     };
     for (DWORD fn : funcs) {
         if (!TimeCode(fn, 16)) return false;
@@ -66,7 +101,7 @@ static bool DesignerTokenToStr(uint32_t tok, std::string& out) {
     out.clear();
     int32_t maxTok = 0;
     uintptr_t arr = 0;
-    if (!Read(g_base + kRva1201_GlobalTokenTableMax, &maxTok, 4) || !Ptr(g_base + kRva1201_GlobalTokenTablePtr, arr) || !arr) return false;
+    if (!Read(g_base + A1201(kRva1201_GlobalTokenTableMax), &maxTok, 4) || !Ptr(g_base + A1201(kRva1201_GlobalTokenTablePtr), arr) || !arr) return false;
     int32_t signedTok = (int32_t)tok;
     if (signedTok < 0 || signedTok > maxTok) return false;
     return DesignerReadCString(arr + (size_t)signedTok * 0x20u, out);
@@ -85,7 +120,7 @@ static bool DesignerReadStatsArray(uintptr_t arrayHeaderAddr, std::vector<std::p
         int64_t val = 0;
         if (!Read((void*)(data + (size_t)i * 16), &sid, 4) ||
             !Read((void*)(data + (size_t)i * 16 + 8), &val, 8)) continue;
-        if (sid >= 0 && sid < 78 && val != 0) out.push_back({ sid, val });
+        if (sid >= 0 && sid < DesignerStatCount() && val != 0) out.push_back({ sid, val });
     }
     return true;
 }
@@ -118,10 +153,13 @@ static void DesignerEmitFixed(FILE* f, int64_t raw100k) {
 
 static void DesignerEmitStatsMap(FILE* f, const std::vector<std::pair<int, int64_t>>& stats) {
     fprintf(f, "{");
+    bool first = true;
     for (size_t i = 0; i < stats.size(); ++i) {
         int sid = stats[i].first;
-        if (sid < 0 || sid >= 78) continue;
-        fprintf(f, "%s\"%s\":", i ? "," : "", kEqDesignerStatNames[sid]);
+        const char* sname = DesignerStatName(sid);
+        if (!sname) continue;
+        fprintf(f, "%s\"%s\":", first ? "" : ",", sname);
+        first = false;
         DesignerEmitFixed(f, stats[i].second);
     }
     fprintf(f, "}");
@@ -143,7 +181,7 @@ static bool DesignerCallDlcMask(uint64_t* outMask) {
     if (!outMask) return false;
     *outMask = 0;
     __try {
-        *outMask = ((uint64_t(__fastcall*)(void))(g_base + kRva1201_DesignerGetDlcMask))();
+        *outMask = ((uint64_t(__fastcall*)(void))(g_base + A1201(kRva1201_DesignerGetDlcMask)))();
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         *outMask = 0;
@@ -155,11 +193,11 @@ static bool DesignerCallTypeFlags(uintptr_t typePtr, int* isLand, int* isAir, in
     if (!typePtr || !isLand || !isAir || !isNaval || !isDesignable || !isRail) return false;
     *isLand = *isAir = *isNaval = *isDesignable = *isRail = 0;
     __try {
-        *isLand = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsLand))((void*)typePtr) ? 1 : 0;
-        *isAir = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsAir))((void*)typePtr) ? 1 : 0;
-        *isNaval = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_EquipTypeIsNaval))((void*)typePtr) ? 1 : 0;
-        *isDesignable = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsDesignable))((void*)typePtr) ? 1 : 0;
-        *isRail = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsRailway))((void*)typePtr) ? 1 : 0;
+        *isLand = ((unsigned char(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerEquipTypeIsLand)))((void*)typePtr) ? 1 : 0;
+        *isAir = ((unsigned char(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerEquipTypeIsAir)))((void*)typePtr) ? 1 : 0;
+        *isNaval = ((unsigned char(__fastcall*)(void*))(g_base + A1201(kRva1201_EquipTypeIsNaval)))((void*)typePtr) ? 1 : 0;
+        *isDesignable = ((unsigned char(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerEquipTypeIsDesignable)))((void*)typePtr) ? 1 : 0;
+        *isRail = ((unsigned char(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerEquipTypeIsRailway)))((void*)typePtr) ? 1 : 0;
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -170,7 +208,7 @@ static bool DesignerCallGetDefaultMod(uintptr_t typePtr, uintptr_t slotPtr, uint
     if (!typePtr || !slotPtr || !outMod) return false;
     *outMod = 0;
     __try {
-        *outMod = (uintptr_t)((void*(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerGetDefaultModule))((void*)typePtr, (void*)slotPtr);
+        *outMod = (uintptr_t)((void*(__fastcall*)(void*, void*))(g_base + A1201(kRva1201_DesignerGetDefaultModule)))((void*)typePtr, (void*)slotPtr);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         *outMod = 0;
@@ -181,7 +219,7 @@ static bool DesignerCallGetDefaultMod(uintptr_t typePtr, uintptr_t slotPtr, uint
 static bool DesignerCallIsModAllowed(uintptr_t typePtr, uintptr_t slotPtr, uintptr_t modPtr) {
     if (!typePtr || !slotPtr || !modPtr) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*, void*, void*))(g_base + kRva1201_DesignerIsModuleAllowed))((void*)typePtr, (void*)slotPtr, (void*)modPtr) != 0;
+        return ((unsigned char(__fastcall*)(void*, void*, void*))(g_base + A1201(kRva1201_DesignerIsModuleAllowed)))((void*)typePtr, (void*)slotPtr, (void*)modPtr) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -192,7 +230,7 @@ static bool DesignerCallGetInstallXp(uintptr_t modPtr, uintptr_t oldModOrNull, u
     *outXp = 0;
     __try {
         uint32_t cid = countryId;
-        ((int64_t*(__fastcall*)(void*, int64_t*, void*, const uint32_t*))(g_base + kRva1201_DesignerGetInstallXpCost))(
+        ((int64_t*(__fastcall*)(void*, int64_t*, void*, const uint32_t*))(g_base + A1201(kRva1201_DesignerGetInstallXpCost)))(
             (void*)modPtr, outXp, (void*)oldModOrNull, &cid);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -206,7 +244,7 @@ static bool DesignerCallUpgradeMaxLevel(uintptr_t upgPtr, uint32_t countryId, ui
     *outMax = 0;
     __try {
         uint32_t cid = countryId;
-        *outMax = ((uint8_t(__fastcall*)(void*, const uint32_t*, void*))(g_base + kRva1201_DesignerGetUpgradeMaxLevel))(
+        *outMax = ((uint8_t(__fastcall*)(void*, const uint32_t*, void*))(g_base + A1201(kRva1201_DesignerGetUpgradeMaxLevel)))(
             (void*)upgPtr, &cid, nullptr);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -218,7 +256,7 @@ static bool DesignerCallUpgradeMaxLevel(uintptr_t upgPtr, uint32_t countryId, ui
 static bool DesignerCallMioSupportsType(uintptr_t mioPtr, uintptr_t typePtr) {
     if (!mioPtr || !typePtr) return false;
     __try {
-        return ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerMioSupportsType))((void*)mioPtr, (void*)typePtr) != 0;
+        return ((unsigned char(__fastcall*)(void*, void*))(g_base + A1201(kRva1201_DesignerMioSupportsType)))((void*)mioPtr, (void*)typePtr) != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -229,8 +267,8 @@ static bool DesignerCallMioResolve(uint64_t mioRef, uintptr_t* outPtr) {
     *outPtr = 0;
     __try {
         uint64_t r = mioRef;
-        if (!((unsigned char(__fastcall*)(const uint64_t*))(g_base + kRva1201_DesignerMioRefValid))(&r)) return false;
-        *outPtr = (uintptr_t)((void*(__fastcall*)(const uint64_t*))(g_base + kRva1201_PdxRefResolve))(&r);
+        if (!((unsigned char(__fastcall*)(const uint64_t*))(g_base + A1201(kRva1201_DesignerMioRefValid)))(&r)) return false;
+        *outPtr = (uintptr_t)((void*(__fastcall*)(const uint64_t*))(g_base + A1201(kRva1201_PdxRefResolve)))(&r);
         return *outPtr != 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         *outPtr = 0;
@@ -257,7 +295,7 @@ static const char* DesignerClassifyDomain(uintptr_t typePtr, const std::string& 
     if (isAir) return "air";
     if (isNaval) return "navy";
     uint64_t tmask = 0;
-    Read((void*)(typePtr + 0x5a0u), &tmask, 8);
+    Read((void*)(typePtr + EQ_OFF(0x5a0u)), &tmask, 8);
     if ((tmask & 0x4ull) != 0) return "tank";
     if (typeKey.find("tank") != std::string::npos ||
         typeKey.find("armor") != std::string::npos ||
@@ -272,7 +310,7 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
     if (!path || !EquipmentDesigner1201Ready() || !ProductionCurrent(view)) return false;
 
     unsigned dlcBits = 0;
-    Read(g_base + kRva1201_GlobalDlcBitmask, &dlcBits, 4);
+    Read(g_base + A1201(kRva1201_GlobalDlcBitmask), &dlcBits, 4);
     uint64_t designerMask = 0;
     DesignerCallDlcMask(&designerMask);
 
@@ -293,7 +331,7 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
                 uintptr_t mp = 0;
                 unsigned char valid = 0;
                 if (!Ptr((void*)(mData + (size_t)i * 8), mp) || !mp) continue;
-                if (!ResearchObject(mp, 0x29baa00u) || !Read((void*)(mp + 0x10u), &valid, 1) || !valid) continue;
+                if (!ResearchObject(mp, A1201(0x29baa00u)) || !Read((void*)(mp + 0x10u), &valid, 1) || !valid) continue;
                 if (unlockedModSet.insert(mp).second) unlockedMods.push_back(mp);
             }
         }
@@ -328,9 +366,9 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
         for (unsigned i = 0; i < vCount; ++i) {
             uintptr_t vp = 0, tp = 0;
             uint64_t vid = 0;
-            if (!Ptr((void*)(vData + (size_t)i * 8), vp) || !vp || !ResearchObject(vp, 0x29d2e80u)) continue;
+            if (!Ptr((void*)(vData + (size_t)i * 8), vp) || !vp || !ResearchObject(vp, A1201(0x29d2e80u))) continue;
             if (!Read((void*)(vp + 8), &vid, 8) || !vid) continue;
-            if (!Ptr((void*)(vp + 0x3f0u), tp) || !tp || !ResearchObject(tp, 0x29baa50u)) continue;
+            if (!Ptr((void*)(vp + EQ_OFF(0x3f0u)), tp) || !tp || !ResearchObject(tp, A1201(0x29baa50u))) continue;
             int isLand = 0, isAir = 0, isNaval = 0, isDes = 0, isRail = 0;
             if (!DesignerCallTypeFlags(tp, &isLand, &isAir, &isNaval, &isDes, &isRail)) continue;
             std::string tKey, vName;
@@ -351,9 +389,9 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
             rec.typeKey = tKey;
             rec.domain = dom;
             rec.isDesignable = isDes;
-            Read((void*)(vp + 0x41cu), &rec.version, 1);
-            Read((void*)(vp + 0x41eu), &rec.isFrame, 1);
-            Read((void*)(vp + 0x424u), &rec.isObsolete, 1);
+            Read((void*)(vp + EQ_OFF(0x41cu)), &rec.version, 1);
+            Read((void*)(vp + EQ_OFF(0x41eu)), &rec.isFrame, 1);
+            Read((void*)(vp + EQ_OFF(0x424u)), &rec.isObsolete, 1);
             relevantVars.push_back(rec);
             auto it = baseVarByType.find(tp);
             if (it == baseVarByType.end()) {
@@ -380,15 +418,15 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
                 if (!Read((void*)(org + 8), &mid, 8) || !mid) continue;
                 std::string mk, mn;
                 OfficerReadMioNames(org, mk, mn);
-                bool unl = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_MioIsAvailable))((void*)org, nullptr) != 0 &&
-                           ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_MioIsVisible))((void*)org) != 0;
+                bool unl = ((unsigned char(__fastcall*)(void*, void*))(g_base + A1201(kRva1201_MioIsAvailable)))((void*)org, nullptr) != 0 &&
+                           ((unsigned char(__fastcall*)(void*))(g_base + A1201(kRva1201_MioIsVisible)))((void*)org) != 0;
                 mios.push_back({ org, mid, mk, mn, unl });
             }
         }
     }
 
     uint64_t nullRef = 0;
-    Read(g_base + kRva1201_GlobalNullRef, &nullRef, 8);
+    Read(g_base + A1201(kRva1201_GlobalNullRef), &nullRef, 8);
 
     FILE* f = nullptr;
     if (fopen_s(&f, path, "wb") || !f) return false;
@@ -417,7 +455,7 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
         if (catTok >= 0) DesignerTokenToStr((uint32_t)catTok, catStr);
         uintptr_t parMod = 0;
         std::string parKey;
-        if (Ptr((void*)(mp + 0x68u), parMod) && parMod && ResearchObject(parMod, 0x29baa00u)) {
+        if (Ptr((void*)(mp + 0x68u), parMod) && parMod && ResearchObject(parMod, A1201(0x29baa00u))) {
             unsigned char pv = 0;
             if (Read((void*)(parMod + 0x10u), &pv, 1) && pv) DesignerReadCString(parMod + 0x18u, parKey);
         }
@@ -525,12 +563,13 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
         const auto& baseRec = baseVarByType[tp];
         int32_t year = 0, manpower = 0;
         unsigned char isFrame = 0;
-        Read((void*)(tp + 0x438u), &year, 4);
-        Read((void*)(tp + 0x44cu), &manpower, 4);
-        Read((void*)(tp + 0x5b7u), &isFrame, 1);
+        Read((void*)(tp + EQ_OFF(0x438u)), &year, 4);
+        Read((void*)(tp + EQ_OFF(0x44cu)), &manpower, 4);
+        Read((void*)(tp + EQ_OFF(0x5b7u)), &isFrame, 1);
 
         std::vector<std::pair<int, int64_t>> baseStats;
-        for (int sid = 0; sid < 78; ++sid) {
+        const int statCount = DesignerStatCount();
+        for (int sid = 0; sid < statCount; ++sid) {
             int64_t sv = 0;
             if (Read((void*)(tp + 0x148u + (size_t)sid * 8), &sv, 8) && sv != 0) {
                 baseStats.push_back({ sid, sv });
@@ -539,8 +578,8 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
         std::vector<std::pair<std::string, int64_t>> baseRes;
         DesignerReadResourcesArray(tp + 0x40u, baseRes);
         std::vector<std::pair<int, int64_t>> modAddMult, modMulMult;
-        DesignerReadStatsArray(tp + 0x3c0u, modAddMult);
-        DesignerReadStatsArray(tp + 0x3e0u, modMulMult);
+        DesignerReadStatsArray(tp + EQ_OFF(0x3c0u), modAddMult);
+        DesignerReadStatsArray(tp + EQ_OFF(0x3e0u), modMulMult);
 
         fprintf(f, "%s{\"type_key\":", firstType ? "" : ",");
         firstType = false;
@@ -595,7 +634,7 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
                 // Inherited default module
                 uintptr_t defMod = 0;
                 std::string defKey;
-                if (DesignerCallGetDefaultMod(tp, sp, &defMod) && defMod && ResearchObject(defMod, 0x29baa00u)) {
+                if (DesignerCallGetDefaultMod(tp, sp, &defMod) && defMod && ResearchObject(defMod, A1201(0x29baa00u))) {
                     unsigned char dv = 0;
                     if (Read((void*)(defMod + 0x10u), &dv, 1) && dv) DesignerReadCString(defMod + 0x18u, defKey);
                 }
@@ -639,7 +678,7 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
             bool firstU = true;
             for (unsigned j = 0; j < uCnt; ++j) {
                 uintptr_t up = 0;
-                if (!Ptr((void*)(uData + (size_t)j * 8), up) || !up || !ResearchObject(up, 0x2a53338u)) continue;
+                if (!Ptr((void*)(uData + (size_t)j * 8), up) || !up || !ResearchObject(up, A1201(0x2a53338u))) continue;
                 std::string uKey;
                 if (!DesignerReadCString(up + 0x18u, uKey) || uKey.empty()) continue;
                 uint8_t maxLv = 0;
@@ -687,19 +726,20 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
         int64_t icRaw = 0;
         int32_t mp = 0;
         uint64_t mioRef = nullRef;
-        Read((void*)(v.ptr + 0x3d0u), &icRaw, 8);
-        Read((void*)(v.ptr + 0x420u), &mp, 4);
-        Read((void*)(v.ptr + 0x488u), &mioRef, 8);
+        Read((void*)(v.ptr + EQ_OFF(0x3d0u)), &icRaw, 8);
+        Read((void*)(v.ptr + EQ_OFF(0x420u)), &mp, 4);
+        Read((void*)(v.ptr + EQ_OFF(0x488u)), &mioRef, 8);
 
         std::vector<std::pair<int, int64_t>> vStats;
-        for (int sid = 0; sid < 78; ++sid) {
+        const int vStatCount = DesignerStatCount();
+        for (int sid = 0; sid < vStatCount; ++sid) {
             int64_t sv = 0;
             if (Read((void*)(v.ptr + 0x100u + (size_t)sid * 8), &sv, 8) && sv != 0) {
                 vStats.push_back({ sid, sv });
             }
         }
         std::vector<std::pair<std::string, int64_t>> vRes;
-        DesignerReadResourcesArray(v.ptr + 0x3d8u, vRes);
+        DesignerReadResourcesArray(v.ptr + EQ_OFF(0x3d8u), vRes);
 
         fprintf(f, "%s{\"id\":\"%016llx\",\"equipment_index\":%u,\"name\":", firstVar ? "" : ",", (unsigned long long)v.id, v.index);
         firstVar = false;
@@ -727,7 +767,7 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
                 if (!Read((void*)(vmData + (size_t)j * 16), &st, 4) ||
                     !Ptr((void*)(vmData + (size_t)j * 16 + 8), mptr) || !mptr) continue;
                 unsigned char mv = 0;
-                if (!ResearchObject(mptr, 0x29baa00u) || !Read((void*)(mptr + 0x10u), &mv, 1) || !mv) continue;
+                if (!ResearchObject(mptr, A1201(0x29baa00u)) || !Read((void*)(mptr + 0x10u), &mv, 1) || !mv) continue;
                 std::string sk, mk;
                 if (!DesignerTokenToStr(st, sk) || sk.empty() || !DesignerReadCString(mptr + 0x18u, mk) || mk.empty()) continue;
                 if (!fm) fprintf(f, ",");
@@ -750,7 +790,7 @@ static bool EquipmentDesignerJson(const char* path, uint64_t world, uint64_t rev
                 if (!Ptr((void*)(vuData + (size_t)j * 16), uptr) || !uptr ||
                     !Read((void*)(vuData + (size_t)j * 16 + 8), &lv, 1) || lv == 0) continue;
                 std::string uk;
-                if (!ResearchObject(uptr, 0x2a53338u) || !DesignerReadCString(uptr + 0x18u, uk) || uk.empty()) continue;
+                if (!ResearchObject(uptr, A1201(0x2a53338u)) || !DesignerReadCString(uptr + 0x18u, uk) || uk.empty()) continue;
                 if (!fu) fprintf(f, ",");
                 fu = false;
                 ResearchJsonString(f, uk);
@@ -786,7 +826,7 @@ struct DesignerExecResult {
     int64_t availXpRaw = 0;
     int64_t buildCostIcRaw = 0;
     int32_t manpower = 0;
-    int64_t stats[78]{};
+    int64_t stats[79]{};
 };
 
 static void DesignerSetReason(DesignerExecResult* out, const char* msg) {
@@ -816,68 +856,70 @@ static int DesignerBuildDraftAndSubmitPod(
     memset(out, 0, sizeof(*out));
     DesignerSetReason(out, "SEH_EXCEPTION");
 
-    alignas(16) unsigned char draftBuf[0x4b8];
+    alignas(16) unsigned char draftBuf[0x500];
+    const unsigned eqShift = AgentEqStatShift(g_sha.c_str());
+    const size_t statBytes = (size_t)DesignerStatCount() * sizeof(int64_t);
     int draftConstructed = 0;
     void* cmd = nullptr;
 
     __try {
         // 1. Construct draft via deep-copy Clone (if parent) or fresh Ctor (if type-only)
         if (parentVariantOrNull) {
-            ((void*(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerDraftCopyFromParent))((void*)parentVariantOrNull, draftBuf);
+            ((void*(__fastcall*)(void*, void*))(g_base + A1201(kRva1201_DesignerDraftCopyFromParent)))((void*)parentVariantOrNull, draftBuf);
         } else {
             uint32_t cid = countryId;
-            ((void*(__fastcall*)(void*, void*, const uint32_t*))(g_base + kRva1201_DesignerDraftInitFromType))(draftBuf, (void*)typePtr, &cid);
+            ((void*(__fastcall*)(void*, void*, const uint32_t*))(g_base + A1201(kRva1201_DesignerDraftInitFromType)))(draftBuf, (void*)typePtr, &cid);
         }
         draftConstructed = 1;
 
         // 2. Apply requested module slot edits
         for (unsigned i = 0; i < modCount; ++i) {
-            ((unsigned char(__fastcall*)(void*, uint32_t, void*))(g_base + kRva1201_DesignerDraftSetSlotModule))(
+            ((unsigned char(__fastcall*)(void*, uint32_t, void*))(g_base + A1201(kRva1201_DesignerDraftSetSlotModule)))(
                 draftBuf, modOps[i].slotToken, (void*)modOps[i].modPtr);
         }
 
         // 3. Apply requested upgrade levels
         uint32_t cid = countryId;
         for (unsigned i = 0; i < upgCount; ++i) {
-            if (!((unsigned char(__fastcall*)(void*, const uint32_t*, void*, uint8_t))(g_base + kRva1201_DesignerDraftSetUpgradeLevel))(
+            if (!((unsigned char(__fastcall*)(void*, const uint32_t*, void*, uint8_t))(g_base + A1201(kRva1201_DesignerDraftSetUpgradeLevel)))(
                     draftBuf + 0x68u, &cid, (void*)upgOps[i].upgPtr, upgOps[i].level)) {
                 DesignerSetReason(out, "UPGRADE_NOT_ON_TYPE");
-                ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
+                ((void(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerDraftDtor)))(draftBuf);
                 return 0;
             }
         }
 
         // 4. Optional MIO assignment
         if (setMio) {
-            ((void(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerDraftSetMio))(draftBuf, (void*)mioPtrOrNull);
+            ((void(__fastcall*)(void*, void*))(g_base + A1201(kRva1201_DesignerDraftSetMio)))(draftBuf, (void*)mioPtrOrNull);
         }
 
         // 5. Native full recalculation (stats, IC, resources, MIO bonus)
-        ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftRecalculate))(draftBuf);
+        ((void(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerDraftRecalculate)))(draftBuf);
 
         // Snapshot exact native stats & IC
-        memcpy(out->stats, draftBuf + 0x100u, sizeof(out->stats));
-        memcpy(&out->buildCostIcRaw, draftBuf + 0x3d0u, sizeof(int64_t));
-        memcpy(&out->manpower, draftBuf + 0x420u, sizeof(int32_t));
+        memcpy(out->stats, draftBuf + 0x100u, statBytes);
+        memcpy(&out->buildCostIcRaw, draftBuf + 0x3d0u + eqShift, sizeof(int64_t));
+        memcpy(&out->manpower, draftBuf + 0x420u + eqShift, sizeof(int32_t));
 
         // 6. Native validation: required slots, slot compatibility, module_count_limit
-        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerDraftValidate))(draftBuf, nullptr)) {
+        if (!((unsigned char(__fastcall*)(void*, void*))(g_base + A1201(kRva1201_DesignerDraftValidate)))(draftBuf, nullptr)) {
             DesignerSetReason(out, "INVALID_MODULES_OR_MISSING_REQUIRED_SLOT");
-            ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
+            ((void(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerDraftDtor)))(draftBuf);
             return 0;
         }
 
         // 7. Native airframe thrust >= weight validation
-        int isAir = ((unsigned char(__fastcall*)(void*))(g_base + kRva1201_DesignerEquipTypeIsAir))((void*)typePtr) ? 1 : 0;
-        if (isAir && !((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerDraftValidateAir))(draftBuf, nullptr)) {
+        int isAir = ((unsigned char(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerEquipTypeIsAir)))((void*)typePtr) ? 1 : 0;
+        if (isAir && !((unsigned char(__fastcall*)(void*, void*))(g_base + A1201(kRva1201_DesignerDraftValidateAir)))(draftBuf, nullptr)) {
             DesignerSetReason(out, "INSUFFICIENT_THRUST_FOR_WEIGHT");
-            ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
+            ((void(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerDraftDtor)))(draftBuf);
             return 0;
         }
 
         // 8. Exact native XP cost & availability check
         int64_t xpCost = 0;
-        ((int64_t*(__fastcall*)(void*, int64_t*, void*, void*, void*))(g_base + kRva1201_DesignerDraftCalcXpCost))(
+        ((int64_t*(__fastcall*)(void*, int64_t*, void*, void*, void*))(g_base + A1201(kRva1201_DesignerDraftCalcXpCost)))(
             draftBuf, &xpCost, (void*)parentVariantOrNull, draftBuf, nullptr);
         if (xpCost < 0) xpCost = 0;
         out->xpCostRaw = xpCost;
@@ -885,52 +927,52 @@ static int DesignerBuildDraftAndSubmitPod(
         uintptr_t xpObj = 0, famType = 0;
         int64_t availXp = 0;
         if (Ptr((void*)(countryPtr + 0x1588u), xpObj) && xpObj &&
-            Ptr((void*)(typePtr + 0x548u), famType) && famType) {
-            ((int64_t*(__fastcall*)(void*, int64_t*, void*))(g_base + kRva1201_DesignerDraftCalcMioCost))(
+            Ptr((void*)(typePtr + 0x548u + eqShift), famType) && famType) {
+            ((int64_t*(__fastcall*)(void*, int64_t*, void*))(g_base + A1201(kRva1201_DesignerDraftCalcMioCost)))(
                 (void*)xpObj, &availXp, (void*)famType);
         }
         out->availXpRaw = availXp;
 
         if (availXp < xpCost) {
             DesignerSetReason(out, "INSUFFICIENT_XP");
-            ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
+            ((void(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerDraftDtor)))(draftBuf);
             return 0;
         }
 
         // 9. Build CCreateEquipmentVariantCommand & verify Check()
-        cmd = ((void*(__fastcall*)(size_t))(g_base + kRva1201_OperatorNew))(0x190u);
+        cmd = ((void*(__fastcall*)(size_t))(g_base + A1201(kRva1201_OperatorNew)))(0x190u);
         if (!cmd) {
             DesignerSetReason(out, "CMD_ALLOC_FAILED");
-            ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
+            ((void(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerDraftDtor)))(draftBuf);
             return 0;
         }
         NativeString emptySso = {};
         emptySso.size = 0;
         emptySso.cap = 15;
-        ((void*(__fastcall*)(void*, void*, void*, int64_t, void*, unsigned char, unsigned char))(g_base + kRva1201_DesignerCreateVariantCmdCtor))(
+        ((void*(__fastcall*)(void*, void*, void*, int64_t, void*, unsigned char, unsigned char))(g_base + A1201(kRva1201_DesignerCreateVariantCmdCtor)))(
             cmd, draftBuf, (void*)parentVariantOrNull, xpCost, &emptySso, 1, replaceLines ? 1 : 0);
 
         if (nameStr && nameLen > 0) {
-            ((void*(__fastcall*)(void*, const char*, size_t))(g_base + kRva1201_StringAssign))(
+            ((void*(__fastcall*)(void*, const char*, size_t))(g_base + A1201(kRva1201_StringAssign)))(
                 (char*)cmd + 0x40u, nameStr, nameLen);
         }
         *((unsigned char*)cmd + 0x159u) = markObsolete ? 1 : 0;
         *((unsigned char*)cmd + 0x15au) = 1; // m_bOverrideCreator = 1
 
         // Destroy temporary draft now that command owns copies
-        ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf);
+        ((void(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerDraftDtor)))(draftBuf);
         draftConstructed = 0;
 
-        unsigned char checkOk = ((unsigned char(__fastcall*)(void*, void*))(g_base + kRva1201_DesignerCreateVariantCmdCheck))(cmd, nullptr);
+        unsigned char checkOk = ((unsigned char(__fastcall*)(void*, void*))(g_base + A1201(kRva1201_DesignerCreateVariantCmdCheck)))(cmd, nullptr);
         if (!checkOk) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + A1201(kRva1201_DesignerCreateVariantCmdDtor)))(cmd, 1);
             cmd = nullptr;
             DesignerSetReason(out, "NATIVE_CHECK_FAILED");
             return 0;
         }
 
         if (previewOnly) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + A1201(kRva1201_DesignerCreateVariantCmdDtor)))(cmd, 1);
             cmd = nullptr;
             out->ok = 1;
             out->queued = 0;
@@ -940,14 +982,14 @@ static int DesignerBuildDraftAndSubmitPod(
 
         uintptr_t app = 0;
         if (!Ptr(g_base + NativeAdapter_Symbol(NSY_APP), app) || !app) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + A1201(kRva1201_DesignerCreateVariantCmdDtor)))(cmd, 1);
             cmd = nullptr;
             DesignerSetReason(out, "APP_UNAVAILABLE");
             return 0;
         }
         void* client = ((void*(__fastcall*)(void*))(*(void***)app)[17])((void*)app);
         if (!client) {
-            ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1);
+            ((void(__fastcall*)(void*, uint32_t))(g_base + A1201(kRva1201_DesignerCreateVariantCmdDtor)))(cmd, 1);
             cmd = nullptr;
             DesignerSetReason(out, "CLIENT_UNAVAILABLE");
             return 0;
@@ -963,10 +1005,10 @@ static int DesignerBuildDraftAndSubmitPod(
         return 1;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         if (draftConstructed) {
-            __try { ((void(__fastcall*)(void*))(g_base + kRva1201_DesignerDraftDtor))(draftBuf); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            __try { ((void(__fastcall*)(void*))(g_base + A1201(kRva1201_DesignerDraftDtor)))(draftBuf); } __except (EXCEPTION_EXECUTE_HANDLER) {}
         }
         if (cmd) {
-            __try { ((void(__fastcall*)(void*, uint32_t))(g_base + kRva1201_DesignerCreateVariantCmdDtor))(cmd, 1); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            __try { ((void(__fastcall*)(void*, uint32_t))(g_base + A1201(kRva1201_DesignerCreateVariantCmdDtor)))(cmd, 1); } __except (EXCEPTION_EXECUTE_HANDLER) {}
         }
         out->ok = 0;
         out->queued = 0;
@@ -992,9 +1034,12 @@ static bool DesignerWriteResultJson(const char* outPath, const DesignerExecResul
     DesignerEmitFixed(f, r.buildCostIcRaw);
     fprintf(f, ",\"manpower\":%d,\"stats\":{", r.manpower);
     bool fs = true;
-    for (int sid = 0; sid < 78; ++sid) {
+    const int statCount = DesignerStatCount();
+    for (int sid = 0; sid < statCount; ++sid) {
         if (r.stats[sid] == 0) continue;
-        fprintf(f, "%s\"%s\":", fs ? "" : ",", kEqDesignerStatNames[sid]);
+        const char* sname = DesignerStatName(sid);
+        if (!sname) continue;
+        fprintf(f, "%s\"%s\":", fs ? "" : ",", sname);
         fs = false;
         DesignerEmitFixed(f, r.stats[sid]);
     }
@@ -1084,9 +1129,9 @@ static int EquipmentCreateVariantSubmit(const char* specPath, const char* result
     for (unsigned i = 0; i < vCount; ++i) {
         uintptr_t vp = 0, tp = 0;
         uint64_t vid = 0;
-        if (!Ptr((void*)(vData + (size_t)i * 8), vp) || !vp || !ResearchObject(vp, 0x29d2e80u)) continue;
+        if (!Ptr((void*)(vData + (size_t)i * 8), vp) || !vp || !ResearchObject(vp, A1201(0x29d2e80u))) continue;
         if (!Read((void*)(vp + 8), &vid, 8) || !vid) continue;
-        if (!Ptr((void*)(vp + 0x3f0u), tp) || !tp || !ResearchObject(tp, 0x29baa50u)) continue;
+        if (!Ptr((void*)(vp + EQ_OFF(0x3f0u)), tp) || !tp || !ResearchObject(tp, A1201(0x29baa50u))) continue;
         std::string tk;
         if (!DesignerReadCString(tp + 0x18u, tk)) continue;
         if (baseVariantId && vid == baseVariantId) {
@@ -1103,10 +1148,10 @@ static int EquipmentCreateVariantSubmit(const char* specPath, const char* result
             } else {
                 unsigned char obsOld = 0, obsNew = 0;
                 uint8_t verOld = 0, verNew = 0;
-                Read((void*)(parentPtr + 0x424u), &obsOld, 1);
-                Read((void*)(vp + 0x424u), &obsNew, 1);
-                Read((void*)(parentPtr + 0x41cu), &verOld, 1);
-                Read((void*)(vp + 0x41cu), &verNew, 1);
+                Read((void*)(parentPtr + EQ_OFF(0x424u)), &obsOld, 1);
+                Read((void*)(vp + EQ_OFF(0x424u)), &obsNew, 1);
+                Read((void*)(parentPtr + EQ_OFF(0x41cu)), &verOld, 1);
+                Read((void*)(vp + EQ_OFF(0x41cu)), &verNew, 1);
                 if ((!obsNew && obsOld) || (obsNew == obsOld && verNew > verOld)) {
                     parentPtr = vp;
                 }
@@ -1136,7 +1181,7 @@ static int EquipmentCreateVariantSubmit(const char* specPath, const char* result
             for (unsigned i = 0; i < mCount; ++i) {
                 uintptr_t mp = 0; unsigned char valid = 0; std::string mk;
                 if (!Ptr((void*)(mData + (size_t)i * 8), mp) || !mp) continue;
-                if (!ResearchObject(mp, 0x29baa00u) || !Read((void*)(mp + 0x10u), &valid, 1) || !valid) continue;
+                if (!ResearchObject(mp, A1201(0x29baa00u)) || !Read((void*)(mp + 0x10u), &valid, 1) || !valid) continue;
                 if (DesignerReadCString(mp + 0x18u, mk) && !mk.empty()) unlockedByKey[mk] = mp;
             }
         }
@@ -1193,7 +1238,7 @@ static int EquipmentCreateVariantSubmit(const char* specPath, const char* result
             Read((void*)(typePtr + 0x64u), &uCnt, 4) && uCnt <= 32 && uCap >= uCnt && (!uCnt || uData)) {
             for (unsigned j = 0; j < uCnt; ++j) {
                 uintptr_t up = 0; std::string uk;
-                if (!Ptr((void*)(uData + (size_t)j * 8), up) || !up || !ResearchObject(up, 0x2a53338u)) continue;
+                if (!Ptr((void*)(uData + (size_t)j * 8), up) || !up || !ResearchObject(up, A1201(0x2a53338u))) continue;
                 if (!DesignerReadCString(up + 0x18u, uk) || uk.empty()) continue;
                 uint8_t maxLv = 0;
                 DesignerCallUpgradeMaxLevel(up, view.own.country, &maxLv);

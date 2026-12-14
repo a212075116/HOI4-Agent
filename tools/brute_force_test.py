@@ -1,4 +1,4 @@
-"""Suite 2: Non-Cheat Combinatorial Brute-Force Test for HOI4-Agent-Bridge (1.20.1.0).
+"""Suite 2: Non-Cheat Combinatorial Brute-Force Test for HOI4-Agent-Bridge (1.20.2.0 / 1.20.1.0).
 
 Strictly ZERO cheats (`fixture_console=False`) — uses ONLY legitimate bridge
 observation & action opcodes plus the isolated pure-logic Fast-Sim tick pump
@@ -38,7 +38,7 @@ from act import act
 import hoi4_calculators
 from observe import observe
 import state_digest
-from test_fixture_client import IsolatedTestHost
+from test_fixture_client import IsolatedTestHost, detect_hoi4_version
 import theater_map
 
 
@@ -189,8 +189,9 @@ class BruteForceOracle:
 class BruteForceLedger:
     """Collects combinatorial chain steps, Oracle verdicts, timings, and renders reports."""
 
-    def __init__(self, *, mods: list[str] | None = None) -> None:
+    def __init__(self, *, mods: list[str] | None = None, game_version: str | None = None) -> None:
         self.started_utc = datetime.now(timezone.utc).isoformat()
+        self.game_version = game_version or detect_hoi4_version()
         self.mods = list(mods or [])
         self.oracle = BruteForceOracle()
         self.chains: list[dict] = []
@@ -218,6 +219,7 @@ class BruteForceLedger:
         return {
             "started_utc": self.started_utc,
             "finished_utc": datetime.now(timezone.utc).isoformat(),
+            "game_version": self.game_version,
             "zero_cheat_verified": True,
             "mods": self.mods,
             "unique_ops_lit_non_cheat": len(self.ops_lit),
@@ -237,7 +239,7 @@ class BruteForceLedger:
             "",
             f"- **测试时间 (UTC)**：{s['started_utc']} -> {s['finished_utc']}",
             f"- **总体结论**：**`{s['overall_verdict']}`**（零作弊 `fixture_console=False` + 纯逻辑极速泵 `Fast-Sim`）",
-            f"- **加载 MOD**：`{s['mods'] or ['Vanilla 1.20.1.0']}`",
+            f"- **加载 MOD**：`{s['mods'] or [f'Vanilla {self.game_version}']}`",
             f"- **零作弊点亮独立原生操作码**：`{s['unique_ops_lit_non_cheat']}` 项",
             f"- **排列组合链路步骤**：`PASS={s['chain_steps_passed']}` | `FAIL={s['chain_steps_failed']}`",
             f"- **四层 Oracle 守恒/物理边界/等价性断言**：`PASS={s['oracle_checks_passed']}` | `FAIL={s['oracle_checks_failed']}`",

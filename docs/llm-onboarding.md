@@ -20,7 +20,7 @@
 | 真机部署 (`deploy_real_game.py --deploy`) | 把桥接插件安全放进游戏目录（会自动先备份原文件，不想用了随时一键恢复原样） |
 | `hoi4_attach_session(host="auto")` | 连上你自己已经打开、并且暂停好的那一局单人游戏 |
 | `AB000001.hoi4` 存档槽 | AI 专属编号存档，绝对不会覆盖你自己的正式存档或自动存档 |
-| `SHA-256` 校验 / `fail-closed` | 游戏版本核对：目前只适配正版 `1.20.1.0`，版本不对会自动锁死操作防止崩溃 |
+| `SHA-256` 校验 / `fail-closed` | 游戏版本核对：目前已适配正版 `1.20.2.0`（同时向下兼容 `1.20.1.0`），版本不对会自动锁死操作防止崩溃 |
 
 ---
 
@@ -32,17 +32,17 @@
 
 1. **系统与 Python**：确认是 Windows 10/11 x64，且安装了 Python 3.11+（`python --version`）。本项目 Python 侧为纯标准库，**不需要 `pip install` 任何第三方依赖**。
 2. **仓库位置自由**：本项目可以克隆或解压在**任意路径、任意文件夹名**下（如 `HOI4-Agent`、`D:\my-hoi4-bot`），不必放进游戏目录，也不必改名。
-3. **定位游戏目录并核对版本**：向用户确认（或检查常见 Steam 路径如 `C:\Program Files (x86)\Steam\steamapps\common\Hearts of Iron IV`）找到含 `hoi4.exe` 的游戏安装目录，然后核对 `hoi4.exe` 的 SHA-256 是否匹配 `src/plugin/adapter/agent_version.h` 中的 `AGENT_VERSION_1201`（`b6eac19f0ebf966a2bf2025c0fd1baa187468e4078ad15bcfbb712a26f65e432`，对应正版 **`1.20.1.0`**）：
+3. **定位游戏目录并核对版本**：向用户确认（或检查常见 Steam 路径如 `C:\Program Files (x86)\Steam\steamapps\common\Hearts of Iron IV`）找到含 `hoi4.exe` 的游戏安装目录，然后核对 `hoi4.exe` 的 SHA-256 是否匹配 `src/plugin/adapter/agent_version.h` 中的 `AGENT_VERSION_1202`（`7c0be4eabf7dff4b9f0196850587325668f383180ae27a6d50623ce307683ecf`，对应正版 **`1.20.2.0`**）或 `AGENT_VERSION_1201`（`b6eac19f0ebf966a2bf2025c0fd1baa187468e4078ad15bcfbb712a26f65e432`，对应正版 **`1.20.1.0`**）：
    ```powershell
    (Get-FileHash "<HOI4游戏目录>\hoi4.exe" -Algorithm SHA256).Hash
    ```
-   - 若版本不匹配：**立刻停下来用人话告诉用户**「这个工具目前只适配《钢铁雄心 IV》1.20.1.0 版本，你电脑里的版本对不上，为了防止游戏崩溃它会自动锁死操作功能，需要切到 1.20.1.0 才能玩」，不要硬装。
+   - 若版本不匹配：**立刻停下来用人话告诉用户**「这个工具目前只适配《钢铁雄心 IV》1.20.2.0 / 1.20.1.0 版本，你电脑里的版本对不上，为了防止游戏崩溃它会自动锁死操作功能，需要切到已适配版本才能玩」，不要硬装。
 
 ### 第 2 步：准备好两个原生桥接 DLL
 
 检查仓库内 `build/Release/version.dll` 和 `build/Release/hoi4mcpagent.dll` 是否已就位。若还没有，二选一：
 
-- **路线 A（推荐，用户没装 Visual Studio）**：从 GitHub **Releases** 下载最新版本（**务必选择 `v0.1.1` 及以上**）的 `HOI4-Agent-<tag>-win64-hoi4-1.20.1.0.zip` 和 `SHA256SUMS.txt`，核对 SHA-256 无误后解压到**本仓库根目录**，确认落位至 `build/Release/version.dll` 与 `build/Release/hoi4mcpagent.dll`。
+- **路线 A（推荐，用户没装 Visual Studio）**：从 GitHub **Releases** 下载最新版本（**务必选择 `v0.1.2` 及以上**）的 `HOI4-Agent-<tag>-win64-hoi4-1.20.2.0.zip` 和 `SHA256SUMS.txt`，核对 SHA-256 无误后解压到**本仓库根目录**，确认落位至 `build/Release/version.dll` 与 `build/Release/hoi4mcpagent.dll`。
 - **路线 B（用户本机有 VS 2022 或更信任本地源码编译）**：在仓库根目录运行：
   ```powershell
   msbuild hoi4mcpagent.sln /p:Configuration=Release /p:Platform=x64

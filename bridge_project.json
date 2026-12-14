@@ -516,7 +516,13 @@
     "interruption_one_hour_reconciliation": "post_receipt_publication_proof_only_within_requested_max"
   },
   "mcp_and_1201": {
-    "target_game_version": "1.20.1.0",
+    "target_game_version": "1.20.2.0",
+    "supported_game_versions": [
+      "1.20.2.0",
+      "1.20.1.0",
+      "1.19.4.2",
+      "1.19.3"
+    ],
     "mcp_protocol_version": "2024-11-05",
     "native_opcodes_max": 151,
     "mcp_tools_count": 12,
@@ -526,6 +532,8 @@
     "deterministic_tactical_macros_count": 9,
     "zero_fog_adjacent_visible_enemy_divisions": true,
     "full_dlc_live_verified_1201": true,
-    "live_campaign_evidence_1201": "real full-DLC 1.20.1.0 CHI campaigns via MCP (1936-01-01 -> 1937-10-20 through SND/GDC/HBC unification & Sino-Japanese War)"
+    "live_campaign_evidence_1201": "real full-DLC 1.20.1.0 CHI campaigns via MCP (1936-01-01 -> 1937-10-20 through SND/GDC/HBC unification & Sino-Japanese War)",
+    "live_verified_1202": true,
+    "live_verification_evidence_1202": "HOI4 1.20.2.0 isolated Suite 1 (123 PASS / 16 DLC fail-closed / 0 FAIL / 26/26 calculators / 9/9 macros / 4/4 probes) + Suite 2 Zero-Cheat Brute-Force PASS (53 ops / 77/77 chain / 43/43 Oracle / 3.06-3.16 d/s Fast-Sim)"
   }
 }
