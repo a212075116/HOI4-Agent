@@ -55,11 +55,15 @@ static const char* const kEqDesignerStatNames1202[79] = {
 };
 
 static int DesignerStatCount() {
-    return AgentVersion1202(g_sha.c_str()) ? 79 : 78;
+    return (int)AgentEqStatCount(g_sha.c_str());
 }
 
 static const char* DesignerStatName(int sid) {
-    if (AgentVersion1202(g_sha.c_str())) {
+    if (ProfileActiveFor(g_sha.c_str())) {
+        auto it = g_profile.extraStatNames.find(sid);
+        if (it != g_profile.extraStatNames.end()) return it->second.c_str();
+    }
+    if (AgentEqStatCount(g_sha.c_str()) >= 79u) {
         return (sid >= 0 && sid < 79) ? kEqDesignerStatNames1202[sid] : nullptr;
     }
     return (sid >= 0 && sid < 78) ? kEqDesignerStatNames[sid] : nullptr;

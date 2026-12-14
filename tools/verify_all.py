@@ -234,7 +234,41 @@ def check_rva_1201_hygiene() -> tuple[bool, str]:
     missing_1202 = [n for n, v in zip(names, vals) if v not in m2_key_set]
     if missing_1202:
         return False, f"offsets_1201_missing_in_rva_map_1202={missing_1202[:5]}"
-    return True, f"offsets_1201.h={len(entries)} unique RVAs, rva_map_1202.h={len(m2_pairs)} pairs, 0 raw g_base+0x & 0 bare kRva1201 across {len(migrated)} .inc files"
+    # Validate data-driven bindings/*.vprofile files (strictly ASCII, sorted RVAs, 7 event + 20 UI witnesses)
+    prof_files = sorted((ROOT / "bindings").glob("*.vprofile"))
+    for pf in prof_files:
+        raw_b = pf.read_bytes()
+        if any(b == 0 or b > 127 for b in raw_b):
+            return False, f"non_ascii_profile={pf.name}"
+        kv = {}
+        rvas_p = []
+        ev_cnt = 0
+        ui_cnt = 0
+        for ln in raw_b.decode("ascii").splitlines():
+            s = ln.strip()
+            if not s or s.startswith("#"):
+                continue
+            if "=" not in s:
+                return False, f"bad_profile_line={pf.name}:{s[:40]}"
+            k, v = s.split("=", 1)
+            k, v = k.strip(), v.strip()
+            if k in kv:
+                return False, f"dup_profile_key={pf.name}:{k}"
+            kv[k] = v
+            if k.startswith("rva."):
+                rvas_p.append(int(k[4:], 0))
+            elif k.startswith("event_witness."):
+                ev_cnt += 1
+            elif k.startswith("ui_witness."):
+                ui_cnt += 1
+        if kv.get("schema") != "1" or kv.get("contract") != "version_profile_v1" or kv.get("image_sha256") != pf.stem:
+            return False, f"bad_profile_header={pf.name}"
+        if len(rvas_p) < 1000 or rvas_p != sorted(set(rvas_p)) or ev_cnt != 7 or ui_cnt != 20:
+            return False, f"incomplete_profile={pf.name}:rvas={len(rvas_p)}:ev={ev_cnt}:ui={ui_cnt}"
+    return True, (
+        f"offsets_1201.h={len(entries)} unique RVAs, rva_map_1202.h={len(m2_pairs)} pairs, "
+        f"profiles={len(prof_files)}, 0 raw g_base+0x & 0 bare kRva1201 across {len(migrated)} .inc files"
+    )
 
 
 def check_docs_hygiene() -> tuple[bool, str]:

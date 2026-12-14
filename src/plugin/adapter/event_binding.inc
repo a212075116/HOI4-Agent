@@ -7,6 +7,14 @@ bool EventsNewBindings() {
     if(!AgentVersionNew(g_sha.c_str()) || !ResearchBindings() ||
        !ResearchType(g_events.event,".?AVCEvent@@") || g_events.event!=A1194(0x2a16008) ||
        !ResearchType(g_events.option,".?AVCEventOption@@") || g_events.option!=A1194(0x2a15f68))return false;
+    if (ProfileActiveFor(g_sha.c_str()) && !g_profile.eventWitnesses.empty()) {
+        for (const auto& witness : g_profile.eventWitnesses) {
+            const BYTE* disk = FileAt(witness.rva, witness.len);
+            if (!disk || memcmp(disk, witness.bytes, witness.len) ||
+                !TimeCode(witness.rva, witness.len)) return false;
+        }
+        return true;
+    }
     const EventNewWitness* list = AgentVersion1202(g_sha.c_str()) ? g_eventNewWitnesses1202 : (AgentVersion1201(g_sha.c_str()) ? g_eventNewWitnesses1201 : g_eventNewWitnesses);
     const size_t n = sizeof(g_eventNewWitnesses) / sizeof(g_eventNewWitnesses[0]);
     for(size_t i=0;i<n;++i) {

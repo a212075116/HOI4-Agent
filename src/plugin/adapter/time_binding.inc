@@ -84,13 +84,23 @@ bool TimeAlarmBindings() {
             int root=0,call=0;memcpy(&root,code+at+5,4);memcpy(&call,code+at+10,4);
             if(handler+at+9+root==NativeAdapter_Symbol(NSY_GAMESTATE)) {++matches;alarm=handler+at+14+call;}
         }
-        if(matches!=1 || alarm!=AgentHourAlarm(g_sha.c_str()))return false;g_timeAlarm=alarm;
+        if(matches!=1 || alarm!=AgentHourAlarm(g_sha.c_str())) {
+            static bool reported = false;
+            if(!reported){reported=true;NativeAdapter_Report("agent.time_alarm",0,"PAUSE_IN_HOURS_CALL_PATTERN_OR_RVA_MISMATCH");}
+            return false;
+        }
+        g_timeAlarm=alarm;
     }
     const BYTE tail[]={0xf2,0x0f,0x11,0x83,0x30,9,0,0,0x89,0xbb,0x28,9,0,0};
     const BYTE gate[]={0x8b,0x87,0x28,9,0,0,0x85,0xc0,0x0f,0x8e,0x47,1,0,0,0xff,0xc8,0x89,0x87,0x28,9,0,0};
     const BYTE* setter=FileAt(g_timeAlarm+40,sizeof(tail));const BYTE* tick=FileAt(AgentHourGate(g_sha.c_str()),sizeof(gate));
-    return setter && tick && !memcmp(setter,tail,sizeof(tail)) && !memcmp(tick,gate,sizeof(gate)) &&
+    bool ok = setter && tick && !memcmp(setter,tail,sizeof(tail)) && !memcmp(tick,gate,sizeof(gate)) &&
         TimeCode(g_timeAlarm) && TimeCode(AgentHourTick(g_sha.c_str()));
+    if(!ok) {
+        static bool reportedBytes = false;
+        if(!reportedBytes){reportedBytes=true;NativeAdapter_Report("agent.time_alarm",0,"ALARM_OR_HOUR_GATE_WITNESS_MISMATCH");}
+    }
+    return ok;
 }
 bool TimeArmHours(unsigned hours) {
     if(hours>720)return false;

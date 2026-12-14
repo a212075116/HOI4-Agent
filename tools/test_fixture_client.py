@@ -137,7 +137,24 @@ class IsolatedTestHost:
         self.pid: int | None = None
         self.boot_s: float = 0.0
         self.initial_snapshot: dict | None = None
+        self.profile_status: str = ""
         self._fixture_seq = 0
+
+    def _read_adapter_log_summary(self) -> tuple[str, list[str]]:
+        log_path = self.host_dir / "hoi4mcpagent_function_log.log"
+        prof = ""
+        unavail: list[str] = []
+        if not log_path.is_file():
+            return prof, unavail
+        try:
+            for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
+                if "adapter.version_profile" in line:
+                    prof = line.strip()
+                if "[function:unavailable]" in line and "GROUP_NOT_APPROVED" not in line:
+                    unavail.append(line.strip())
+        except OSError:
+            pass
+        return prof, unavail
 
     def start(self) -> dict:
         stage_host(
@@ -192,27 +209,56 @@ class IsolatedTestHost:
         self.proc = launch_private_game(cmd, self.host_dir, env, hidden_desktop=self.hidden_desktop, nosound=True)
         self.pid = self.proc.pid
         snap = None
+        ready_blocked_since: float | None = None
+        last_snap: dict | None = None
         while time.monotonic() - t0 < self.timeout_s:
             if self.proc.poll() is not None:
                 raise RuntimeError(f"ISOLATED_HOST_EXITED_EARLY:{self.name}:rc={self.proc.returncode}")
             try:
                 s = observe(self.pid)
+                last_snap = s
+                caps = s.get("capabilities") or {}
+                act_ok = bool((caps.get("actions") or {}).get("available"))
+                tc_ok = bool((caps.get("time_control") or {}).get("available"))
                 if (
                     s.get("status") == "READY"
                     and s.get("world")
-                    and s.get("capabilities", {}).get("actions", {}).get("available")
-                    and s.get("capabilities", {}).get("time_control", {}).get("available")
+                    and act_ok
+                    and tc_ok
                     and (s.get("time") or {}).get("paused") is True
                 ):
                     snap = s
                     break
+                if s.get("status") == "READY" and s.get("world") and not (act_ok and tc_ok):
+                    now_m = time.monotonic()
+                    if ready_blocked_since is None:
+                        ready_blocked_since = now_m
+                    elif now_m - ready_blocked_since >= 5.0:
+                        self.boot_s = round(now_m - t0, 2)
+                        prof_line, unavail = self._read_adapter_log_summary()
+                        tc_reason = (caps.get("time_control") or {}).get("reason")
+                        act_reason = (caps.get("actions") or {}).get("reason")
+                        self.close()
+                        raise RuntimeError(
+                            f"ISOLATED_HOST_FAIL_FAST_ACTIONS_BLOCKED:{self.name}:{self.boot_s}s:"
+                            f"time={tc_reason}:actions={act_reason}:profile={prof_line}:unavail={unavail[:5]}"
+                        )
+                else:
+                    ready_blocked_since = None
+            except RuntimeError:
+                raise
             except Exception:
                 pass
             time.sleep(0.25)
         self.boot_s = round(time.monotonic() - t0, 2)
         if snap is None:
+            prof_line, unavail = self._read_adapter_log_summary()
             self.close()
-            raise TimeoutError(f"ISOLATED_HOST_BOOT_TIMEOUT:{self.name}:{self.timeout_s}s")
+            raise TimeoutError(
+                f"ISOLATED_HOST_BOOT_TIMEOUT:{self.name}:{self.timeout_s}s:"
+                f"last_status={(last_snap or {}).get('status')}:profile={prof_line}:unavail={unavail[:5]}"
+            )
+        self.profile_status, _ = self._read_adapter_log_summary()
         self.initial_snapshot = snap
         return snap
 

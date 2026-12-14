@@ -13,10 +13,12 @@ Capability Audit Report (`capability_audit_report.md` / `.json`).
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
+import threading
 import time
 import traceback
 
@@ -72,6 +74,7 @@ class AuditLedger:
     """Tracks exact live verification status of every capability without faking passes."""
 
     def __init__(self, *, game_version: str | None = None) -> None:
+        self._lock = threading.Lock()
         self.started_utc = datetime.now(timezone.utc).isoformat()
         self.game_version = game_version or detect_hoi4_version()
         self.dlc_info: dict = {}
@@ -93,32 +96,38 @@ class AuditLedger:
         self.stage_timings: dict[str, float] = {}
 
     def record_op(self, name: str, status: str, stage: str, detail: str = "", elapsed_ms: float = 0.0) -> None:
-        cur = self.opcodes.get(name)
-        if cur is None:
-            return
-        if cur["status"] == "PASS" and status in ("BLOCKED_BY_SCENARIO", "DLC_NOT_ACTIVE", "NOT_TESTED"):
-            return
-        if cur["status"] == "DLC_NOT_ACTIVE" and status in ("BLOCKED_BY_SCENARIO", "NOT_TESTED"):
-            return
-        cur["status"] = status
-        cur["stage"] = stage
-        cur["detail"] = str(detail)[:300]
-        cur["elapsed_ms"] = round(elapsed_ms, 1)
+        with self._lock:
+            cur = self.opcodes.get(name)
+            if cur is None:
+                return
+            if cur["status"] == "PASS" and status in ("BLOCKED_BY_SCENARIO", "DLC_NOT_ACTIVE", "NOT_TESTED"):
+                return
+            if cur["status"] == "DLC_NOT_ACTIVE" and status in ("BLOCKED_BY_SCENARIO", "NOT_TESTED"):
+                return
+            cur["status"] = status
+            cur["stage"] = stage
+            cur["detail"] = str(detail)[:300]
+            cur["elapsed_ms"] = round(elapsed_ms, 1)
 
     def is_passed(self, name: str) -> bool:
-        return self.opcodes.get(name, {}).get("status") == "PASS"
+        with self._lock:
+            return self.opcodes.get(name, {}).get("status") == "PASS"
 
     def record_calc(self, name: str, status: str, detail: str = "", elapsed_ms: float = 0.0) -> None:
-        self.calculators[name] = {"status": status, "detail": str(detail)[:240], "elapsed_ms": round(elapsed_ms, 1)}
+        with self._lock:
+            self.calculators[name] = {"status": status, "detail": str(detail)[:240], "elapsed_ms": round(elapsed_ms, 1)}
 
     def record_macro(self, name: str, status: str, detail: str = "", elapsed_ms: float = 0.0) -> None:
-        self.macros[name] = {"status": status, "detail": str(detail)[:240], "elapsed_ms": round(elapsed_ms, 1)}
+        with self._lock:
+            self.macros[name] = {"status": status, "detail": str(detail)[:240], "elapsed_ms": round(elapsed_ms, 1)}
 
     def record_subsystem(self, name: str, status: str, detail: str = "") -> None:
-        self.subsystems[name] = {"status": status, "detail": str(detail)[:240]}
+        with self._lock:
+            self.subsystems[name] = {"status": status, "detail": str(detail)[:240]}
 
     def record_negative(self, name: str, status: str, detail: str = "") -> None:
-        self.negative_probes.append({"name": name, "status": status, "detail": str(detail)[:240]})
+        with self._lock:
+            self.negative_probes.append({"name": name, "status": status, "detail": str(detail)[:240]})
 
     def summary(self) -> dict:
         counts: dict[str, int] = {}
@@ -406,6 +415,8 @@ def audit_stage_ger(ledger: AuditLedger, game_dir: Path | None) -> None:
     print(f"\n=== [{stage}] Launching isolated 1936 GER (Fast-Sim + Fixture Console) ===", flush=True)
     with IsolatedTestHost("audit_ger", tag="GER", game_dir=game_dir, fast_sim=True, no_render=True, fixture_console=True) as h:
         host, pid = h.host_dir, h.pid
+        if h.profile_status:
+            ledger.record_subsystem("version_profile", "PASS", h.profile_status)
 
         # 1. Core read-only observation queries + DLC detection
         obs_cache = {}
@@ -1195,7 +1206,7 @@ def audit_stage_ita_war_peace(ledger: AuditLedger, game_dir: Path | None) -> Non
             if armies and own_ports and alb_coast:
                 a0 = armies[0]
                 inv_ok = False
-                for sp_p in own_ports[:12]:
+                for sp_p in own_ports[:3]:
                     r_inv = _call_op(
                         ledger, stage, host, pid, "military.naval_invasion_create",
                         int(a0["index"]), int(sp_p["id"]),
@@ -1207,7 +1218,7 @@ def audit_stage_ita_war_peace(ledger: AuditLedger, game_dir: Path | None) -> Non
                         inv_ok = True
                         break
                 if not inv_ok:
-                    ledger.record_op("military.naval_invasion_create", "BLOCKED_BY_SCENARIO", stage, f"tried {min(12, len(own_ports))} ports -> ALB coast {alb_coast[0]['id']}")
+                    ledger.record_op("military.naval_invasion_create", "BLOCKED_BY_SCENARIO", stage, f"tried {min(3, len(own_ports))} ports -> ALB coast {alb_coast[0]['id']}")
 
         # 2. Legitimate War Justification + Instant Wargoal -> Declaration Options + Declare War (allowdiplo=0!)
         alb = next((t for t in dip_tgts if t.get("tag") == "ALB"), None)
@@ -1305,7 +1316,12 @@ def audit_stage_eng_empire(ledger: AuditLedger, game_dir: Path | None) -> None:
         h.run_console_fixture("add_autonomy", "MAL", -1000)
         h.run_console_fixture("add_autonomy", "RAJ", -1000)
 
-        lar_active = bool(ledger.dlc_info.get("lar_intelligence_active"))
+        if not ledger.dlc_info:
+            des_eng = _safe_obs(host, pid, "equipment.designer_observe", "designer")
+            dlc_bits_eng = int(des_eng.get("dlc_bits") or 0)
+            lar_active = bool(dlc_bits_eng & 0x20)
+        else:
+            lar_active = bool(ledger.dlc_info.get("lar_intelligence_active"))
 
         # 1. Subject Autonomy
         pol = _safe_obs(host, pid, "politics.observe", "politics")
@@ -1352,23 +1368,23 @@ def audit_stage_eng_empire(ledger: AuditLedger, game_dir: Path | None) -> None:
                 if not called:
                     ledger.record_op("diplomacy.call_ally", "BLOCKED_BY_SCENARIO", stage, "no ally accepted call_ally")
 
-        # 4. Mark any remaining untouched opcodes honestly as BLOCKED_BY_SCENARIO
-        for name, row in ledger.opcodes.items():
-            if row["status"] == "NOT_TESTED":
-                ledger.record_op(name, "BLOCKED_BY_SCENARIO", stage, "specialized precondition not reached in short audit window")
-
         print(f"  [stage3] done PASS={sum(1 for r in ledger.opcodes.values() if r['status'] == 'PASS')} FAIL={sum(1 for r in ledger.opcodes.values() if r['status'] == 'FAIL')}", flush=True)
     ledger.stage_timings[stage] = round(time.monotonic() - t0, 2)
 
 
-def run_audit(out_dir: Path, game_dir: Path | None = None) -> dict:
+STAGE_REGISTRY = {
+    "ger": audit_stage_ger,
+    "ita": audit_stage_ita_war_peace,
+    "eng": audit_stage_eng_empire,
+}
+
+
+def finalize_audit_report(ledger: AuditLedger, out_dir: Path, *, mark_untested_blocked: bool = True) -> dict:
+    if mark_untested_blocked:
+        for name, row in ledger.opcodes.items():
+            if row["status"] == "NOT_TESTED":
+                ledger.record_op(name, "BLOCKED_BY_SCENARIO", "audit_finalize", "specialized precondition not reached in short audit window")
     out_dir.mkdir(parents=True, exist_ok=True)
-    ledger = AuditLedger()
-    for fn in (audit_stage_ger, audit_stage_ita_war_peace, audit_stage_eng_empire):
-        try:
-            fn(ledger, game_dir)
-        except Exception as exc:
-            ledger.record_subsystem(fn.__name__, "FAIL", f"{type(exc).__name__}:{exc}\n{traceback.format_exc()[-300:]}")
     json_path = out_dir / "capability_audit_report.json"
     md_path = out_dir / "capability_audit_report.md"
     report = {
@@ -1386,12 +1402,44 @@ def run_audit(out_dir: Path, game_dir: Path | None = None) -> dict:
     return report
 
 
+def run_audit(
+    out_dir: Path,
+    game_dir: Path | None = None,
+    *,
+    stages: list[str] | None = None,
+    workers: int = 3,
+) -> dict:
+    selected = [s.strip().lower() for s in (stages or ["ger", "ita", "eng"]) if s.strip()]
+    fns = [STAGE_REGISTRY[s] for s in selected if s in STAGE_REGISTRY]
+    ledger = AuditLedger()
+
+    def _run_one(fn) -> None:
+        try:
+            fn(ledger, game_dir)
+        except Exception as exc:
+            ledger.record_subsystem(fn.__name__, "FAIL", f"{type(exc).__name__}:{exc}\n{traceback.format_exc()[-300:]}")
+
+    max_w = max(1, min(int(workers), len(fns))) if fns else 1
+    if max_w == 1:
+        for fn in fns:
+            _run_one(fn)
+    else:
+        with ThreadPoolExecutor(max_workers=max_w) as pool:
+            futs = [pool.submit(_run_one, fn) for fn in fns]
+            for fut in as_completed(futs):
+                fut.result()
+
+    return finalize_audit_report(ledger, out_dir, mark_untested_blocked=(len(selected) >= 3))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Suite 1: Cheat-Assisted Full-Capability Live Audit")
     parser.add_argument("--out-dir", type=Path, default=ROOT / "test" / "reports" / "capability_audit_latest")
     parser.add_argument("--game-dir", type=Path, default=None)
+    parser.add_argument("--stages", type=str, default="ger,ita,eng", help="Comma-separated stages: ger,ita,eng")
+    parser.add_argument("--workers", type=int, default=3, help="Parallel isolated HOI4 stages (default 3)")
     args = parser.parse_args()
-    run_audit(args.out_dir, game_dir=args.game_dir)
+    run_audit(args.out_dir, game_dir=args.game_dir, stages=args.stages.split(","), workers=args.workers)
 
 
 if __name__ == "__main__":

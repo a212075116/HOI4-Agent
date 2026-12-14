@@ -125,6 +125,19 @@ static bool UiPopupWitnessesReady(void) {
     static std::string cachedSha;
     if(cachedSha != g_sha) {cached = -1; cachedSha = g_sha;}
     if(cached >= 0)return cached == 1;
+    if(ProfileActiveFor(g_sha.c_str()) && !g_profile.uiWitnesses.empty()) {
+        for(const auto& w : g_profile.uiWitnesses) {
+            const BYTE* disk = FileAt(w.rva, w.len);
+            BYTE actual[32] = {};
+            if(!disk || !Execute(w.rva) || memcmp(disk, w.bytes, w.len) != 0 ||
+               !Read(g_base + w.rva, actual, w.len) || memcmp(actual, disk, w.len) != 0) {
+                cached = 0;
+                return false;
+            }
+        }
+        cached = 1;
+        return true;
+    }
     const UiPopupWitness* list = AgentVersion1202(g_sha.c_str()) ? g_uiPopupWitnesses1202 : (AgentVersion1201(g_sha.c_str()) ? g_uiPopupWitnesses1201 : g_uiPopupWitnesses);
     const size_t n = sizeof(g_uiPopupWitnesses) / sizeof(g_uiPopupWitnesses[0]);
     for(size_t i = 0; i < n; ++i) {

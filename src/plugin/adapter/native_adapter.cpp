@@ -212,6 +212,7 @@ bool LoadedTable(DWORD table) {
     return true;
 }
 #include "script_bindings.inc"
+#include "version_profile.inc"
 #include "native_symbols.inc"
 #include "offsets_1201.h"
 #include "player_country.inc"
@@ -342,9 +343,11 @@ int NativeAdapter_Initialize(void) {
         InitializeScriptBindings();
         g_reason=bindReason;
         NativeAdapter_Report("script.bindings",g_scriptReady,g_scriptReason.c_str());
+        InitializeVersionProfile();
+        NativeAdapter_Report("adapter.version_profile",g_profile.active,g_profile.reason.c_str());
         InitializeNativeSymbols();
     } catch(...) {
-        g_binding={};g_scriptReady=false;memset(g_symbolValues,0,sizeof(g_symbolValues));memset(g_fieldValues,0,sizeof(g_fieldValues));
+        g_binding={};g_scriptReady=false;g_profile=DynamicVersionProfile{};memset(g_symbolValues,0,sizeof(g_symbolValues));memset(g_fieldValues,0,sizeof(g_fieldValues));
         for(int i=0;i<NG_COUNT;++i) {g_groupReady[i]=false;g_groupReason[i]="ADAPTER_INITIALIZATION_EXCEPTION";}
         g_reason="ADAPTER_INITIALIZATION_EXCEPTION";
     }

@@ -13,7 +13,7 @@ bool CombatContextBindings(){
         ResearchCall(A1194(0x147dc00),0xc0)==A1194(0xb58b60)&&ResearchCall(A1194(0x147dc00),0xd4)==A1194(0xb58b60)&&
         ResearchCall(A1194(0x147dc00),0xee)==A1194(0xb58b60)&&ResearchCall(A1194(0x147dc00),0x102)==A1194(0xb58b60)&&
         ResearchCall(A1194(0xb58b60),0x33)==A1194(0xc085f0)&&ResearchCall(A1194(0x120530),0x3a)==A1194(0x25a0218)&&
-        ResearchCall(A1194(0x16700e0),AgentVersion1202(g_sha.c_str())?0xbf8u:0xbd1u)==A1194(0x147dc00)&&ResearchCall(A1194(0x16700e0),AgentVersion1202(g_sha.c_str())?0xc11u:0xbeAu)==A1194(0x120530)&&FrontlineCode(A1194(0x16700e0));
+        ResearchCall(A1194(0x16700e0),AgentCombatCtxCall1(g_sha.c_str()))==A1194(0x147dc00)&&ResearchCall(A1194(0x16700e0),AgentCombatCtxCall2(g_sha.c_str()))==A1194(0x120530)&&FrontlineCode(A1194(0x16700e0));
     return g_sha=="7dc947be34970da1e1c787bcddbe7f62b610ff258aebf8f06aa8b348f3a031d5"&&CancelBindings()&&
         ResearchType(type,".?AVCLandCombat@@")&&type==0x29a83d8&&ResearchFileSlot(type,25)==0x13e1e10&&
         ResearchType(side,".?AVCLandCombatant@@")&&side==0x29a82c0&&ResearchType(terrain,".?AVCTerrainType@@")&&terrain==0x29c0ea0&&

@@ -22,11 +22,13 @@ Emits `brute_force_report.md` and `brute_force_report.json`.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
 import sys
+import threading
 import time
 import traceback
 
@@ -46,15 +48,17 @@ class BruteForceOracle:
     """Pure-Python 4-layer invariant & realism-envelope checker (unit-testable offline)."""
 
     def __init__(self) -> None:
+        self._lock = threading.Lock()
         self.checks: list[dict] = []
 
     def assert_check(self, layer: str, name: str, passed: bool, detail: str) -> bool:
-        self.checks.append({
-            "layer": layer,
-            "name": name,
-            "status": "PASS" if passed else "FAIL",
-            "detail": str(detail)[:280],
-        })
+        with self._lock:
+            self.checks.append({
+                "layer": layer,
+                "name": name,
+                "status": "PASS" if passed else "FAIL",
+                "detail": str(detail)[:280],
+            })
         return passed
 
     def check_conservation(self, tag: str, label: str, snap: dict, prod: dict, con: dict, pol: dict | None = None, mil: dict | None = None) -> bool:
@@ -190,6 +194,7 @@ class BruteForceLedger:
     """Collects combinatorial chain steps, Oracle verdicts, timings, and renders reports."""
 
     def __init__(self, *, mods: list[str] | None = None, game_version: str | None = None) -> None:
+        self._lock = threading.Lock()
         self.started_utc = datetime.now(timezone.utc).isoformat()
         self.game_version = game_version or detect_hoi4_version()
         self.mods = list(mods or [])
@@ -200,16 +205,17 @@ class BruteForceLedger:
         self.errors: list[str] = []
 
     def record_step(self, scenario: str, chain: str, op: str, status: str, detail: str = "", elapsed_ms: float = 0.0) -> None:
-        self.chains.append({
-            "scenario": scenario,
-            "chain": chain,
-            "op": op,
-            "status": status,
-            "detail": str(detail)[:220],
-            "elapsed_ms": round(elapsed_ms, 1),
-        })
-        if status == "PASS":
-            self.ops_lit.add(op)
+        with self._lock:
+            self.chains.append({
+                "scenario": scenario,
+                "chain": chain,
+                "op": op,
+                "status": status,
+                "detail": str(detail)[:220],
+                "elapsed_ms": round(elapsed_ms, 1),
+            })
+            if status == "PASS":
+                self.ops_lit.add(op)
 
     def summary(self) -> dict:
         o_pass = sum(1 for c in self.oracle.checks if c["status"] == "PASS")
@@ -827,25 +833,8 @@ def run_scenario_ita_wartime(ledger: BruteForceLedger, game_dir: Path | None, si
         }
 
 
-def run_brute_force(
-    out_dir: Path,
-    *,
-    game_dir: Path | None = None,
-    ger_days: int = 90,
-    ita_days: int = 60,
-    mods: list[str] | None = None,
-) -> dict:
+def finalize_brute_force_report(ledger: BruteForceLedger, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
-    mod_list = list(mods or [])
-    ledger = BruteForceLedger(mods=mod_list)
-    for name, fn in (
-        ("GER", lambda: run_scenario_ger_combinatorial(ledger, game_dir, ger_days, mod_list)),
-        ("ITA", lambda: run_scenario_ita_wartime(ledger, game_dir, ita_days, mod_list)),
-    ):
-        try:
-            fn()
-        except Exception as exc:
-            ledger.errors.append(f"{name}:{type(exc).__name__}:{exc}\n{traceback.format_exc()[-300:]}")
     json_path = out_dir / "brute_force_report.json"
     md_path = out_dir / "brute_force_report.md"
     report = {
@@ -861,15 +850,64 @@ def run_brute_force(
     return report
 
 
+def run_brute_force(
+    out_dir: Path,
+    *,
+    game_dir: Path | None = None,
+    ger_days: int = 90,
+    ita_days: int = 60,
+    mods: list[str] | None = None,
+    scenarios: list[str] | None = None,
+    workers: int = 2,
+) -> dict:
+    mod_list = list(mods or [])
+    selected = [s.strip().upper() for s in (scenarios or ["GER", "ITA"]) if s.strip()]
+    ledger = BruteForceLedger(mods=mod_list)
+    jobs = []
+    if "GER" in selected:
+        jobs.append(("GER", lambda: run_scenario_ger_combinatorial(ledger, game_dir, ger_days, mod_list)))
+    if "ITA" in selected:
+        jobs.append(("ITA", lambda: run_scenario_ita_wartime(ledger, game_dir, ita_days, mod_list)))
+
+    def _run_job(name: str, fn) -> None:
+        try:
+            fn()
+        except Exception as exc:
+            with ledger._lock:
+                ledger.errors.append(f"{name}:{type(exc).__name__}:{exc}\n{traceback.format_exc()[-300:]}")
+
+    max_w = max(1, min(int(workers), len(jobs))) if jobs else 1
+    if max_w == 1:
+        for name, fn in jobs:
+            _run_job(name, fn)
+    else:
+        with ThreadPoolExecutor(max_workers=max_w) as pool:
+            futs = [pool.submit(_run_job, name, fn) for name, fn in jobs]
+            for fut in as_completed(futs):
+                fut.result()
+
+    return finalize_brute_force_report(ledger, out_dir)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Suite 2: Non-Cheat Combinatorial Brute-Force Test")
     parser.add_argument("--out-dir", type=Path, default=ROOT / "test" / "reports" / "brute_force_latest")
     parser.add_argument("--game-dir", type=Path, default=None)
     parser.add_argument("--ger-days", type=int, default=90)
     parser.add_argument("--ita-days", type=int, default=60)
+    parser.add_argument("--scenarios", type=str, default="ger,ita", help="Comma-separated scenarios: ger,ita")
+    parser.add_argument("--workers", type=int, default=2, help="Parallel isolated HOI4 scenarios (default 2)")
     parser.add_argument("--mod", action="append", default=[], help="Optional HOI4 mod descriptor (e.g. mod/ugc_xxx.mod)")
     args = parser.parse_args()
-    report = run_brute_force(args.out_dir, game_dir=args.game_dir, ger_days=args.ger_days, ita_days=args.ita_days, mods=args.mod)
+    report = run_brute_force(
+        args.out_dir,
+        game_dir=args.game_dir,
+        ger_days=args.ger_days,
+        ita_days=args.ita_days,
+        mods=args.mod,
+        scenarios=args.scenarios.split(","),
+        workers=args.workers,
+    )
     if report["summary"]["overall_verdict"] != "PASS":
         sys.exit(1)
 

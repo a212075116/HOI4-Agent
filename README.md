@@ -173,7 +173,7 @@ HOI4-Agent/
 │  └─ operations.json      # 1..151 操作码单一真相源（自动生成 C 头文件并驱动 Python 侧）
 ├─ src/
 │  ├─ carrier/             # version.dll 代理加载载体源码
-│  └─ plugin/              # hoi4mcpagent.dll：agent_bridge 协议层 (opcodes_gen.h) + adapter 适配层 (offsets_1201.h / rva_map_1202.h) + MinHook
+│  └─ plugin/              # hoi4mcpagent.dll：agent_bridge 协议层 (opcodes_gen.h) + adapter 适配层 (version_profile.inc / offsets_1201.h) + MinHook
 ├─ tools/
 │  ├─ mcp_server.py        # Stdio MCP Server 主入口（配合 mcp_schemas / mcp_fast_batch / mcp_wait_loop）
 │  ├─ mcp_macros.py        # 9 个确定性无作弊战术宏
@@ -182,11 +182,13 @@ HOI4-Agent/
 │  ├─ strategic_planner.py # 双节拍战略规划、focus_queue、guarded_states / lure_states
 │  ├─ gen_protocol.py      # 协议单一真相源校验与 C 头文件生成器（配合 op_registry.py）
 │  ├─ verify_all.py        # 统一 11 项工程验证门禁脚本
+│  ├─ adapt_game_version.py # 版本一键迁移、离线字节见证预检与 bindings/<sha>.vprofile 生成器
+│  ├─ fast_adapt_pipeline.py # 端到端极速适配 + 多进程并行双套件实机验收流水线
 │  ├─ package_release.py   # Release 预编译 DLL 确定性打包与零路径泄漏校验脚本
 │  ├─ deploy_real_game.py  # 真机安全备份、部署与一键 --restore 回滚脚本
 │  └─ watch_llm_play.py    # 独立 OpenAI-Compatible API 闭环驱动与观战脚本
 ├─ test/modules/agent_bridge/ # 770+ 离线单元测试与原生 C/C++ 夹具测试
-├─ bindings/               # 按映像 SHA-256 隔离的运行时符号配置表
+├─ bindings/               # 按映像 SHA-256 隔离的运行时符号与版本配置表 (.symbols/.registry/.vprofile)
 ├─ docs/                   # 架构、MCP 指南、路线图与各子系统验收文档（每篇 <=300 行）
 ├─ bridge_project.json     # 机器可读的禁视觉/安全边界与能力声明
 ├─ AGENTS.md               # 开发与游玩边界规范
@@ -197,7 +199,7 @@ HOI4-Agent/
 
 ## 第三方组件与免责声明
 
-- **第三方依赖**：本仓库在 `src/plugin/SDK_RVA/minihook/` 中包含 [MinHook](https://github.com/TsudaKageyu/minihook)（**BSD 2-Clause License**，Copyright © 2009–2017 Tsuda Kageyu / Copyright © 2008–2009 Vyacheslav Patkov，与 GPL-3.0 兼容），原始许可证保留在 [src/plugin/SDK_RVA/minihook/LICENSE.txt](src/plugin/SDK_RVA/minihook/LICENSE.txt)。
+- **第三方依赖**：本仓库在 `src/plugin/SDK_RVA/minihook/` 中包含 [MinHook](https://github.com/TsudaKageyu/minhook)（**BSD 2-Clause License**，Copyright © 2009–2017 Tsuda Kageyu / Copyright © 2008–2009 Vyacheslav Patkov，与 GPL-3.0 兼容），原始许可证保留在 [src/plugin/SDK_RVA/minihook/LICENSE.txt](src/plugin/SDK_RVA/minihook/LICENSE.txt)。
 - **免责声明**：本项目仅用于单人模式下的 AI Agent 规划研究、游戏接口工程与自动化评测。本项目**与 Paradox Interactive 无任何官方关联**，不包含任何游戏受版权保护的资产、反编译代码、二进制文件或第三方破解组件，且严禁用于多人联机作弊。
 
 ## License

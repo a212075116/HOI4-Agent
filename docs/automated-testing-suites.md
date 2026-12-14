@@ -76,3 +76,26 @@ python tools/brute_force_test.py --mod mod/my_large_mod.mod --ger-days 180 --ita
 - **双场景真实推演数据**：
   - `1936 GER`（90 天，`1936-01-01 -> 1936-04-01`）：纯模拟耗时 `29.41s`（**`3.06 天/秒`**），完成 `+2` 项国策，工厂 `63 -> 66`，`PP 2.3 -> 97.9`，处理 4 个真实事件/弹窗；
   - `1936 ITA` 战时（60 天，`1936-01-01 -> 1936-03-02`）：纯模拟耗时 `18.97s`（**`3.16 天/秒`**），开局发起真实边境进攻，工厂 `41 -> 41`，`PP 2.2 -> 71.0`，处理 3 个真实事件/弹窗。
+
+---
+
+## 4. 极速版本迁移与一键并行流水线（5 分钟适配）
+
+针对后续 HOI4 补丁（如 `1.20.3` / `1.20.4`），仓库提供**零第三方依赖**的数据驱动版本配置与端到端并行流水线：
+
+```powershell
+# 1. 一键对比旧/新 hoi4.exe，~12s 生成 bindings/<sha>.{symbols,registry,vprofile} 并跑完 44/44 离线字节见证预检
+python tools/adapt_game_version.py --old-exe <old/hoi4.exe> --new-exe <new/hoi4.exe> --version 1.20.3.0 --write
+
+# 2. ~1s 离线预检已适配的 hoi4.exe（44/44 字节见证 + 指纹校验）
+python tools/adapt_game_version.py --verify-exe <hoi4.exe>
+
+# 3. 端到端一键流水线：冷态适配 + 3 路并行实机双套件（5s 启动 Fail-Fast）+ 离线全量门禁
+python tools/fast_adapt_pipeline.py --old-exe <old/hoi4.exe> --new-exe <new/hoi4.exe> --version 1.20.3.0 --write --workers 3
+```
+
+- **实测端到端成绩（`1.20.1.0 -> 1.20.2.0` 冷跑全链路，0 行 C++ 修改、0 次编译）**：
+  - 阶段 1（冷态 PE 匹配 1,105/1,105 精确一致 + 44/44 离线见证预检 + `.vprofile` 生成）：**`13.87s`**；
+  - 阶段 2（3 路并行实机跑满 Suite 1 150 操作码 + Suite 2 零作弊 90d/60d 暴力测试）：**`4m03s`**（Suite 1 `PASS=123 / FAIL=0`、Suite 2 `PASS 77/77 & 43/43`）；
+  - 阶段 3（离线门禁 `verify_all.py`）：**`~28s`**；
+  - **全链路总墙钟：`4m45s`（对比改造前手工适配 ~65 分钟提速 >13×）**；小热修通过 `bindings/<sha>.vprofile` 可直接免重编 DLL 生效，仍按映像 SHA-256 与字节见证严格 fail-closed。
