@@ -257,3 +257,26 @@ static const unsigned kRva1201_FastSimProcessCommands = 0x22c9c20u;
 static const unsigned kRva1201_GlobalNoRender = 0x33e3f0fu;
 static const unsigned kRva1201_GlobalNoGui = 0x33e3f99u;
 static const unsigned kRva1201_GlobalDebugSmooth = 0x3104510u;
+
+// Production Line Removal (0-factory deletion), Training Conveyor Merge & Full Event Effect Tree
+static const unsigned kRva1201_RemoveProdLineCmdVt = 0x2a14de8u;
+static const unsigned kRva1201_RemoveProdLineCmdFactory = 0x11dcd90u;
+static const unsigned kRva1201_RemoveProdLineCmdCheck = 0x11f5100u;
+static const unsigned kRva1201_RemoveShipRefitCmdVt = 0x2a14ea8u;
+static const unsigned kRva1201_RemoveShipRefitCmdFactory = 0x11dce50u;
+static const unsigned kRva1201_RemoveShipRefitCmdCheck = 0x11f5150u;
+static const unsigned kRva1201_AddConveyorLineCmdVt = 0x2ac50a0u;
+static const unsigned kRva1201_AddConveyorLineCmdFactory = 0x1c337d0u;
+static const unsigned kRva1201_AddConveyorLineCmdCheck = 0x1c34d80u;
+static const unsigned kRva1201_EffectGetTooltip = 0x587600u;
+static const unsigned kRva1201_EffectEvalFixedPoint = 0x58d2c0u;
+static const unsigned kRva1201_EventResolveIdByName = 0x206a50u;
+static const unsigned kRva1201_EffectHiddenVt = 0x2a36b18u;
+static const unsigned kRva1201_EffectIfVt = 0x2857260u;
+static const unsigned kRva1201_EffectRandomListVt = 0x2a370c0u;
+static const unsigned kRva1201_EffectCountryEventVt = 0x27ee670u;
+static const unsigned kRva1201_EffectNewsEventVt = 0x27ee758u;
+static const unsigned kRva1201_EffectStateEventVt = 0x27cf6b0u;
+static const unsigned kRva1201_EffectUnitLeaderEventVt = 0x27c16b8u;
+static const unsigned kRva1201_EffectOperativeEventVt = 0x27c17c0u;
+static const unsigned kRva1201_EffectFireEventVt = 0x27bf140u;

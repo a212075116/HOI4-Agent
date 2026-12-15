@@ -101,6 +101,7 @@
     <ClInclude Include="adapter\offsets_1201.h" />
     <ClInclude Include="adapter\rva_map_1202.h" />
     <ClInclude Include="adapter\version_profile.inc" />
+    <ClInclude Include="adapter\event_effect_tree.inc" />
     <ClInclude Include="adapter\time_binding.inc" />
     <ClInclude Include="adapter\research_binding.inc" />
     <ClInclude Include="adapter\construction_binding.inc" />

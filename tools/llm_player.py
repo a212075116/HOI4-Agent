@@ -45,7 +45,7 @@ OPERATION_CHEATSHEET = (
     "- focus.select: parameter=focus_id, secondary=0\n"
     "- construction.queue: parameter=state_id, secondary=building_type (civilian_type or military_type)\n"
     "- production.create: parameter=<integer equipment token from col 0 of domains.production.equipment_choices where mil_supported=true and already_producing=false, NEVER a string>, secondary=0 (TERMINAL: must be last in batch or solo)\n"
-    "- production.assign: parameter=line_index (from production.lines[].line), secondary=NEW TOTAL requested factories on that line (0..15; REPLACES line.req - NEVER pass an increment/delta! e.g. if req=4 and you want +2, pass secondary=6, NOT 2)\n"
+    "- production.assign: parameter=line_index (from production.lines[].line), secondary=NEW TOTAL requested factories on that line (0..150; 0 DELETES the line; REPLACES line.req - NEVER pass an increment/delta! e.g. if req=4 and you want +2, pass secondary=6, NOT 2)\n"
     "- production.set_mio: parameter=line_index, secondary=mio_id (unlocked MIO with has_capacity=true from production.mios, or 65535/0xffff to clear)\n"
     "- politics.appoint_advisor: parameter=advisor_id (political advisors, military chiefs, high command, and theorists from domains.politics.advisors.candidates or bot_strategy.politics.available_advisors), secondary=0\n"
     "- politics.select_law: parameter=law_id, secondary=0; politics.select_idea: parameter=idea_id (industrial concerns, materiel/tank/aircraft/ship designers, and command spirits from domains.politics.ideas with can_select=true, installed=false), secondary=0; politics.replace_idea: parameter=old_installed_id, secondary=new_idea_id (same group)\n"

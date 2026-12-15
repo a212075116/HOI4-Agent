@@ -1,7 +1,8 @@
 #pragma once
-// Auto-verified 1.20.1.0 -> 1.20.2.0 RVA translation table (sorted by r1201).
-struct AgentRvaPair1202 { unsigned r1201, r1202; };
-static const AgentRvaPair1202 kAgentRvaMap1202[] = {
+// Auto-matched HOI4 1.20.1.0 -> 1.20.2.0 canonical RVA translation table.
+// Generated from verified bindings/7c0be4eabf...vprofile (1126 sorted pairs).
+struct AgentRva1202Entry { unsigned r1201; unsigned r1202; };
+static const AgentRva1202Entry kAgentRvaMap1202[] = {
     {0x11f780u, 0x11f940u},
     {0x1205c0u, 0x120780u},
     {0x12b450u, 0x12b670u},
@@ -15,6 +16,7 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x1f3670u, 0x1f3890u},
     {0x1f77e0u, 0x1f7a00u},
     {0x204910u, 0x204b70u},
+    {0x206a50u, 0x206cb0u},
     {0x23a660u, 0x23a830u},
     {0x298966u, 0x298e46u},
     {0x2d535eu, 0x2d583eu},
@@ -47,6 +49,8 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x582930u, 0x582e10u},
     {0x582b30u, 0x583010u},
     {0x583e50u, 0x584330u},
+    {0x587600u, 0x587ae0u},
+    {0x58d2c0u, 0x58d7a0u},
     {0x5a63d0u, 0x5a68b0u},
     {0x65a6b0u, 0x65ab90u},
     {0x65a73eu, 0x65ac1eu},
@@ -424,6 +428,8 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x11dbc90u, 0x11de970u},
     {0x11dbd10u, 0x11de9f0u},
     {0x11dccc0u, 0x11df9a0u},
+    {0x11dcd90u, 0x11dfa70u},
+    {0x11dce50u, 0x11dfb30u},
     {0x11dd100u, 0x11dfde0u},
     {0x11ddec0u, 0x11e0ba0u},
     {0x11de040u, 0x11e0d20u},
@@ -447,6 +453,8 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x11f3830u, 0x11f6fd0u},
     {0x11f4c10u, 0x11f83b0u},
     {0x11f5010u, 0x11f87b0u},
+    {0x11f5100u, 0x11f88a0u},
+    {0x11f5150u, 0x11f88f0u},
     {0x11f52e0u, 0x11f8b00u},
     {0x11f5610u, 0x11f8e30u},
     {0x11f5f80u, 0x11f97a0u},
@@ -771,11 +779,13 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x1c325e0u, 0x1c38560u},
     {0x1c326b0u, 0x1c38630u},
     {0x1c32780u, 0x1c38700u},
+    {0x1c337d0u, 0x1c39750u},
     {0x1c339b0u, 0x1c39930u},
     {0x1c33a80u, 0x1c39a00u},
     {0x1c341f0u, 0x1c3a170u},
     {0x1c34360u, 0x1c3a2e0u},
     {0x1c34cf0u, 0x1c3ac70u},
+    {0x1c34d80u, 0x1c3ad00u},
     {0x1c34e40u, 0x1c3adc0u},
     {0x1c34e80u, 0x1c3ae00u},
     {0x1c350a0u, 0x1c3b020u},
@@ -827,10 +837,17 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x27a31b8u, 0x27aa208u},
     {0x27a3210u, 0x27aa260u},
     {0x27bb8f0u, 0x27c29a0u},
+    {0x27bf140u, 0x27c61f0u},
+    {0x27c16b8u, 0x27c8768u},
+    {0x27c17c0u, 0x27c8870u},
     {0x27caf58u, 0x27d2008u},
+    {0x27cf6b0u, 0x27d6760u},
+    {0x27ee670u, 0x27f5740u},
+    {0x27ee758u, 0x27f5828u},
     {0x280bc78u, 0x2812d10u},
     {0x280be50u, 0x2812ee8u},
     {0x2817420u, 0x281e4b0u},
+    {0x2857260u, 0x285e300u},
     {0x2860570u, 0x2867610u},
     {0x2861690u, 0x2868730u},
     {0x2861760u, 0x2868800u},
@@ -948,6 +965,8 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x2a0e050u, 0x2a15bb0u},
     {0x2a14968u, 0x2a1c4d8u},
     {0x2a14d28u, 0x2a1c8c0u},
+    {0x2a14de8u, 0x2a1c988u},
+    {0x2a14ea8u, 0x2a1ca50u},
     {0x2a15028u, 0x2a1cbe0u},
     {0x2a15928u, 0x2a1d540u},
     {0x2a159e8u, 0x2a1d608u},
@@ -995,6 +1014,8 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x2a32cc0u, 0x2a3af18u},
     {0x2a359d8u, 0x2a3dc48u},
     {0x2a35a38u, 0x2a3dca8u},
+    {0x2a36b18u, 0x2a3ed78u},
+    {0x2a370c0u, 0x2a3f320u},
     {0x2a395e8u, 0x2a41848u},
     {0x2a3ad28u, 0x2a42f88u},
     {0x2a3bf50u, 0x2a44220u},
@@ -1060,6 +1081,7 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x2abc4c0u, 0x2ac5550u},
     {0x2abc650u, 0x2ac56f0u},
     {0x2ac4b60u, 0x2acdc98u},
+    {0x2ac50a0u, 0x2ace210u},
     {0x2ac53a0u, 0x2ace530u},
     {0x2ac5460u, 0x2ace5f8u},
     {0x2ac55e0u, 0x2ace788u},
@@ -1109,13 +1131,13 @@ static const AgentRvaPair1202 kAgentRvaMap1202[] = {
     {0x3695a30u, 0x369ff60u},
 };
 static unsigned AgentMapRva1202(unsigned r1201) {
-    if (!r1201) return 0u;
-    unsigned lo = 0, hi = (unsigned)(sizeof(kAgentRvaMap1202) / sizeof(kAgentRvaMap1202[0]));
+    unsigned lo = 0u, hi = (unsigned)(sizeof(kAgentRvaMap1202) / sizeof(kAgentRvaMap1202[0]));
     while (lo < hi) {
-        unsigned mid = lo + ((hi - lo) >> 1);
-        if (kAgentRvaMap1202[mid].r1201 < r1201) lo = mid + 1;
-        else hi = mid;
+        unsigned mid = lo + (hi - lo) / 2u;
+        unsigned k = kAgentRvaMap1202[mid].r1201;
+        if (k < r1201) lo = mid + 1u;
+        else if (k > r1201) hi = mid;
+        else return kAgentRvaMap1202[mid].r1202;
     }
-    return (lo < (unsigned)(sizeof(kAgentRvaMap1202) / sizeof(kAgentRvaMap1202[0])) && kAgentRvaMap1202[lo].r1201 == r1201)
-        ? kAgentRvaMap1202[lo].r1202 : 0u;
+    return 0u;
 }

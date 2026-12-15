@@ -42,7 +42,7 @@ class TestAdaptGameVersionAndProfile(unittest.TestCase):
         self.assertEqual(parsed["meta"]["eq_stat_count"], "79")
         self.assertEqual(parsed["meta"]["combat_ctx_call1"], "0xbf8")
         self.assertEqual(parsed["meta"]["combat_ctx_call2"], "0xc11")
-        self.assertEqual(len(parsed["rva_map"]), 1105)
+        self.assertEqual(len(parsed["rva_map"]), 1126)
         self.assertEqual(len(parsed["event_witness"]), 7)
         for idx, (rva, raw) in enumerate(parsed["event_witness"]):
             self.assertEqual(len(raw), 32, f"event_witness.{idx} at {hex(rva)} must be 32 bytes")
@@ -74,6 +74,128 @@ class TestAdaptGameVersionAndProfile(unittest.TestCase):
         self.assertTrue(a_ledger.is_passed("time.pause"))
         self.assertEqual(len(b_ledger.chains), 100)
         self.assertEqual(len(b_ledger.oracle.checks), 100)
+
+    def test_full_event_digest_preserves_news_hidden_and_triggered_events(self):
+        import state_digest
+
+        raw = {
+            "pending_count": 1,
+            "events": [
+                {
+                    "id": 42,
+                    "requires_choice": True,
+                    "is_news": True,
+                    "event_key": "news.25",
+                    "title": "Rhineland Remilitarized",
+                    "description": "Long full news description " + ("x" * 240),
+                    "immediate_effects_text": "Threat +5%",
+                    "immediate_hidden_effects_text": "Sets global flag rhineland_done",
+                    "options": [
+                        {
+                            "index": 0,
+                            "can_select": True,
+                            "text": "Concerning",
+                            "effects_text": "Triggers event 'Crisis'",
+                            "hidden_effects_text": "FRA gets hidden event france.10",
+                            "triggered_events": [
+                                {
+                                    "event_key": "france.10",
+                                    "trigger_kind": "country_event",
+                                    "is_news": False,
+                                    "is_hidden_event": False,
+                                    "from_hidden_effect": True,
+                                    "delay_hours": 24,
+                                    "title": "Crisis in the Rhineland",
+                                    "description": "Full nested event description",
+                                    "options": [
+                                        {
+                                            "index": 0,
+                                            "text": "Stand down",
+                                            "effects_text": "Lose 10 Political Power",
+                                            "hidden_effects_text": "Hidden follow-up effect",
+                                        }
+                                    ],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+            "popups": [
+                {
+                    "id": 99,
+                    "source": "popup_window",
+                    "kind": "info",
+                    "title": "Popup Title",
+                    "description": "P" * 300,
+                }
+            ],
+        }
+        dig = state_digest._digest_events(raw)
+        ev0 = dig["events"][0]
+        self.assertTrue(ev0["is_news"])
+        self.assertEqual(ev0["event_key"], "news.25")
+        self.assertEqual(len(ev0["description"]), len("Long full news description ") + 240)
+        self.assertEqual(ev0["immediate_hidden_effects"], "Sets global flag rhineland_done")
+        opt0 = ev0["options"][0]
+        self.assertEqual(opt0["hidden_effects"], "FRA gets hidden event france.10")
+        self.assertEqual(opt0["triggered_events"][0]["event_key"], "france.10")
+        self.assertEqual(opt0["triggered_events"][0]["options"][0]["hidden_effects"], "Hidden follow-up effect")
+        self.assertEqual(len(dig["popups"][0]["description"]), 300)
+
+    def test_training_coalesce_and_zero_factory_chunk_split(self):
+        import mcp_server
+
+        decs = [
+            {"operation": "military.train", "parameter": "Infanterie-Division", "secondary": 6521},
+            {"operation": "military.train", "parameter": "Infanterie-Division", "secondary": 6521, "count": 3},
+            {"operation": "production.assign", "parameter": 1, "secondary": 0},
+            {"operation": "production.assign", "parameter": 0, "secondary": 25},
+        ]
+        coalesced, n = mcp_server._coalesce_training_decisions(decs)
+        self.assertEqual(n, 1)
+        self.assertEqual(len(coalesced), 3)
+        self.assertEqual(coalesced[0]["count"], 4)
+        chunks = mcp_server._partition_mcp_chunks(coalesced)
+        # military.train ends chunk 0; production.assign(..., 0) ends chunk 1; production.assign(..., 25) is chunk 2
+        self.assertEqual(len(chunks), 3)
+
+    def test_production_allocator_supports_up_to_150_factories_per_line(self):
+        import economy_calculators
+
+        self.assertEqual(economy_calculators._MAX_FACTORIES_PER_LINE, 150)
+        state = {
+            "production": {
+                "military_factories": 40,
+                "available_military_factories": 25,
+                "lines": [
+                    {
+                        "line": 0,
+                        "equipment": "infantry_equipment_1",
+                        "requested_factories": 15,
+                        "active_factories": 15,
+                        "cost_raw": 50000,
+                        "efficiency": {"available": True, "ratio_raw": 50000},
+                    }
+                ],
+            },
+            "inventory": {
+                "shortages": {
+                    "entries": [
+                        {
+                            "archetype": "infantry_equipment",
+                            "deficit_raw": 50000 * 100000,
+                            "daily_consumption_raw": 500 * 100000,
+                            "daily_production_raw": 100 * 100000,
+                            "daily_balance_raw": -400 * 100000,
+                        }
+                    ]
+                }
+            },
+        }
+        calc = economy_calculators.calculate_production_allocator(state)
+        self.assertTrue(calc.get("available"))
+        self.assertEqual(calc["recommended_allocation"][0]["recommended_factories"], 40)
 
 
 if __name__ == "__main__":

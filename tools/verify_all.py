@@ -181,6 +181,7 @@ def check_rva_1201_hygiene() -> tuple[bool, str]:
         return False, f"duplicates names={dup_names} vals={dup_vals}"
     migrated = (
         "equipment_designer_binding.inc",
+        "event_effect_tree.inc",
         "intelligence_agency_binding.inc",
         "invasion_and_paradrop_binding.inc",
         "market_and_aid_binding.inc",

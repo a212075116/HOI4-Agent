@@ -304,7 +304,7 @@ def find_unresolved_pre_wait_alerts(state):
     prod=state.get("production") if isinstance(state.get("production"),dict) else {}
     free_mil=prod.get("available_military_factories")
     if prod.get("available") is not False and type(free_mil) is int and free_mil>0:
-        can_assign=op_ok("production.assign") and any(isinstance(ln,dict) and type(ln.get("requested_factories")) is int and ln["requested_factories"]<15 for ln in (prod.get("lines") or []))
+        can_assign=op_ok("production.assign") and any(isinstance(ln,dict) and type(ln.get("requested_factories")) is int and ln["requested_factories"]<150 for ln in (prod.get("lines") or []))
         can_create=op_ok("production.create") and "create_capability_version" in prod and any(isinstance(c,dict) and c.get("military_line_supported") is True and c.get("already_producing") is False for c in (prod.get("equipment_choices") or []))
         if can_assign or can_create:unresolved.append("idle_mil_factories")
     mil=state.get("military") if isinstance(state.get("military"),dict) else {}
@@ -773,7 +773,7 @@ def validate_decision(state,decision):
         validate_production_create(state,parameter,secondary)
     if operation=="production.assign":
         prod=state.get("production",{});lines=prod.get("lines")
-        if "unit" in decision or not 0<=parameter<2048 or not 0<=secondary<=15:raise ValueError("PRODUCTION_ASSIGN_PARAMETERS_INVALID")
+        if "unit" in decision or not 0<=parameter<2048 or not 0<=secondary<=150:raise ValueError("PRODUCTION_ASSIGN_PARAMETERS_INVALID")
         if isinstance(lines,list):
             row=next((x for x in lines if isinstance(x,dict) and x.get("line")==parameter),None)
             if not row:raise ValueError("PRODUCTION_ASSIGN_LINE_NOT_FOUND")

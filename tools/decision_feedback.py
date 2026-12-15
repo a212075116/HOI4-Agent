@@ -493,7 +493,7 @@ def _build_rejection_feedback(state, decision, reason, *, max_alternatives=12):
                 "lines": [
                     {"line": ln.get("line"), "equipment": ln.get("equipment"), "req": ln.get("requested_factories")}
                     for ln in (prod.get("lines") or [])
-                    if isinstance(ln, dict) and isinstance(ln.get("requested_factories"), int) and ln["requested_factories"] < 15
+                    if isinstance(ln, dict) and isinstance(ln.get("requested_factories"), int) and ln["requested_factories"] < 150
                 ][:max_alternatives],
                 "creatable_equipment": [
                     {"equipment": c.get("equipment"), "name": c.get("name")}
@@ -1324,7 +1324,7 @@ def _build_rejection_feedback(state, decision, reason, *, max_alternatives=12):
         prod = state.get("production") or {}
         avail = prod.get("available_military_factories")
         info["hint"] = (
-            "Pass parameter=<line> from production.lines[].line and secondary=0..15 as the exact NEW TOTAL factories on that line "
+            "Pass parameter=<line> from production.lines[].line and secondary=0..150 as the exact NEW TOTAL factories on that line (0 deletes the line) "
             "(never an increment/delta; e.g. if req=4 and free_mils=0, assign(line, 2) requests 2 total, and zero out unused lines to 0 first); "
             "total net increases across a batch cannot exceed available_military_factories."
         )

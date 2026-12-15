@@ -98,6 +98,7 @@ bool EventText(DWORD getter,uintptr_t item,uintptr_t scope,std::string& out) {
     ((void* (__fastcall*)(void*,NativeString*,void*))(g_base+getter))((void*)item,&text,(void*)scope);
     return NativeTextConsume(text,out);
 }
+#include "event_effect_tree.inc"
 struct PopupItem {
     uintptr_t ptr = 0;
     uint32_t id = 0;
@@ -452,12 +453,29 @@ bool EventsJson(const char* path) {
     }
     fprintf(file,"],\"scope\":\"pending_native_direct_country_choices\",\"events\":[");
     bool ok=true;unsigned emitted=0;
+    bool fullTree=EventEffectTreeReady();
     for(const EventRow& row:v.rows) {
-        std::string title,description;
+        std::string title,description,evKey;
         bool updated=AgentVersionNew(g_sha.c_str());
         if(!EventText(updated?A1194(0x120cce0):0x1180110,row.event,row.scope,title)||!EventText(updated?A1194(0x120ca00):0x117fe30,row.event,row.scope,description)){ok=false;break;}
-        fprintf(file,"%s{\"id\":%u,\"requires_choice\":true,\"title\":",emitted?",":"",row.id);ResearchJsonString(file,title);
+        EventReadKeyString(row.event,evKey);
+        bool isNews=EventReadFlagByte(row.event,0x424u);
+        std::set<uintptr_t> visited;
+        visited.insert(row.event);
+        fprintf(file,"%s{\"id\":%u,\"requires_choice\":true,\"is_news\":%s,\"event_key\":",emitted?",":"",row.id,isNews?"true":"false");
+        ResearchJsonString(file,evKey);
+        fprintf(file,",\"title\":");ResearchJsonString(file,title);
         fprintf(file,",\"description\":");ResearchJsonString(file,description);
+        if(fullTree) {
+            EffectInspection imm=EventInspectEffectRoot(row.event+0x238u,row.scope,true);
+            if(!imm.visibleText.empty()){fprintf(file,",\"immediate_effects_text\":");ResearchJsonString(file,imm.visibleText);}
+            if(!imm.hiddenText.empty()){fprintf(file,",\"immediate_hidden_effects_text\":");ResearchJsonString(file,imm.hiddenText);}
+            if(!imm.triggered.empty()){fprintf(file,",\"immediate_triggered_events\":");EventEmitTriggeredListJson(file,imm.triggered,row.scope,visited,1);}
+            EffectInspection aft=EventInspectEffectRoot(row.event+0x310u,row.scope,true);
+            if(!aft.visibleText.empty()){fprintf(file,",\"after_effects_text\":");ResearchJsonString(file,aft.visibleText);}
+            if(!aft.hiddenText.empty()){fprintf(file,",\"after_hidden_effects_text\":");ResearchJsonString(file,aft.hiddenText);}
+            if(!aft.triggered.empty()){fprintf(file,",\"after_triggered_events\":");EventEmitTriggeredListJson(file,aft.triggered,row.scope,visited,1);}
+        }
         fprintf(file,",\"option_scope\":\"original_ui_visible_only\",\"options\":[");unsigned visible=0;
         for(unsigned i=0;i<row.count;++i) {uintptr_t option=0;bool allowed=false;std::string text,effects;
             if(!EventOption(row,i,option,allowed)){ok=false;break;}
@@ -465,7 +483,15 @@ bool EventsJson(const char* path) {
             if(!EventText(updated?A1194(0x15d4ef0):0x1539c20,option,row.scope,text)||!EventText(updated?A1194(0x15d4e70):0x1539ba0,option,row.scope,effects)){ok=false;break;}
             fprintf(file,"%s{\"index\":%u,\"can_select\":true,\"text\":",visible?",":"",i);++visible;
             ResearchJsonString(file,text);fprintf(file,",\"effects_text\":");ResearchJsonString(file,effects);
-            fprintf(file,",\"effects_scope\":\"native_ui_tooltip_not_full_scripts\",\"complete_effects_available\":false}");}
+            if(fullTree) {
+                EffectInspection oTree=EventInspectEffectRoot(option+0x120u,row.scope,false);
+                if(!oTree.hiddenText.empty()){fprintf(file,",\"hidden_effects_text\":");ResearchJsonString(file,oTree.hiddenText);}
+                if(!oTree.triggered.empty()){fprintf(file,",\"triggered_events\":");EventEmitTriggeredListJson(file,oTree.triggered,row.scope,visited,1);}
+                fprintf(file,",\"effects_scope\":\"native_full_effect_tree_with_hidden_and_triggered_events\",\"complete_effects_available\":true}");
+            } else {
+                fprintf(file,",\"effects_scope\":\"native_ui_tooltip_not_full_scripts\",\"complete_effects_available\":false}");
+            }
+        }
         fprintf(file,"]}");if(!ok)break;++emitted;
     }
     fprintf(file,"]}");if(fclose(file))ok=false;return ok;

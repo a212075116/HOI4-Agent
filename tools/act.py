@@ -450,7 +450,7 @@ def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, o
             projected={"snapshot":copy.deepcopy(snapshot),"production":quote.get("production",{})}
             integrate_production_capability(projected);validate_production_create(projected,hours,technology)
             snapshot=projected["snapshot"];cap=snapshot["capabilities"].get("production",{})
-        if not cap.get("available") or (operation=="production.assign" and (not cap.get("assign_available") or not 0<=hours<2048 or not 0<=technology<=15)) or (operation=="production.create" and (not cap.get("create_available") or not 0<=hours<4096 or technology!=0)) or (operation=="production.set_mio" and (unit is not None or type(hours)is not int or not 0<=hours<2048 or type(technology)is not int or (not 0<=technology<256 and technology!=0xffff))):
+        if not cap.get("available") or (operation=="production.assign" and (not cap.get("assign_available") or not 0<=hours<2048 or not 0<=technology<=150)) or (operation=="production.create" and (not cap.get("create_available") or not 0<=hours<4096 or technology!=0)) or (operation=="production.set_mio" and (unit is not None or type(hours)is not int or not 0<=hours<2048 or type(technology)is not int or (not 0<=technology<256 and technology!=0xffff))):
             raise ValueError("PRODUCTION_UNAVAILABLE_OR_INVALID_SELECTION")
     if operation=="inventory.observe" and (hours or technology or not snapshot["capabilities"].get("inventory",{}).get("available")):
         raise ValueError("INVENTORY_UNAVAILABLE_OR_INVALID_INPUT")

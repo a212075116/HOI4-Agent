@@ -128,12 +128,77 @@ def _dedupe_popup_decisions(decisions):
     return deduped, coalesced
 
 
+def _coalesce_training_decisions(decisions):
+    """Coalesce repeated `military.train` actions for the same (template, province, series) inside one batch."""
+    out = []
+    slot_by_key = {}
+    coalesced = 0
+    for d in decisions:
+        if not isinstance(d, dict) or d.get("operation") != "military.train":
+            out.append(d)
+            continue
+        p_raw = d.get("parameter", 0)
+        s_raw = d.get("secondary", 0)
+        cnt_raw = d.get("count")
+        ser_raw = d.get("series")
+        # Only auto-coalesce unpacked template index or string name (leave pre-packed ints alone if count/series unset and > 255)
+        if isinstance(p_raw, int) and not isinstance(p_raw, bool) and p_raw > 255:
+            t_idx = p_raw & 0xFF
+            par = ((p_raw >> 8) & 0xFF) or 1
+            ser_b = (p_raw >> 16) & 0xFF
+            ser_norm = "infinite" if ser_b == 255 else (ser_b or 1)
+            key = ("idx", t_idx, s_raw, ser_norm)
+            add_cnt = par
+        else:
+            if isinstance(cnt_raw, int) and not isinstance(cnt_raw, bool) and 1 <= cnt_raw <= 64:
+                add_cnt = cnt_raw
+            elif cnt_raw is None:
+                add_cnt = 1
+            else:
+                out.append(d)
+                continue
+            if ser_raw is None:
+                ser_norm = 1
+            elif isinstance(ser_raw, str) and ser_raw.strip().lower() in ("infinite", "inf", "0"):
+                ser_norm = "infinite"
+            elif isinstance(ser_raw, int) and not isinstance(ser_raw, bool) and ser_raw == 0:
+                ser_norm = "infinite"
+            else:
+                ser_norm = ser_raw
+            p_key = p_raw.strip().lower() if isinstance(p_raw, str) else p_raw
+            key = ("raw", p_key, s_raw, ser_norm)
+        prev_idx = slot_by_key.get(key)
+        if prev_idx is not None:
+            prev_d = out[prev_idx]
+            prev_cnt = prev_d.get("count")
+            if not (isinstance(prev_cnt, int) and not isinstance(prev_cnt, bool)):
+                prev_cnt = ((prev_d["parameter"] >> 8) & 0xFF or 1) if isinstance(prev_d.get("parameter"), int) and prev_d["parameter"] > 255 else 1
+            if prev_cnt + add_cnt <= 64:
+                merged = dict(prev_d)
+                if isinstance(merged.get("parameter"), int) and not isinstance(merged.get("parameter"), bool) and merged["parameter"] > 255:
+                    merged["parameter"] = merged["parameter"] & 0xFF
+                merged["count"] = prev_cnt + add_cnt
+                if ser_norm == "infinite":
+                    merged["series"] = "infinite"
+                elif ser_norm != 1:
+                    merged["series"] = ser_norm
+                out[prev_idx] = merged
+                coalesced += 1
+                continue
+        item = dict(d)
+        slot_by_key[key] = len(out)
+        out.append(item)
+    return out, coalesced
+
+
 def _partition_mcp_chunks(decisions):
     """Partition 1..16 MCP decisions into maximal native-valid chunks so SOLO/TERMINAL/options chains auto-sequence."""
     chunks = []
     cur = []
     for d in decisions:
         op = d.get("operation") if isinstance(d, dict) else None
+        sec_val = d.get("secondary") if isinstance(d, dict) else None
+        is_prod_delete = op in ("production.assign", "production.assign_dockyards") and sec_val in (0, "0")
         is_solo = (
             op in ("military.army_fill", "military.pull_reserve")
             or (
@@ -142,11 +207,12 @@ def _partition_mcp_chunks(decisions):
             )
         )
         is_idx0 = op in batch_helpers.REQUIRES_INITIAL_REVISION_OPERATIONS
-        # Context-shifting ops (deploy, accept_popup, redeploy, cancel, army_training) end their chunk so queue
-        # indices, popup IDs, and unit contexts refresh cleanly before consecutive or subsequent steps.
+        # Context-shifting ops (deploy, accept_popup, redeploy, cancel, army_training, military.train,
+        # and 0-factory production line deletions) end their chunk so queue/line indices refresh cleanly.
         is_term = (
             op in batch_helpers.TERMINAL_BATCH_OPERATIONS
-            or op in ("military.army_training", "events.accept_popup", "military.redeploy", "military.cancel")
+            or op in ("military.army_training", "events.accept_popup", "military.redeploy", "military.cancel", "military.train")
+            or is_prod_delete
         )
         if is_solo:
             if cur:
@@ -182,6 +248,7 @@ class Hoi4McpRuntime:
         stage_host_fn=None,
         real_host_dir=None,
     ):
+        self._purging_zero_lines = False
         self.session_cls = session_cls or recoverable.RecoverablePlayerSession
         self.existing_pids_fn = existing_pids_fn or (lambda: host_process.pids("hoi4.exe"))
         self.launch_fn = launch_fn or self._default_launch_proc
@@ -2066,6 +2133,64 @@ class Hoi4McpRuntime:
                 self._record_diag("staff_notes.pre_wait", exc)
         return notes
 
+    def _purge_zero_factory_lines(self, session, executed_ops):
+        """Script-level safety net: immediately delete any 0-factory military/naval line."""
+        if self._purging_zero_lines or not isinstance(getattr(session, "state", None), dict):
+            return []
+        if not any(str(op).startswith("production.") for op in (executed_ops or ())):
+            return []
+        snap = session.state.get("snapshot") or {}
+        if not ((snap.get("capabilities") or {}).get("production") or {}).get("assign_available"):
+            return []
+        deleted = []
+        self._purging_zero_lines = True
+        try:
+            for _ in range(8):
+                prod = session.state.get("production") or {}
+                zero_mil = sorted(
+                    [
+                        int(ln["line"])
+                        for ln in (prod.get("lines") or [])
+                        if isinstance(ln, dict) and isinstance(ln.get("line"), int) and ln.get("requested_factories") == 0
+                    ],
+                    reverse=True,
+                )
+                zero_nav = sorted(
+                    [
+                        int(ln["line"])
+                        for ln in (prod.get("naval_lines") or [])
+                        if isinstance(ln, dict) and isinstance(ln.get("line"), int) and ln.get("requested_dockyards") == 0
+                    ],
+                    reverse=True,
+                )
+                if not zero_mil and not zero_nav:
+                    break
+                cur_snap = session.state.get("snapshot") or {}
+                cur_turn = session.record["actions"] + 1
+                if zero_mil:
+                    target_idx = zero_mil[0]
+                    op_name = "production.assign"
+                else:
+                    target_idx = zero_nav[0]
+                    op_name = "production.assign_dockyards"
+                dec = {
+                    "operation": op_name,
+                    "parameter": target_idx,
+                    "secondary": 0,
+                    "world": cur_snap["world"]["incarnation"],
+                    "action_revision": cur_snap["action_revision"],
+                    "reason": "auto_delete_illegal_zero_factory_production_line",
+                }
+                sc, st, rej = self._step_payload_once(session, {"turn": cur_turn, "decision": dec})
+                if sc is not None or rej is not None or not st:
+                    break
+                deleted.append({"operation": op_name, "line": target_idx})
+        except Exception as exc:
+            self._record_diag("production.purge_zero_lines", exc)
+        finally:
+            self._purging_zero_lines = False
+        return deleted
+
     def _format_action_result(
         self,
         session,
@@ -2084,6 +2209,14 @@ class Hoi4McpRuntime:
         note_state=None,
         batch_decision_details=None,
     ):
+        auto_deleted_zero = []
+        if stop_code is None and rejection is None:
+            ran_ops = [
+                st.get("operation") or (st.get("decision") or {}).get("operation")
+                for st in (new_steps or ())
+                if isinstance(st, dict) and st.get("status") not in ("locally_rejected", "failed_no_resend")
+            ]
+            auto_deleted_zero = self._purge_zero_factory_lines(session, ran_ops)
         snap = session.state["snapshot"]
         defeated = strategic_planner.detect_country_defeat(session.state, prev_state=prev_state)
         if defeated is not None:
@@ -2194,6 +2327,10 @@ class Hoi4McpRuntime:
             res["blocked_by"] = blocked_by
         if coalesced_popups > 0:
             res["coalesced_popups"] = coalesced_popups
+        if self._last_wait_meta.get("coalesced_training"):
+            res["coalesced_training"] = self._last_wait_meta["coalesced_training"]
+        if auto_deleted_zero:
+            res["auto_deleted_zero_factory_lines"] = auto_deleted_zero
         if chunks_executed > 1:
             res["chunks_executed"] = chunks_executed
         if skipped_remaining > 0:
@@ -2206,11 +2343,30 @@ class Hoi4McpRuntime:
             res["pending_events"] = [
                 {
                     "id": e.get("id"),
+                    **({"is_news": bool(e.get("is_news"))} if "is_news" in e else {}),
+                    **({"event_key": e.get("event_key")} if e.get("event_key") else {}),
                     "title": e.get("title"),
+                    **({"description": e.get("description")} if e.get("description") else {}),
                     "requires_choice": e.get("requires_choice"),
-                    "options": [{"index": o.get("index"), "can_select": o.get("can_select"), "text": o.get("text")} for o in (e.get("options") or [])[:4]],
+                    **({"immediate_effects": e.get("immediate_effects")} if e.get("immediate_effects") else {}),
+                    **({"immediate_hidden_effects": e.get("immediate_hidden_effects")} if e.get("immediate_hidden_effects") else {}),
+                    **({"immediate_triggered_events": e.get("immediate_triggered_events")} if e.get("immediate_triggered_events") else {}),
+                    **({"after_effects": e.get("after_effects")} if e.get("after_effects") else {}),
+                    **({"after_hidden_effects": e.get("after_hidden_effects")} if e.get("after_hidden_effects") else {}),
+                    **({"after_triggered_events": e.get("after_triggered_events")} if e.get("after_triggered_events") else {}),
+                    "options": [
+                        {
+                            "index": o.get("index"),
+                            "can_select": o.get("can_select"),
+                            "text": o.get("text"),
+                            **({"effects": o.get("effects")} if o.get("effects") else {}),
+                            **({"hidden_effects": o.get("hidden_effects")} if o.get("hidden_effects") else {}),
+                            **({"triggered_events": o.get("triggered_events")} if o.get("triggered_events") else {}),
+                        }
+                        for o in (e.get("options") or [])
+                    ],
                 }
-                for e in (ev_dom.get("events") or [])[:3]
+                for e in (ev_dom.get("events") or [])[:6]
             ]
         option_keys_queried = [
             batch_helpers.OPTION_RECEIPT_FIELDS[op][1]
@@ -3476,6 +3632,9 @@ class Hoi4McpRuntime:
         initial_rev = initial_snap["action_revision"]
         start_turn = session.record["actions"] + 1
         deduped_decisions, coalesced_popups = _dedupe_popup_decisions(decisions)
+        deduped_decisions, coalesced_training = _coalesce_training_decisions(deduped_decisions)
+        if coalesced_training > 0:
+            self._last_wait_meta["coalesced_training"] = coalesced_training
         dec_index_by_id = {id(d): i for i, d in enumerate(deduped_decisions)}
 
         init_q = (((session.state or {}).get("military") or {}).get("training") or {}).get("queue") or []
@@ -4115,7 +4274,7 @@ def handle_rpc_request(runtime, request):
                     "support dry_run=true zero-cost pre-flight checks (and auto_quote=true safe quote prefetch on hoi4_act, including military.frontline_create), return compact <1.5 KB receipts (with "
                     "status='noop_blocked' + blocked_by diagnostics if time.wait advances 0h, plus non-blocking `staff_notes` when relevant), and auto-sequence "
                     "SOLO/TERMINAL/options chains. Call hoi4_observe_digest(full_refresh=true) to resync stale snapshots "
-                    "(preserving matching cached_options), pass NEW TOTAL factories (0..15) for production.assign, "
+                    "(preserving matching cached_options), pass NEW TOTAL factories (0..150; 0 deletes the line) for production.assign, "
                     "and call hoi4_finish_session when done."
                 ),
             },

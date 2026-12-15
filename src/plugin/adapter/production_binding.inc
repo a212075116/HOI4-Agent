@@ -128,9 +128,67 @@ bool ProductionJson(const char* path) {
         fprintf(file,"%s{\"equipment\":%u,\"name\":",i?",":"",i);ResearchJsonString(file,name);fprintf(file,",\"military_line_supported\":%s}",ProductionMilitaryVariant(item)?"true":"false");}
     fprintf(file,"],\"equipment_choices_scope\":\"current_country_owned_variants\"");}if(EquipmentDesigner1201Ready())fprintf(file,",\"designer_supported\":true");if(ProdSwapConvert1201Ready())fprintf(file,",\"swap_convert_supported\":true");ProductionNavalJson(file,view);ProductionMioJson(file,view);CountryResourcesJson(file,view);FuelJson(file);TradeJson(file,view);fprintf(file,"}");if(fclose(file))ok=false;return ok;
 }
+static uint64_t g_prodRemoveLineId = 0;
+
+static bool ProductionRemoveBindings1201(bool isRefit) {
+    if (!AgentVersion120x(g_sha.c_str())) return false;
+    DWORD vt = 0;
+    const char* rtti = isRefit ? ".?AVCRemoveShipRefitProductionLineCommand@@" : ".?AVCRemoveProductionLineCommand@@";
+    DWORD expectedVt = isRefit ? A1201(kRva1201_RemoveShipRefitCmdVt) : A1201(kRva1201_RemoveProdLineCmdVt);
+    DWORD factory = isRefit ? A1201(kRva1201_RemoveShipRefitCmdFactory) : A1201(kRva1201_RemoveProdLineCmdFactory);
+    DWORD checkFn = isRefit ? A1201(kRva1201_RemoveShipRefitCmdCheck) : A1201(kRva1201_RemoveProdLineCmdCheck);
+    return ResearchType(vt, rtti) && vt == expectedVt && TimeCode(factory, 12) && TimeCode(checkFn, 8);
+}
+
+static int ProductionRemoveLineSubmit1201(uint64_t lineId, bool isRefit) {
+    if (!lineId || !ProductionRemoveBindings1201(isRefit)) return 0;
+    DWORD expectedVt = isRefit ? A1201(kRva1201_RemoveShipRefitCmdVt) : A1201(kRva1201_RemoveProdLineCmdVt);
+    DWORD factory = isRefit ? A1201(kRva1201_RemoveShipRefitCmdFactory) : A1201(kRva1201_RemoveProdLineCmdFactory);
+    unsigned char* command = (unsigned char*)((void* (__fastcall*)(void))(g_base + factory))();
+    if (!command || !ResearchObject((uintptr_t)command, expectedVt)) return 0;
+    memcpy(command + 0x28, &lineId, 8);
+    void** table = *(void***)command;
+    if (!((unsigned char (__fastcall*)(void*, void*))table[9])(command, nullptr)) {
+        ((void* (__fastcall*)(void*, unsigned))table[0])(command, 1);
+        return 0;
+    }
+    uintptr_t app = 0;
+    if (!Ptr(g_base + NativeAdapter_Symbol(NSY_APP), app)) {
+        ((void* (__fastcall*)(void*, unsigned))table[0])(command, 1);
+        return 0;
+    }
+    void* client = ((void* (__fastcall*)(void*))(*(void***)app)[17])((void*)app);
+    if (!client) {
+        ((void* (__fastcall*)(void*, unsigned))table[0])(command, 1);
+        return 0;
+    }
+    return ((unsigned char (__fastcall*)(void*, void*, unsigned char))(g_base + g_research.queue))(client, command, 0) ? 1 : 0;
+}
+
+static bool ProductionLineIdPresent(const ConstructionView& view, uint64_t targetId) {
+    uintptr_t data = 0;
+    unsigned count = 0;
+    if (!Ptr((void*)(view.production + 0x58), data) || !Read((void*)(view.production + 0x64), &count, 4) || count > 2048) return true;
+    for (unsigned i = 0; i < count; ++i) {
+        uintptr_t ln = 0;
+        uint64_t lid = 0;
+        if (Ptr((void*)(data + (size_t)i * 8), ln) && ln && Read((void*)(ln + 8), &lid, 8) && lid == targetId) return true;
+    }
+    return false;
+}
+
 int ProductionAssign(unsigned index,unsigned desired) {
-    ConstructionView view;uintptr_t line=0;if(desired>15||!ProductionBindings()||!ProductionCurrent(view)||!NativeAdapter_TimeCanControl()||!ProductionLine(view,index,line))return 0;
+    ConstructionView view;uintptr_t line=0;if(desired>150||!ProductionBindings()||!ProductionCurrent(view)||!NativeAdapter_TimeCanControl()||!ProductionLine(view,index,line))return 0;
     int previous=0;if(!Read((void*)(line+0xe8),&previous,4)||previous<0||previous>150)return 0;
+    uint64_t id=0;if(!Read((void*)(line+8),&id,8)||!id)return 0;
+    g_prodRemoveLineId = 0;
+    // Vanilla HOI4 never allows 0-factory production lines: setting factories to 0 deletes the line natively.
+    if (desired == 0) {
+        if (!AgentVersion120x(g_sha.c_str())) return 0;
+        g_prodRemoveLineId = id;
+        if (!ProductionRemoveLineSubmit1201(id, false)) { g_prodRemoveLineId = 0; return 0; }
+        return 1;
+    }
     if(previous==(int)desired)return 1;
     long long total=0;int allocated=0,other=0;
     unsigned shift=0;if(!AgentProductionShift(g_sha.c_str(),&shift))return 0;
@@ -141,7 +199,7 @@ int ProductionAssign(unsigned index,unsigned desired) {
     if(g_production.inplace){command=(unsigned char*)((void* (__fastcall*)(size_t))(g_base+g_production.allocator))(0x38);if(command)((void* (__fastcall*)(void*))(g_base+g_production.factory))(command);}
     else command=(unsigned char*)((void* (__fastcall*)(void))(g_base+g_production.factory))();
     if(!command||!ResearchObject((uintptr_t)command,g_production.command))return 0;
-    uint64_t id=0;Read((void*)(line+8),&id,8);memcpy(command+0x28,&id,8);*(int*)(command+0x30)=(int)desired-previous;
+    memcpy(command+0x28,&id,8);*(int*)(command+0x30)=(int)desired-previous;
     void** table=*(void***)command;
     if(!((unsigned char (__fastcall*)(void*,void*))table[9])(command,nullptr)){((void* (__fastcall*)(void*,unsigned))table[0])(command,1);return 0;}
     uintptr_t app=0;if(!Ptr(g_base+NativeAdapter_Symbol(NSY_APP),app)){((void* (__fastcall*)(void*,unsigned))table[0])(command,1);return 0;}
@@ -151,7 +209,11 @@ int ProductionAssign(unsigned index,unsigned desired) {
 }
 int ProductionAssigned(unsigned index,unsigned desired) {
     ConstructionView view;uintptr_t line=0;unsigned actual=0;
-    if(!ProductionBindings()||!ProductionCurrent(view)||!ProductionLine(view,index,line)||!Read((void*)(line+0xe8),&actual,4))return -1;
+    if(!ProductionBindings()||!ProductionCurrent(view))return -1;
+    if(desired==0 && g_prodRemoveLineId) {
+        return ProductionLineIdPresent(view, g_prodRemoveLineId) ? 0 : 1;
+    }
+    if(!ProductionLine(view,index,line)||!Read((void*)(line+0xe8),&actual,4))return -1;
     return actual==desired?1:0;
 }
 bool ProductionNewChoicesSignature(const ConstructionView& view,uint64_t& hash) {

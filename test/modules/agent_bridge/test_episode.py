@@ -133,7 +133,7 @@ class EpisodeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PRODUCTION_ASSIGN_INSUFFICIENT_FACTORIES"):
             episode.validate_decision(state, dict(base, operation="production.assign", parameter=2, secondary=6))
         with self.assertRaisesRegex(ValueError, "PRODUCTION_ASSIGN_PARAMETERS_INVALID"):
-            episode.validate_decision(state, dict(base, operation="production.assign", parameter=0, secondary=16))
+            episode.validate_decision(state, dict(base, operation="production.assign", parameter=0, secondary=151))
 
         self.assertEqual(episode.validate_decision(state, dict(base, operation="construction.queue", parameter=65, secondary=20013)), ("construction.queue", 65, 20013))
         with self.assertRaisesRegex(ValueError, "CONSTRUCTION_QUEUE_INVALID_TYPE"):

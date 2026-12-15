@@ -510,9 +510,9 @@ class WarCountdownPlannerTests(unittest.TestCase):
             {
                 "archetype": "infantry_equipment",
                 "stockpile_raw": "0",
-                "need_raw": "500000000",
-                "balance_raw": "-500000000",
-                "deficit_raw": "500000000",
+                "need_raw": "800000000",
+                "balance_raw": "-800000000",
+                "deficit_raw": "800000000",
                 "daily_production_raw": "5000000",
                 "daily_balance_raw": "5000000",
             }

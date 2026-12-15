@@ -2246,6 +2246,63 @@ def _digest_politics(politics, prev_politics, *, force_details, slim=False, snap
     return out
 
 
+def _clean_triggered_events(items):
+    out = []
+    for te in (items or []):
+        if not isinstance(te, dict):
+            continue
+        row = {
+            "event_key": clean_text(te.get("event_key")),
+            "trigger_kind": te.get("trigger_kind"),
+            "is_news": bool(te.get("is_news")),
+            "is_hidden_event": bool(te.get("is_hidden_event")),
+            "from_hidden_effect": bool(te.get("from_hidden_effect")),
+            "delay_hours": int(te.get("delay_hours") or 0),
+            "title": clean_text(te.get("title")),
+            "description": clean_text(te.get("description")),
+        }
+        if te.get("scope_hint"):
+            row["scope_hint"] = clean_text(te.get("scope_hint"))
+        if te.get("truncated_recursion"):
+            row["truncated_recursion"] = True
+        for raw_k, dst_k in (
+            ("immediate_effects_text", "immediate_effects"),
+            ("immediate_hidden_effects_text", "immediate_hidden_effects"),
+            ("after_effects_text", "after_effects"),
+            ("after_hidden_effects_text", "after_hidden_effects"),
+        ):
+            val = clean_text(te.get(raw_k))
+            if val:
+                row[dst_k] = val
+        for raw_k, dst_k in (
+            ("immediate_triggered_events", "immediate_triggered_events"),
+            ("after_triggered_events", "after_triggered_events"),
+        ):
+            nested = _clean_triggered_events(te.get(raw_k))
+            if nested:
+                row[dst_k] = nested
+        opts = []
+        for opt in (te.get("options") or []):
+            if not isinstance(opt, dict):
+                continue
+            o_row = {
+                "index": opt.get("index"),
+                "text": clean_text(opt.get("text")),
+                "effects": clean_text(opt.get("effects_text")),
+            }
+            h_eff = clean_text(opt.get("hidden_effects_text"))
+            if h_eff:
+                o_row["hidden_effects"] = h_eff
+            t_evs = _clean_triggered_events(opt.get("triggered_events"))
+            if t_evs:
+                o_row["triggered_events"] = t_evs
+            opts.append(o_row)
+        if opts:
+            row["options"] = opts
+        out.append(row)
+    return out
+
+
 def _digest_events(events):
     if not isinstance(events, dict):
         return None
@@ -2255,22 +2312,49 @@ def _digest_events(events):
     for ev in (events.get("events") or []):
         if not isinstance(ev, dict):
             continue
-        cleaned_events.append({
+        ev_row = {
             "id": ev.get("id"),
             "requires_choice": ev.get("requires_choice"),
+            **({"is_news": bool(ev.get("is_news"))} if "is_news" in ev else {}),
+            **({"event_key": clean_text(ev.get("event_key"))} if ev.get("event_key") else {}),
             "title": clean_text(ev.get("title")),
             "description": clean_text(ev.get("description")),
-            "options": [
-                {
-                    "index": opt.get("index"),
-                    "can_select": opt.get("can_select"),
-                    "text": clean_text(opt.get("text")),
-                    "effects": clean_text(opt.get("effects_text")),
-                }
-                for opt in (ev.get("options") or [])
-                if isinstance(opt, dict)
-            ],
-        })
+        }
+        for raw_k, dst_k in (
+            ("immediate_effects_text", "immediate_effects"),
+            ("immediate_hidden_effects_text", "immediate_hidden_effects"),
+            ("after_effects_text", "after_effects"),
+            ("after_hidden_effects_text", "after_hidden_effects"),
+        ):
+            val = clean_text(ev.get(raw_k))
+            if val:
+                ev_row[dst_k] = val
+        for raw_k, dst_k in (
+            ("immediate_triggered_events", "immediate_triggered_events"),
+            ("after_triggered_events", "after_triggered_events"),
+        ):
+            nested = _clean_triggered_events(ev.get(raw_k))
+            if nested:
+                ev_row[dst_k] = nested
+        opts_out = []
+        for opt in (ev.get("options") or []):
+            if not isinstance(opt, dict):
+                continue
+            o_row = {
+                "index": opt.get("index"),
+                "can_select": opt.get("can_select"),
+                "text": clean_text(opt.get("text")),
+                "effects": clean_text(opt.get("effects_text")),
+            }
+            h_eff = clean_text(opt.get("hidden_effects_text"))
+            if h_eff:
+                o_row["hidden_effects"] = h_eff
+            t_evs = _clean_triggered_events(opt.get("triggered_events"))
+            if t_evs:
+                o_row["triggered_events"] = t_evs
+            opts_out.append(o_row)
+        ev_row["options"] = opts_out
+        cleaned_events.append(ev_row)
     raw_popups = events.get("popups") if isinstance(events.get("popups"), list) else []
     deduped_popups = []
     seen_popup_ids = set()
@@ -2284,7 +2368,7 @@ def _digest_events(events):
             "source": p.get("source"),
             "kind": p.get("kind"),
             "title": clean_text(p.get("title")),
-            "description": clean_text(p.get("description") or "")[:160],
+            "description": clean_text(p.get("description") or ""),
             **({"can_accept": True} if p.get("can_accept") else {}),
             **({"sender_country_id": p.get("sender_country_id")} if p.get("sender_country_id") else {}),
             **({"sender_tag": p.get("sender_tag")} if p.get("sender_tag") else {}),

@@ -17,7 +17,7 @@ except ImportError:  # pragma: no cover - package import fallback
 
 
 _DEFAULT_SCALE = 100000.0
-_MAX_FACTORIES_PER_LINE = 15
+_MAX_FACTORIES_PER_LINE = 150
 _MAX_FACTORIES_PER_CONSTRUCTION_SLOT = 15
 _DAYS_PER_MONTH = 30.0
 _RE_ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
@@ -545,12 +545,12 @@ def _evaluate_line_swap(line_infos, params, defines, max_days=730, state=None):
 
 
 def calculate_production_allocator(state, *, params=None, game_root=None):
-    """Allocate integer military factories (0..15/line) to clear equipment deficits.
+    """Allocate integer military factories (0..150/line; 0 deletes the line) to clear equipment deficits.
 
     Uses runtime `inventory.shortages.entries` and `production.lines` to estimate
     each line's effective daily output per factory, compute needed factories to
     cover ongoing consumption + clear deficits within `target_days`, and optimize
-    integer factory assignments under total military factory and 0..15/line caps.
+    integer factory assignments under total military factory and 0..150/line caps.
     Also models HOI4 quadratic factory efficiency ramp-up and line-swap ROI.
     """
     st = state if isinstance(state, dict) else {}
@@ -668,7 +668,7 @@ def calculate_production_allocator(state, *, params=None, game_root=None):
             "priority": prio,
         }
 
-    # Greedy concave marginal-utility integer solver over 0..15 per line.
+    # Greedy concave marginal-utility integer solver over 0..150 per line.
     # Resource-starved lines (res_factor <= 0.35) are capped at min(cur_req, 1)
     # — or 0 when severely starved (res_factor <= 0.25) and healthy demand exists —
     # and never outbid healthy lines (including healthy equipment stockpiling).

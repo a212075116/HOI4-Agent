@@ -269,7 +269,10 @@ def apply_optimistic_delta(working_state, operation, parameter, secondary, *, un
                     freed = max(0, min(active, prev) - secondary)
                     prod["available_military_factories"] = avail + freed
                     line["active_factories"] = active - freed
-            line["requested_factories"] = secondary
+            if secondary == 0 and isinstance(prod.get("lines"), list):
+                prod["lines"] = [x for x in prod["lines"] if not (isinstance(x, dict) and x.get("line") == parameter)]
+            else:
+                line["requested_factories"] = secondary
     elif operation == "construction.queue":
         con = working_state.get("construction") or {}
         if isinstance(con.get("queue"), list):

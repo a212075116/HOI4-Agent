@@ -1126,19 +1126,19 @@ def _run_apply_production_plan(runtime, params, dry_run):
             l_idx = act_row.get("parameter")
             t_fac = act_row.get("secondary")
             if isinstance(l_idx, int) and not isinstance(l_idx, bool) and l_idx in by_line:
-                if isinstance(t_fac, int) and not isinstance(t_fac, bool) and 0 <= t_fac <= 15:
+                if isinstance(t_fac, int) and not isinstance(t_fac, bool) and 0 <= t_fac <= 150:
                     target_by_line[l_idx] = t_fac
     else:
         loc_idx = semantic_resolver._build_loc_index(semantic_resolver._loc_entries(state))
         line_cands = semantic_resolver._production_line_candidates(state, loc_idx)
         for raw_key, raw_fac in assignments.items():
-            if isinstance(raw_fac, bool) or not isinstance(raw_fac, int) or not 0 <= raw_fac <= 15:
+            if isinstance(raw_fac, bool) or not isinstance(raw_fac, int) or not 0 <= raw_fac <= 150:
                 return _macro_error(
                     "apply_production_plan",
                     dry_run,
                     "INVALID_FACTORY_TARGET",
                     [f"invalid_factory_target:{raw_key}={raw_fac}"],
-                    f"Target factory count for {raw_key!r} must be an integer in 0..15.",
+                    f"Target factory count for {raw_key!r} must be an integer in 0..150.",
                 )
             if isinstance(raw_key, int) and not isinstance(raw_key, bool):
                 l_idx = raw_key
@@ -1210,14 +1210,14 @@ def _run_apply_production_plan(runtime, params, dry_run):
         ln = by_line[l_idx]
         cur_fac = int(ln.get("requested_factories") or 0)
         delta = t_fac - cur_fac
-        if delta == 0:
+        if delta == 0 and t_fac > 0:
             skipped.append(f"unchanged:line={l_idx}")
             continue
         eq_name = str(ln.get("equipment") or ln.get("name") or "")
-        changes.append((delta, l_idx, cur_fac, t_fac, eq_name))
+        changes.append((delta, l_idx, cur_fac, t_fac, eq_name, ln.get("line_id")))
 
-    # Order ALL decreases strictly before increases so freed factories cover increases.
-    changes.sort(key=lambda item: (0 if item[0] < 0 else 1, item[0], item[1]))
+    # Order deletions (t_fac == 0, descending index) first, then decreases, then increases.
+    changes.sort(key=lambda item: (0 if item[3] == 0 else (1 if item[0] < 0 else 2), -item[1] if item[3] == 0 else item[0], item[1]))
 
     if not changes:
         if not skipped:
@@ -1237,10 +1237,10 @@ def _run_apply_production_plan(runtime, params, dry_run):
                 "production.assign",
                 l_idx,
                 t_fac,
-                reason="decrease_factories" if delta < 0 else "increase_factories",
+                reason="delete_line" if t_fac == 0 else ("decrease_factories" if delta < 0 else "increase_factories"),
                 extra={"equipment": eq_name, "current_factories": cur_fac, "delta": delta},
             )
-            for delta, l_idx, cur_fac, t_fac, eq_name in changes
+            for delta, l_idx, cur_fac, t_fac, eq_name, _lid in changes
         ]
         return {
             "macro": "apply_production_plan",
@@ -1248,24 +1248,30 @@ def _run_apply_production_plan(runtime, params, dry_run):
             "ok": True,
             "planned_steps": planned,
             "skipped_reasons": skipped,
-            "summary": f"Planned {len(planned)} production.assign step(s) (decreases before increases).",
+            "summary": f"Planned {len(planned)} production.assign step(s) (deletions & decreases before increases).",
         }
 
     executed = []
     ok = True
-    for delta, l_idx, cur_fac, t_fac, eq_name in changes:
-        res = _exec_action(runtime, "production.assign", l_idx, t_fac)
+    for delta, l_idx, cur_fac, t_fac, eq_name, line_id in changes:
+        cur_idx = l_idx
+        if line_id:
+            live_lines = (((getattr(getattr(runtime, "session", None), "state", None) or {}).get("production") or {}).get("lines")) or []
+            live_match = next((x for x in live_lines if isinstance(x, dict) and x.get("line_id") == line_id and isinstance(x.get("line"), int)), None)
+            if live_match is not None:
+                cur_idx = int(live_match["line"])
+        res = _exec_action(runtime, "production.assign", cur_idx, t_fac)
         if _action_succeeded(res):
             executed.append(_step_record(
                 "production.assign",
-                l_idx,
+                cur_idx,
                 t_fac,
                 extra={"equipment": eq_name, "current_factories": cur_fac, "delta": delta},
                 result=res,
             ))
         else:
             ok = False
-            skipped.append(f"production_assign_failed:line={l_idx}")
+            skipped.append(f"production_assign_failed:line={cur_idx}")
             break
     return {
         "macro": "apply_production_plan",

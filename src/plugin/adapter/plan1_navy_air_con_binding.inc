@@ -271,6 +271,7 @@ static void ProductionNavalJson(FILE* file, const ConstructionView& view) {
 static unsigned g_navLineBeforeCnt = 0;
 static unsigned g_navDockLineIdx = 0;
 static unsigned g_navDockWant = 0;
+static uint64_t g_navRemoveLineId = 0;
 
 static int ProductionCreateNavalSubmitPod(uint32_t countryId, uintptr_t variantObj) {
     __try {
@@ -323,11 +324,21 @@ static int ProductionAssignDockyards(unsigned lineIndex, unsigned desired) {
     if (!NavalProd1201Ready() || !NativeAdapter_TimeCanControl() || !ProductionCurrent(view) || desired > 15u) return 0;
     if (!Ptr((void*)(view.production + 0x58u), data) || !Read((void*)(view.production + 0x64u), &count, 4) ||
         lineIndex >= count || count > 2048 || !Ptr((void*)(data + (size_t)lineIndex * 8), line) || !line) return 0;
-    if (!ResearchObject(line, A1201(0x29fd3f0u)) && !ResearchObject(line, A1201(0x29fd9b0u))) return 0;
+    bool isNaval = ResearchObject(line, A1201(0x29fd3f0u));
+    bool isRefit = ResearchObject(line, A1201(0x29fd9b0u));
+    if (!isNaval && !isRefit) return 0;
     int32_t prev = 0;
     if (!Read((void*)(line + 0xe8u), &prev, 4) || prev < 0 || prev > 150) return 0;
     g_navDockLineIdx = lineIndex;
     g_navDockWant = desired;
+    g_navRemoveLineId = 0;
+    if (desired == 0) {
+        uint64_t lid = 0;
+        if (!Read((void*)(line + 8), &lid, 8) || !lid) return 0;
+        g_navRemoveLineId = lid;
+        if (!ProductionRemoveLineSubmit1201(lid, isRefit)) { g_navRemoveLineId = 0; return 0; }
+        return 1;
+    }
     if (prev == (int32_t)desired) return 1;
     return ProductionAssignDockyardsSubmitPod(line, (int32_t)desired - prev);
 }
@@ -336,6 +347,9 @@ static int ProductionDockyardsAssignedCheck() {
     ConstructionView view;
     uintptr_t data = 0, line = 0; unsigned count = 0, actual = 0;
     if (!NavalProd1201Ready() || !ProductionCurrent(view)) return -1;
+    if (g_navDockWant == 0 && g_navRemoveLineId) {
+        return ProductionLineIdPresent(view, g_navRemoveLineId) ? 0 : 1;
+    }
     if (!Ptr((void*)(view.production + 0x58u), data) || !Read((void*)(view.production + 0x64u), &count, 4) ||
         g_navDockLineIdx >= count || !Ptr((void*)(data + (size_t)g_navDockLineIdx * 8), line) || !line) return -1;
     if (!Read((void*)(line + 0xe8u), &actual, 4)) return -1;

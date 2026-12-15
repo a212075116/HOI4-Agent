@@ -219,10 +219,10 @@ class ProductionAllocatorTests(unittest.TestCase):
         self.assertEqual(res["assigned_after"], 20)
 
         by_line = {r["line"]: r for r in res["recommended_allocation"]}
-        # Every line stays within native 0..15 bounds.
+        # Every line stays within native 0..150 bounds.
         for r in res["recommended_allocation"]:
             self.assertGreaterEqual(r["recommended_factories"], 0)
-            self.assertLessEqual(r["recommended_factories"], 15)
+            self.assertLessEqual(r["recommended_factories"], 150)
 
         # Artillery had negative daily_balance and large deficit; should gain factories from surplus infantry.
         self.assertGreater(by_line[1]["recommended_factories"], 3)
@@ -265,6 +265,8 @@ class ProductionAllocatorTests(unittest.TestCase):
 
     def test_priority_weights_and_efficiency_preservation_and_override(self):
         st = _make_base_state()
+        # Unstarve motorized line so priority_weights directly trade off healthy motorized vs artillery lines.
+        st["production"]["lines"][2]["resource_allocation"]["output_factor_adjustment_raw"] = 0
         # Give motorized huge weight vs artillery.
         w_mot = ec.calculate_production_allocator(
             st,

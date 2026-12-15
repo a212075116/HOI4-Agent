@@ -4,6 +4,8 @@ bool DeploymentLineAllowed(uintptr_t line);
 struct TrainingTemplate {uintptr_t object=0;uint64_t id=0;int manpower=0;std::string name;};
 #include "template_grid_binding.inc"
 static unsigned g_trainingBeforeCount=0,g_trainingSentTemplate=0,g_trainingSentProvince=0,g_trainingSentParallel=1,g_trainingSentSeries=1;
+static uint64_t g_trainingMergedConveyorId=0;
+static unsigned g_trainingMergedBeforeLines=0;
 static bool g_trainingFactoryVerified=false;
 bool TrainingUnpackParam(unsigned packed,unsigned& indexOut,unsigned& parallelOut,unsigned& seriesOut) {
     if(packed>>24)return false;
@@ -122,18 +124,86 @@ void TrainingJson(FILE* file) {
     int manpower=((int (__fastcall*)(void*))(g_base+TrainingRva(0xcfc300,0xd5dae0)))((void*)(own.owner+0x328));
     unsigned queuedManpower=0,limitManpower=0;Read((void*)(status+0xb8),&queuedManpower,4);Read((void*)(status+0xbc),&limitManpower,4);
     DivisionDesignerScope designer(own.country);
-    fprintf(file,",\"training\":{\"queued_manpower\":%u,\"queue_manpower_limit\":%u,\"available\":true,\"scope\":\"own_single_division_normal_training\",\"parallel_series_supported\":true,\"max_parallel_lines\":64,\"max_series\":99,\"free_manpower\":%d,\"template_equipment_requirements_supported\":true,\"equipment_raw_per_unit\":100000,\"calendar_eta_available\":false,\"templates\":[",queuedManpower,limitManpower,manpower);
+    fprintf(file,",\"training\":{\"queued_manpower\":%u,\"queue_manpower_limit\":%u,\"available\":true,\"scope\":\"own_normal_training_parallel_series_auto_merge\",\"parallel_series_supported\":true,\"max_parallel_lines\":64,\"max_series\":99,\"free_manpower\":%d,\"template_equipment_requirements_supported\":true,\"equipment_raw_per_unit\":100000,\"calendar_eta_available\":false,\"templates\":[",queuedManpower,limitManpower,manpower);
     for(unsigned i=0;i<templates.size();++i){const auto& row=templates[i];bool allowed=((unsigned char (__fastcall*)(void*,void*,unsigned,void*))(g_base+TrainingRva(0xd0e740,0xd6ff00)))((void*)status,(void*)(row.object+0x18),1,nullptr)!=0;
         fprintf(file,"%s{\"index\":%u,\"id\":\"%016llx\",\"name\":",i?",":"",i,row.id);ResearchJsonString(file,row.name);fprintf(file,",\"required_manpower\":%d,\"native_queue_condition\":%s,\"equipment_requirements\":",row.manpower,allowed?"true":"false");
         uintptr_t production=0;bool equipmentAvailable=Ptr((void*)(own.owner+0xf68),production)&&TrainingEquipmentJson(file,row.object+0x120,true,production+0x200);
         if(!equipmentAvailable)fprintf(file,"null");fprintf(file,",\"equipment_requirements_available\":%s",equipmentAvailable?"true":"false");TemplateCompositionJson(file,row.object);TemplateCombatStatsJson(file,row,designer);TemplateProbeJson(file,own,status,row);fputc('}',file);}
     fprintf(file,"],\"queue\":");if(!TrainingQueueJson(file,own,status))fprintf(file,"null");TemplateEditJson(file,own,status,&templates,&designer);fprintf(file,"}");
 }
+static bool TrainingAddLineBindings1201() {
+    if (!AgentVersion120x(g_sha.c_str())) return false;
+    DWORD vt = 0;
+    return ResearchType(vt, ".?AVCAddConveyorLineCommand@@") && vt == A1201(kRva1201_AddConveyorLineCmdVt) &&
+           TimeCode(A1201(kRva1201_AddConveyorLineCmdFactory), 12) &&
+           TimeCode(A1201(kRva1201_AddConveyorLineCmdCheck), 8);
+}
+
+static bool TrainingFindMergeTarget(
+    uintptr_t status, uint64_t templateId, unsigned province, unsigned seriesCount, bool explicitSeries,
+    unsigned addParallel, uint64_t& outConveyorId, unsigned& outCurrentLines
+) {
+    outConveyorId = 0;
+    outCurrentLines = 0;
+    uintptr_t data = 0;
+    unsigned count = 0;
+    if (!TrainingCount(status, count) || !count || !Ptr((void*)(status + 0x48), data) || !data) return false;
+    for (unsigned i = 0; i < count; ++i) {
+        uintptr_t group = 0, item = 0;
+        uint64_t gid = 0, tid = 0;
+        unsigned gProv = 0, gSeries = 0, gLines = 0;
+        if (!Ptr((void*)(data + (size_t)i * 8), group) || !ResearchObject(group, TrainingRva(0x295e100, 0x29daa08)) ||
+            !Read((void*)(group + 8), &gid, 8) || !gid || !Ptr((void*)(group + 0x20), item) ||
+            !Read((void*)(item + 8), &tid, 8) || tid != templateId ||
+            !Read((void*)(group + 0x4c), &gProv, 4) || gProv != province ||
+            !Read((void*)(group + 0x48), &gSeries, 4) || !Read((void*)(group + 0x84), &gLines, 4)) continue;
+        bool seriesMatch = (gSeries == seriesCount) || (!explicitSeries && gSeries == 0);
+        if (seriesMatch && gLines + addParallel <= 64u) {
+            outConveyorId = gid;
+            outCurrentLines = gLines;
+            return true;
+        }
+    }
+    return false;
+}
+
 int TrainingStart(unsigned packed,unsigned province) {
     ResearchView own;uintptr_t status=0;std::vector<TrainingTemplate> templates;
     unsigned index=0,parallelCount=1,seriesCount=1;
     if(!province||province>100000||!TrainingUnpackParam(packed,index,parallelCount,seriesCount)||!TrainingCurrent(own,status)||!NativeAdapter_TimeCanControl()||!TrainingTemplates(own,templates)||!TrainingInputValid(index,(unsigned)templates.size(),province)||
        !TrainingCount(status,g_trainingBeforeCount))return 0;
+    g_trainingMergedConveyorId = 0;
+    g_trainingMergedBeforeLines = 0;
+    // Prevent stacking duplicate 1/1 rows: if a matching conveyor for (template, province, series) exists,
+    // append parallelCount lines directly into that existing conveyor via CAddConveyorLineCommand.
+    uint64_t mergeId = 0;
+    unsigned beforeLines = 0;
+    bool explicitSeries = ((packed >> 16) & 0xffu) != 0;
+    if (TrainingAddLineBindings1201() &&
+        TrainingFindMergeTarget(status, templates[index].id, province, seriesCount, explicitSeries, parallelCount, mergeId, beforeLines)) {
+        unsigned char* cmd = (unsigned char*)((void* (__fastcall*)(void))(g_base + A1201(kRva1201_AddConveyorLineCmdFactory)))();
+        if (cmd && ResearchObject((uintptr_t)cmd, A1201(kRva1201_AddConveyorLineCmdVt))) {
+            memcpy(cmd + 0x28, &mergeId, 8);
+            *(int32_t*)(cmd + 0x30) = (int32_t)parallelCount;
+            void** tbl = *(void***)cmd;
+            if (((unsigned char (__fastcall*)(void*, void*))tbl[9])(cmd, nullptr)) {
+                uintptr_t app = 0;
+                void* client = Ptr(g_base + NativeAdapter_Symbol(NSY_APP), app)
+                    ? ((void* (__fastcall*)(void*))(*(void***)app)[17])((void*)app) : nullptr;
+                if (client && ((unsigned char (__fastcall*)(void*, void*, unsigned char))(g_base + g_research.queue))(client, cmd, 0)) {
+                    g_trainingSentTemplate = packed;
+                    g_trainingSentProvince = province;
+                    g_trainingSentParallel = parallelCount;
+                    g_trainingSentSeries = seriesCount;
+                    g_trainingMergedConveyorId = mergeId;
+                    g_trainingMergedBeforeLines = beforeLines;
+                    return 1;
+                }
+            }
+            ((void* (__fastcall*)(void*, unsigned))tbl[0])(cmd, 1);
+            return 0;
+        }
+    }
     void* command=TrainingCommand(templates[index],province,parallelCount,seriesCount);if(!command)return 0;
     if(!((unsigned char (__fastcall*)(void*,void*))(g_base+TrainingRva(0x1ba39f0,0x1c31720)))(command,nullptr)){ConstructionRelease(command);return 0;}
     uintptr_t app=0;if(!Ptr(g_base+NativeAdapter_Symbol(NSY_APP),app)){ConstructionRelease(command);return 0;}
@@ -144,6 +214,17 @@ int TrainingStart(unsigned packed,unsigned province) {
 int TrainingStarted(unsigned packed,unsigned province) {
     ResearchView own;uintptr_t status=0,data=0,group=0,item=0;std::vector<TrainingTemplate> templates;unsigned count=0,where=0,lines=0,series=0,index=0,parallelCount=1,seriesCount=1;uint64_t id=0;
     if(packed!=g_trainingSentTemplate||province!=g_trainingSentProvince||!TrainingUnpackParam(packed,index,parallelCount,seriesCount)||!TrainingCurrent(own,status)||!TrainingTemplates(own,templates)||index>=templates.size()||!TrainingCount(status,count))return -1;
+    if(g_trainingMergedConveyorId) {
+        if(!Ptr((void*)(status+0x48),data)||!data)return -1;
+        for(unsigned i=0;i<count;++i){
+            uintptr_t g=0;uint64_t gid=0;unsigned ln=0;
+            if(Ptr((void*)(data+(size_t)i*8),g)&&g&&Read((void*)(g+8),&gid,8)&&gid==g_trainingMergedConveyorId){
+                if(!Read((void*)(g+0x84),&ln,4))return -1;
+                return ln==g_trainingMergedBeforeLines+g_trainingSentParallel?1:0;
+            }
+        }
+        return -1;
+    }
     if(count!=g_trainingBeforeCount+1)return 0;
     if(!Ptr((void*)(status+0x48),data)||!Ptr((void*)(data+(count-1)*8),group)||!ResearchObject(group,TrainingRva(0x295e100,0x29daa08))||!Ptr((void*)(group+0x20),item)||
        !Read((void*)(item+8),&id,8)||!Read((void*)(group+0x48),&series,4)||!Read((void*)(group+0x4c),&where,4)||!Read((void*)(group+0x84),&lines,4))return -1;
