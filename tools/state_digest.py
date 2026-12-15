@@ -587,6 +587,7 @@ def _digest_production(production, prev_production, *, force_details, slim=False
         mio_key = ln.get("mio_key")
         has_real_mio = bool(mio_key) or (mio_id not in (None, "", "0000000000000000"))
         eq_title = _loc_get(loc_map, ln.get("equipment"))
+        line_max = ln.get("max_factories")
         if slim and not force_details:
             row = {
                 "line": ln.get("line"),
@@ -594,6 +595,7 @@ def _digest_production(production, prev_production, *, force_details, slim=False
                 **({"title": eq_title} if eq_title else {}),
                 "req": ln.get("requested_factories"),
                 "act": ln.get("active_factories"),
+                **({"max": line_max} if isinstance(line_max, int) and line_max != production.get("max_mil_factories_per_line") else {}),
             }
             if eff_val is not None:
                 row["eff"] = eff_val
@@ -607,6 +609,7 @@ def _digest_production(production, prev_production, *, force_details, slim=False
                 **({"title": eq_title} if eq_title else {}),
                 "req": ln.get("requested_factories"),
                 "act": ln.get("active_factories"),
+                **({"max": line_max} if isinstance(line_max, int) else {}),
                 "speed_raw": ln.get("speed_raw"),
                 "eff": eff_val,
             }
@@ -618,6 +621,7 @@ def _digest_production(production, prev_production, *, force_details, slim=False
     out = {
         "mil_total": production.get("military_factories"),
         "mil_free": mil_free,
+        **({"max_per_line": production.get("max_mil_factories_per_line")} if isinstance(production.get("max_mil_factories_per_line"), int) else {}),
         "lines": lines_out,
     }
     if production.get("naval_production_supported") is True:

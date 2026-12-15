@@ -160,23 +160,60 @@ class TestAdaptGameVersionAndProfile(unittest.TestCase):
         # military.train ends chunk 0; production.assign(..., 0) ends chunk 1; production.assign(..., 25) is chunk 2
         self.assertEqual(len(chunks), 3)
 
-    def test_production_allocator_supports_up_to_150_factories_per_line(self):
+    def test_production_line_cap_is_defines_driven_not_hardcoded(self):
         import economy_calculators
+        import episode
+        import hoi4_defines
+        import mcp_macros
 
-        self.assertEqual(economy_calculators._MAX_FACTORIES_PER_LINE, 150)
-        state = {
+        # Default vanilla define baseline is 150, while live state / per-line defines override cleanly.
+        self.assertEqual(hoi4_defines.max_mil_factories_per_line(), 150)
+        self.assertEqual(
+            hoi4_defines.max_mil_factories_per_line({"production": {"max_mil_factories_per_line": 250}}),
+            250,
+        )
+        self.assertEqual(
+            hoi4_defines.max_mil_factories_per_line(
+                {"production": {"max_mil_factories_per_line": 250}},
+                line={"max_factories": 5},
+            ),
+            5,
+        )
+
+        # Modded cap (250) + railway-gun per-line cap (5) work end-to-end across allocator, validator, and macro.
+        modded_state = {
+            "snapshot": {
+                "world": {"incarnation": 1},
+                "action_revision": 7,
+                "mode": "singleplayer",
+                "time": {"paused": True},
+                "capabilities": {"production": {"assign_available": True, "available": True}},
+            },
             "production": {
-                "military_factories": 40,
-                "available_military_factories": 25,
+                "military_factories": 220,
+                "available_military_factories": 200,
+                "max_mil_factories_per_line": 250,
                 "lines": [
                     {
                         "line": 0,
+                        "line_id": "0000000100000001",
                         "equipment": "infantry_equipment_1",
                         "requested_factories": 15,
                         "active_factories": 15,
+                        "max_factories": 250,
                         "cost_raw": 50000,
                         "efficiency": {"available": True, "ratio_raw": 50000},
-                    }
+                    },
+                    {
+                        "line": 1,
+                        "line_id": "0000000100000002",
+                        "equipment": "railway_gun_equipment_1",
+                        "requested_factories": 5,
+                        "active_factories": 5,
+                        "max_factories": 5,
+                        "cost_raw": 800000,
+                        "efficiency": {"available": True, "ratio_raw": 50000},
+                    },
                 ],
             },
             "inventory": {
@@ -184,18 +221,62 @@ class TestAdaptGameVersionAndProfile(unittest.TestCase):
                     "entries": [
                         {
                             "archetype": "infantry_equipment",
-                            "deficit_raw": 50000 * 100000,
-                            "daily_consumption_raw": 500 * 100000,
+                            "deficit_raw": 250000 * 100000,
+                            "daily_consumption_raw": 2000 * 100000,
                             "daily_production_raw": 100 * 100000,
-                            "daily_balance_raw": -400 * 100000,
-                        }
+                            "daily_balance_raw": -1900 * 100000,
+                        },
+                        {
+                            "archetype": "railway_gun_equipment",
+                            "deficit_raw": 500 * 100000,
+                            "daily_consumption_raw": 10 * 100000,
+                            "daily_production_raw": 1 * 100000,
+                            "daily_balance_raw": -9 * 100000,
+                        },
                     ]
                 }
             },
         }
-        calc = economy_calculators.calculate_production_allocator(state)
+        calc = economy_calculators.calculate_production_allocator(
+            modded_state,
+            params={"priority_weights": {"railway_gun_equipment": 5.0}},
+        )
         self.assertTrue(calc.get("available"))
-        self.assertEqual(calc["recommended_allocation"][0]["recommended_factories"], 40)
+        by_line = {row["line"]: row["recommended_factories"] for row in calc["recommended_allocation"]}
+        self.assertEqual(by_line[0], 215)
+        self.assertEqual(by_line[1], 5)
+
+        # episode.validate_decision allows 215 on the modded 250-cap line, rejects 251, and rejects 6 on the 5-cap railway gun line.
+        episode.validate_decision(
+            modded_state,
+            {"world": 1, "action_revision": 7, "operation": "production.assign", "parameter": 0, "secondary": 215},
+        )
+        with self.assertRaisesRegex(ValueError, "PRODUCTION_ASSIGN_PARAMETERS_INVALID"):
+            episode.validate_decision(
+                modded_state,
+                {"world": 1, "action_revision": 7, "operation": "production.assign", "parameter": 0, "secondary": 251},
+            )
+        with self.assertRaisesRegex(ValueError, "PRODUCTION_ASSIGN_PARAMETERS_INVALID"):
+            episode.validate_decision(
+                modded_state,
+                {"world": 1, "action_revision": 7, "operation": "production.assign", "parameter": 1, "secondary": 6},
+            )
+
+        # apply_production_plan dry_run accepts 215 on line 0 and rejects 6 on line 1 (cap 5).
+        class _FakeSess:
+            def __init__(self, st):
+                self.state = st
+
+        class _FakeRt:
+            def __init__(self, st):
+                self.session = _FakeSess(st)
+
+        res_ok = mcp_macros.run_macro(_FakeRt(modded_state), "apply_production_plan", params={"assignments": {"0": 215}}, dry_run=True)
+        self.assertTrue(res_ok.get("ok"), res_ok)
+        self.assertEqual(res_ok["planned_steps"][0]["secondary"], 215)
+        res_bad = mcp_macros.run_macro(_FakeRt(modded_state), "apply_production_plan", params={"assignments": {"1": 6}}, dry_run=True)
+        self.assertFalse(res_bad.get("ok"), res_bad)
+        self.assertEqual(res_bad.get("error"), "INVALID_FACTORY_TARGET")
 
 
 if __name__ == "__main__":

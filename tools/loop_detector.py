@@ -340,7 +340,7 @@ class LoopDetector:
             )
             critique_hint = (
                 "Repeatedly reallocating factories on the same production line destroys production efficiency. "
-                "Compute the final NEW TOTAL factory count (0..150; 0 deletes the line) once per line rather than tweaking repeatedly."
+                "Compute the final NEW TOTAL factory count (0..max_factories from defines; 0 deletes the line) once per line rather than tweaking repeatedly."
             )
         return {
             "code": "COMMANDER_OR_FACTORY_THRASHING",
@@ -461,7 +461,7 @@ def _critique_for_rejection(operation, err_code):
     if operation.startswith("production."):
         return (
             "Call hoi4_inspect_domain('production') to verify valid line indices, available military "
-            "factories, and mil_supported=true equipment choices; pass NEW TOTAL factories (0..150; 0 deletes the line) to production.assign."
+            "factories, and mil_supported=true equipment choices; pass NEW TOTAL factories (0..max_factories from defines; 0 deletes the line) to production.assign."
         )
     if operation.startswith("military."):
         return (

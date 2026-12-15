@@ -1,12 +1,17 @@
 #include "production_efficiency_math.h"
 struct ProductionEfficiency {long long mean=0,ratio=0;bool available=false;};
 bool ProductionEfficiencyRead(uintptr_t line,unsigned active,ProductionEfficiency& value) {
-    uintptr_t data=0;unsigned count=0;long long entries[150]={};
+    uintptr_t data=0;unsigned count=0;
+    int maxFac=ProductionDefineMaxMilFactories();
+    int lineMax=0;
+    if(ProductionLineMaxFactoriesPod(line,&lineMax)&&lineMax>0&&lineMax<=100000)maxFac=lineMax;
     if(!AgentVersionSupported(g_sha.c_str()) ||
        !TimeCode(A3(0x1939760,0x19c4290))||!TimeCode(A3(0x1934260,0x19beda0))||
-       !Read((void*)(line+0xcc),&count,4)||count>150||active>count||
-       !Ptr((void*)(line+0xc0),data)||(active&&(!data||!Read((void*)data,entries,active*8))) ||
-       !ProductionEfficiencyMeasure(entries,count,active,value.mean,value.ratio))return false;
+       !Read((void*)(line+0xcc),&count,4)||count>(unsigned)maxFac||active>count||
+       !Ptr((void*)(line+0xc0),data))return false;
+    std::vector<long long> entries(active);
+    if((active&&(!data||!Read((void*)data,entries.data(),active*8))) ||
+       !ProductionEfficiencyMeasure(active?entries.data():nullptr,count,active,value.mean,value.ratio,(unsigned)maxFac))return false;
     value.available=true;return true;
 }
 void ProductionEfficiencyJson(FILE* file,uintptr_t line,unsigned active) {

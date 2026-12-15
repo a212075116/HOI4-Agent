@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 
 import campaign_guards as cg
+import hoi4_defines
 
 SCALE = 100000
 
@@ -636,7 +637,8 @@ def _economy_advice(state, phase, year, min_factories):
         if matched_lines and free_mil > 0:
             primary = matched_lines[0]
             line_cur = int(primary.get("requested_factories") or primary.get("active_factories") or 0)
-            assignable = min(150 - line_cur, target - cur, free_mil)
+            line_cap = hoi4_defines.max_mil_factories_per_line(state, line=primary)
+            assignable = min(line_cap - line_cur, target - cur, free_mil)
             if assignable > 0:
                 row["line"] = primary.get("line")
                 row["assign_total"] = line_cur + assignable

@@ -412,7 +412,7 @@ TOOL_SPECS = [
             "receipt (status, world, action_revision, date, alerts, diff, cached_options, and touched domain summary; "
             "if time.wait advances 0h due to an interruption, status='noop_blocked' with decoded blocked_by hints; "
             "world and action_revision are OPTIONAL and auto-filled from the live session snapshot). "
-            "Key parameter rules: production.assign(parameter=line_index, secondary=NEW TOTAL factories 0..150; 0 DELETES the production line; REPLACES line.req, NEVER pass a delta); "
+            "Key parameter rules: production.assign(parameter=line_index, secondary=NEW TOTAL factories 0..max_factories from loaded defines, vanilla 150; 0 DELETES the production line; REPLACES line.req, NEVER pass a delta); "
             "production.create(parameter=<int token from domains.production.equipment_choices where mil_supported=true & already_producing=false>, secondary=0); "
             "construction.queue(parameter=location_state_id, secondary=building_type); "
             "military.train(parameter=template_index, secondary=deployment_province_or_0, count=1..64, series=1..99|'infinite') queues N parallel divisions x M series cleanly in ONE row and auto-merges into an existing matching conveyor row (never stack 1/1 rows); "
@@ -450,7 +450,7 @@ TOOL_SPECS = [
             "properties": {
                 "operation": {"type": "string", "description": "Operation name from digest.meta.allowed_operations"},
                 "parameter": {"type": ["integer", "string"], "default": 0, "description": "Primary integer ID or semantic name/alias (focus key/title, state, equipment, law/advisor/idea, decision, country tag, template, or '14d'/'24h')"},
-                "secondary": {"type": ["integer", "string"], "default": 0, "description": "Secondary integer parameter or semantic name/alias (building type e.g. 'civ'/'mil', tech name, state name, enemy tag, or area_defense preset 'ports_vp'); for production.assign pass NEW TOTAL factories (0..150; 0 deletes the line), NOT an increment"},
+                "secondary": {"type": ["integer", "string"], "default": 0, "description": "Secondary integer parameter or semantic name/alias (building type e.g. 'civ'/'mil', tech name, state name, enemy tag, or area_defense preset 'ports_vp'); for production.assign pass NEW TOTAL factories (0..max_factories from defines; 0 deletes the line), NOT an increment"},
                 "days": {"type": ["number", "integer"], "description": "Optional duration in days for time.wait/time.advance (converted to integer hours; mutually exclusive with non-zero parameter)"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Optional parallel division lines (1..64; default 1) for military.train, packed cleanly into ONE conveyor row"},
                 "series": {"type": ["integer", "string"], "description": "Optional training repeat cycles (1..99, or 0/'infinite' for endless) for military.train"},
@@ -496,7 +496,7 @@ TOOL_SPECS = [
             f"INDEX-0-ONLY: {', '.join(_INDEX0_ONLY_OPS)}; "
             f"TERMINAL-ONLY: {', '.join(_TERMINAL_ONLY_OPS)}; "
             "NEVER batch: campaign.load). "
-            "For production.assign, secondary is the NEW TOTAL factories (0..150, NOT a delta; 0 deletes the line) and net increases cannot exceed mil_free."
+            "For production.assign, secondary is the NEW TOTAL factories (0..max_factories from defines, NOT a delta; 0 deletes the line) and net increases cannot exceed mil_free."
         ),
         "inputSchema": {
             "type": "object",
@@ -510,7 +510,7 @@ TOOL_SPECS = [
                         "properties": {
                             "operation": {"type": "string"},
                             "parameter": {"type": ["integer", "string"], "default": 0},
-                            "secondary": {"type": ["integer", "string"], "default": 0, "description": "For production.assign pass NEW TOTAL factories (0..150; 0 deletes the line), NOT a delta; accepts semantic aliases where supported"},
+                            "secondary": {"type": ["integer", "string"], "default": 0, "description": "For production.assign pass NEW TOTAL factories (0..max_factories from defines; 0 deletes the line), NOT a delta; accepts semantic aliases where supported"},
                             "days": {"type": ["number", "integer"], "description": "Optional duration in days for time.wait/time.advance"},
                             "count": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Optional parallel division lines (1..64) for military.train"},
                             "series": {"type": ["integer", "string"], "description": "Optional repeat cycles (1..99 or 0/'infinite') for military.train"},

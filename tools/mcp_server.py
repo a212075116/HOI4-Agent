@@ -4274,7 +4274,7 @@ def handle_rpc_request(runtime, request):
                     "support dry_run=true zero-cost pre-flight checks (and auto_quote=true safe quote prefetch on hoi4_act, including military.frontline_create), return compact <1.5 KB receipts (with "
                     "status='noop_blocked' + blocked_by diagnostics if time.wait advances 0h, plus non-blocking `staff_notes` when relevant), and auto-sequence "
                     "SOLO/TERMINAL/options chains. Call hoi4_observe_digest(full_refresh=true) to resync stale snapshots "
-                    "(preserving matching cached_options), pass NEW TOTAL factories (0..150; 0 deletes the line) for production.assign, "
+                    "(preserving matching cached_options), pass NEW TOTAL factories (0..max_factories from defines; 0 deletes the line) for production.assign, "
                     "and call hoi4_finish_session when done."
                 ),
             },

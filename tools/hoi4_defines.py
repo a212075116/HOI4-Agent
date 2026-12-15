@@ -49,6 +49,11 @@ DEFAULT_BUILDINGS = {
 }
 
 DEFAULT_DEFINES = {
+    "MAX_MIL_FACTORIES_PER_LINE": 150,
+    "MAX_CIV_FACTORIES_PER_LINE": 15,
+    "DEFAULT_MAX_NAV_FACTORIES_PER_LINE": 10,
+    "CONVOY_MAX_NAV_FACTORIES_PER_LINE": 15,
+    "CAPITAL_SHIP_MAX_NAV_FACTORIES_PER_LINE": 5,
     "BASE_FACTORY_SPEED": 4.0,
     "BASE_FACTORY_SPEED_MIL": 3.5,
     "BASE_FACTORY_SPEED_NAV": 2.0,
@@ -480,3 +485,36 @@ def simulate_research_days(
         "initial_ahead_penalty_mult": round(init_mult, 3),
         "slot_days_lost_to_ahead": round(max(0.0, float(days_taken) - base_no_ahead), 1),
     }
+
+
+def max_mil_factories_per_line(state=None, *, line=None, defines=None) -> int:
+    """Resolve max military factories for a production line from live engine defines (vanilla/MOD safe)."""
+    if isinstance(line, dict):
+        lm = line.get("max_factories")
+        if isinstance(lm, int) and not isinstance(lm, bool) and 1 <= lm <= 100000:
+            return lm
+    if isinstance(state, dict):
+        prod = state.get("production")
+        if isinstance(prod, dict):
+            pm = prod.get("max_mil_factories_per_line")
+            if isinstance(pm, int) and not isinstance(pm, bool) and 1 <= pm <= 100000:
+                return pm
+    if isinstance(defines, dict):
+        dm = defines.get("MAX_MIL_FACTORIES_PER_LINE")
+        if isinstance(dm, (int, float)) and not isinstance(dm, bool) and 1 <= int(dm) <= 100000:
+            return int(dm)
+    return int(DEFAULT_DEFINES["MAX_MIL_FACTORIES_PER_LINE"])
+
+
+def max_naval_factories_per_line(state=None, *, line=None, defines=None) -> int:
+    """Resolve max dockyards for a naval production line from live engine defines (vanilla/MOD safe)."""
+    if isinstance(line, dict):
+        for key in ("max_dockyards", "max_factories"):
+            lm = line.get(key)
+            if isinstance(lm, int) and not isinstance(lm, bool) and 1 <= lm <= 100000:
+                return lm
+    if isinstance(defines, dict):
+        dm = defines.get("CONVOY_MAX_NAV_FACTORIES_PER_LINE") or defines.get("DEFAULT_MAX_NAV_FACTORIES_PER_LINE")
+        if isinstance(dm, (int, float)) and not isinstance(dm, bool) and 1 <= int(dm) <= 100000:
+            return int(dm)
+    return int(DEFAULT_DEFINES["CONVOY_MAX_NAV_FACTORIES_PER_LINE"])

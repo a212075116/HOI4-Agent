@@ -17,8 +17,7 @@ except ImportError:  # pragma: no cover - package import fallback
 
 
 _DEFAULT_SCALE = 100000.0
-_MAX_FACTORIES_PER_LINE = 150
-_MAX_FACTORIES_PER_CONSTRUCTION_SLOT = 15
+_MAX_FACTORIES_PER_CONSTRUCTION_SLOT = int(hoi4_defines.DEFAULT_DEFINES["MAX_CIV_FACTORIES_PER_LINE"])
 _DAYS_PER_MONTH = 30.0
 _RE_ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 
@@ -545,12 +544,12 @@ def _evaluate_line_swap(line_infos, params, defines, max_days=730, state=None):
 
 
 def calculate_production_allocator(state, *, params=None, game_root=None):
-    """Allocate integer military factories (0..150/line; 0 deletes the line) to clear equipment deficits.
+    """Allocate integer military factories (0..max_factories/line from defines; 0 deletes the line) to clear equipment deficits.
 
     Uses runtime `inventory.shortages.entries` and `production.lines` to estimate
     each line's effective daily output per factory, compute needed factories to
     cover ongoing consumption + clear deficits within `target_days`, and optimize
-    integer factory assignments under total military factory and 0..150/line caps.
+    integer factory assignments under total military factory and per-line defines caps.
     Also models HOI4 quadratic factory efficiency ramp-up and line-swap ROI.
     """
     st = state if isinstance(state, dict) else {}
@@ -600,12 +599,14 @@ def calculate_production_allocator(state, *, params=None, game_root=None):
         gain_factor = _line_gain_factor(ln, default_gain_factor)
         res_factor = _line_resource_factor(ln)
         resource_starved = res_factor <= 0.35
+        line_max = hoi4_defines.max_mil_factories_per_line(state, line=ln, defines=defines)
         info = {
             "line": line_id,
             "equipment": eq,
             "archetype": arch,
-            "cur_req": min(_MAX_FACTORIES_PER_LINE, cur_req),
+            "cur_req": min(line_max, cur_req),
             "cur_act": cur_act,
+            "line_max": line_max,
             "eff_ratio": eff_ratio,
             "eff_cap": eff_cap,
             "gain_factor": gain_factor,
@@ -668,7 +669,7 @@ def calculate_production_allocator(state, *, params=None, game_root=None):
             "priority": prio,
         }
 
-    # Greedy concave marginal-utility integer solver over 0..150 per line.
+    # Greedy concave marginal-utility integer solver over 0..line_max per line (from defines).
     # Resource-starved lines (res_factor <= 0.35) are capped at min(cur_req, 1)
     # — or 0 when severely starved (res_factor <= 0.25) and healthy demand exists —
     # and never outbid healthy lines (including healthy equipment stockpiling).
@@ -679,8 +680,9 @@ def calculate_production_allocator(state, *, params=None, game_root=None):
     )
 
     def _line_cap(li):
+        line_max = li["line_max"]
         if not li["resource_starved"]:
-            return _MAX_FACTORIES_PER_LINE
+            return line_max
         prio = arch_targets[li["archetype"]]["priority"]
         if li["res_factor"] <= 0.25 and has_healthy_demand and prio <= 1.0:
             return 0
@@ -825,7 +827,7 @@ def calculate_production_allocator(state, *, params=None, game_root=None):
         )
         rem_target_prod = max(0.0, at["target_daily_prod"] - other_prod)
         needed_fac = min(
-            _MAX_FACTORIES_PER_LINE,
+            li["line_max"],
             int(math.ceil(rem_target_prod / max(1e-6, li["daily_prod_per_fac"]))) if rem_target_prod > 1e-6 else 0,
         )
 

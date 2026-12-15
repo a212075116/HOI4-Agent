@@ -15,6 +15,7 @@ supports `dry_run=True` to preview `planned_steps` without mutating state.
 """
 
 import campaign_guards as cg
+import hoi4_defines
 import state_digest as sd
 
 try:
@@ -1126,19 +1127,20 @@ def _run_apply_production_plan(runtime, params, dry_run):
             l_idx = act_row.get("parameter")
             t_fac = act_row.get("secondary")
             if isinstance(l_idx, int) and not isinstance(l_idx, bool) and l_idx in by_line:
-                if isinstance(t_fac, int) and not isinstance(t_fac, bool) and 0 <= t_fac <= 150:
+                line_cap = hoi4_defines.max_mil_factories_per_line(state, line=by_line[l_idx])
+                if isinstance(t_fac, int) and not isinstance(t_fac, bool) and 0 <= t_fac <= line_cap:
                     target_by_line[l_idx] = t_fac
     else:
         loc_idx = semantic_resolver._build_loc_index(semantic_resolver._loc_entries(state))
         line_cands = semantic_resolver._production_line_candidates(state, loc_idx)
         for raw_key, raw_fac in assignments.items():
-            if isinstance(raw_fac, bool) or not isinstance(raw_fac, int) or not 0 <= raw_fac <= 150:
+            if isinstance(raw_fac, bool) or not isinstance(raw_fac, int) or raw_fac < 0:
                 return _macro_error(
                     "apply_production_plan",
                     dry_run,
                     "INVALID_FACTORY_TARGET",
                     [f"invalid_factory_target:{raw_key}={raw_fac}"],
-                    f"Target factory count for {raw_key!r} must be an integer in 0..150.",
+                    f"Target factory count for {raw_key!r} must be a non-negative integer.",
                 )
             if isinstance(raw_key, int) and not isinstance(raw_key, bool):
                 l_idx = raw_key
@@ -1178,6 +1180,15 @@ def _run_apply_production_plan(runtime, params, dry_run):
                     "INVALID_LINE_KEY",
                     [f"invalid_line_key:{raw_key!r}"],
                     f"Invalid production line key {raw_key!r}.",
+                )
+            line_cap = hoi4_defines.max_mil_factories_per_line(state, line=by_line[l_idx])
+            if raw_fac > line_cap:
+                return _macro_error(
+                    "apply_production_plan",
+                    dry_run,
+                    "INVALID_FACTORY_TARGET",
+                    [f"invalid_factory_target:{raw_key}={raw_fac}"],
+                    f"Target factory count for {raw_key!r} must be an integer in 0..{line_cap}.",
                 )
             target_by_line[l_idx] = raw_fac
 

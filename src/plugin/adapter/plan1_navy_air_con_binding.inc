@@ -321,14 +321,17 @@ static int ProductionNavalCreatedCheck() {
 static int ProductionAssignDockyards(unsigned lineIndex, unsigned desired) {
     ConstructionView view;
     uintptr_t data = 0, line = 0; unsigned count = 0;
-    if (!NavalProd1201Ready() || !NativeAdapter_TimeCanControl() || !ProductionCurrent(view) || desired > 15u) return 0;
+    if (!NavalProd1201Ready() || !NativeAdapter_TimeCanControl() || !ProductionCurrent(view)) return 0;
     if (!Ptr((void*)(view.production + 0x58u), data) || !Read((void*)(view.production + 0x64u), &count, 4) ||
         lineIndex >= count || count > 2048 || !Ptr((void*)(data + (size_t)lineIndex * 8), line) || !line) return 0;
     bool isNaval = ResearchObject(line, A1201(0x29fd3f0u));
     bool isRefit = ResearchObject(line, A1201(0x29fd9b0u));
     if (!isNaval && !isRefit) return 0;
+    int maxDock = 0;
+    if (!ProductionLineMaxFactoriesPod(line, &maxDock) || maxDock <= 0 || maxDock > 100000) return 0;
+    if (desired > (unsigned)maxDock) return 0;
     int32_t prev = 0;
-    if (!Read((void*)(line + 0xe8u), &prev, 4) || prev < 0 || prev > 150) return 0;
+    if (!Read((void*)(line + 0xe8u), &prev, 4) || prev < 0 || prev > 100000) return 0;
     g_navDockLineIdx = lineIndex;
     g_navDockWant = desired;
     g_navRemoveLineId = 0;

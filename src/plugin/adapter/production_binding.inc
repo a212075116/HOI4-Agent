@@ -92,6 +92,46 @@ bool ProductionNewChoicesRead(const ConstructionView& view,const std::set<uintpt
         row.already=lines.count(item)!=0;rows.push_back(row);
     }return true;
 }
+static bool ProductionLineMaxFactoriesPod(uintptr_t line, int* outMax) {
+    *outMax = 0;
+    uintptr_t vt = 0, fn = 0;
+    if (!line || !Ptr((void*)line, vt) || !Ptr((void*)(vt + 0x58u), fn) || fn < (uintptr_t)g_base) return false;
+    uintptr_t rva = fn - (uintptr_t)g_base;
+    if (rva >= (uintptr_t)g_imageSize || !Execute((DWORD)rva)) return false;
+    __try {
+        int32_t m = ((int32_t(__fastcall*)(void*))fn)((void*)line);
+        if (m <= 0 || m > 100000) return false;
+        *outMax = (int)m;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+static int ProductionDefineMaxMilFactories() {
+    // Read NProduction.MAX_MIL_FACTORIES_PER_LINE straight from CMilitaryProductionLine::vt[11]
+    // (`mov eax, dword ptr [rip + disp32]; ret`) so modded defines apply even with 0 active lines.
+    if (g_production.military) {
+        DWORD fnRva = ResearchFileSlot(g_production.military, 11);
+        const BYTE* code = fnRva ? FileAt(fnRva, 128) : nullptr;
+        if (code) {
+            for (unsigned i = 0; i + 7 <= 128; ++i) {
+                if (code[i] == 0x8b && code[i + 1] == 0x05 && code[i + 6] == 0xc3) {
+                    int32_t disp = 0;
+                    memcpy(&disp, code + i + 2, 4);
+                    int64_t target = (int64_t)fnRva + (int64_t)i + 6 + (int64_t)disp;
+                    int32_t val = 0;
+                    if (target > 0 && target + 4 <= (int64_t)g_imageSize &&
+                        Read(g_base + (size_t)target, &val, 4) && val > 0 && val <= 100000) {
+                        return (int)val;
+                    }
+                }
+            }
+        }
+    }
+    return 150;
+}
+
 #include "production_efficiency.inc"
 bool ProductionJson(const char* path) {
     ConstructionView view;if(!ProductionBindings()||!ProductionCurrent(view))return false;
@@ -100,16 +140,19 @@ bool ProductionJson(const char* path) {
     long long total=0;int a=0,b=0;if(!Read((void*)(view.production+0x2b8+shift),&total,8)||!Read((void*)(view.production+0x300+shift),&a,4)||!Read((void*)(view.production+0x2f8+shift),&b,4))return false;
     int allocated=0,other=0;if(!Read((void*)(view.production+0x2f0+shift),&allocated,4)||!Read((void*)(view.production+0x2d8+shift),&other,4))return false;
     long long effective=0,free=0;if(!AgentFactoryCounts(total,a,b,allocated,other,&effective,&free))return false;
+    int defineMaxMil = ProductionDefineMaxMilFactories();
     FILE* file=nullptr;if(fopen_s(&file,path,"wb")||!file)return false;
-    fprintf(file,"{\"country_id\":%u,\"military_factories\":%lld,\"available_military_factories\":%lld,\"lines\":[",view.own.country,effective,free);
+    fprintf(file,"{\"country_id\":%u,\"military_factories\":%lld,\"available_military_factories\":%lld,\"max_mil_factories_per_line\":%d,\"lines\":[",view.own.country,effective,free,defineMaxMil);
     unsigned output=0;bool ok=true;
     for(unsigned i=0;i<count;++i) {
         uintptr_t line=0,variant=0;if(!ProductionLine(view,i,line))continue;
         unsigned desired=0,active=0;uint64_t id=0,equipment=0;long long progress=0,speed=0,cost=0;std::string name;
         if(!Ptr((void*)(line+0x88),variant)||!ProductionName(variant,name)||!Read((void*)(line+8),&id,8)||!Read((void*)(variant+8),&equipment,8)||
            !Read((void*)(line+0xe8),&desired,4)||!Read((void*)(line+0x18),&active,4)||!Read((void*)(line+0x38),&progress,8)||!Read((void*)(line+0x30),&speed,8)||!Read((void*)(line+0x28),&cost,8)){ok=false;break;}
+        int lineMax = defineMaxMil;
+        ProductionLineMaxFactoriesPod(line, &lineMax);
         fprintf(file,"%s{\"line\":%u,\"line_id\":\"%016llx\",\"equipment_id\":\"%016llx\",\"equipment\":",output?",":"",i,id,equipment);ResearchJsonString(file,name);
-        fprintf(file,",\"requested_factories\":%u,\"active_factories\":%u,\"produced_raw\":%lld,\"speed_raw\":%lld,\"cost_raw\":%lld,\"speed_semantics\":\"native_cached_work_rate_not_reload_stable\"",desired,active,progress,speed,cost);
+        fprintf(file,",\"requested_factories\":%u,\"active_factories\":%u,\"max_factories\":%d,\"produced_raw\":%lld,\"speed_raw\":%lld,\"cost_raw\":%lld,\"speed_semantics\":\"native_cached_work_rate_not_reload_stable\"",desired,active,lineMax,progress,speed,cost);
         ProductionEfficiencyJson(file,line,active);LineResourcesJson(file,line);ProductionMioLineJson(file,line);ProductionLineConvertJson(file,line);fprintf(file,"}");++output;
     }
     if(AgentVersionNew(g_sha.c_str())) {
@@ -178,8 +221,10 @@ static bool ProductionLineIdPresent(const ConstructionView& view, uint64_t targe
 }
 
 int ProductionAssign(unsigned index,unsigned desired) {
-    ConstructionView view;uintptr_t line=0;if(desired>150||!ProductionBindings()||!ProductionCurrent(view)||!NativeAdapter_TimeCanControl()||!ProductionLine(view,index,line))return 0;
-    int previous=0;if(!Read((void*)(line+0xe8),&previous,4)||previous<0||previous>150)return 0;
+    ConstructionView view;uintptr_t line=0;if(!ProductionBindings()||!ProductionCurrent(view)||!NativeAdapter_TimeCanControl()||!ProductionLine(view,index,line))return 0;
+    int maxFac=0;if(!ProductionLineMaxFactoriesPod(line,&maxFac)||maxFac<=0||maxFac>100000)return 0;
+    if(desired>(unsigned)maxFac)return 0;
+    int previous=0;if(!Read((void*)(line+0xe8),&previous,4)||previous<0||previous>100000)return 0;
     uint64_t id=0;if(!Read((void*)(line+8),&id,8)||!id)return 0;
     g_prodRemoveLineId = 0;
     // Vanilla HOI4 never allows 0-factory production lines: setting factories to 0 deletes the line natively.

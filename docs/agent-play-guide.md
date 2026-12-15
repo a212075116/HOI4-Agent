@@ -56,7 +56,7 @@
 | `focus.select` | `parameter` 可传整数 `focus` ID，也可直接传国策 `key`/标题字符串（如 `"CHI_subjugate_the_warlords"`）或 `focus_key` |
 | `research.start` | `parameter=<slot 0..N>`, `secondary=<candidates[][0] 整数 id 或科研名称>` |
 | `production.create` | `parameter=<equipment_choices[][0] 代币或装备名>`, 会占用 1 家空闲军工；返回含 `assigned_factories` 与剩余 `mil_free` |
-| `production.assign` | `parameter=<line_index 或装备名>`, `secondary=<新总分配工厂数 0..150>`（是**替换总量**，非增量；传 `0` 会**直接删除该产线**，严禁保留 0 工厂产线） |
+| `production.assign` | `parameter=<line_index 或装备名>`, `secondary=<新总分配工厂数 0..max_factories>`（上限取自游戏实时 defines，原版默认 150、铁道炮 5；是**替换总量**，非增量；传 `0` 会**直接删除该产线**，严禁保留 0 工厂产线） |
 | `construction.queue` / `queue_province` / `cancel` | `queue(state_id 或州名, building_type 或 "civ"/"mil"/"dockyard"/"infra")` 支持州建筑；`queue_province(prov_id, "naval_base"/"bunker"/"coastal_bunker"/"supply_node"/"land_facility"/"naval_facility"/"air_facility"/"nuclear_facility")` 支持省建筑与四大实验设施；`cancel(queue_index, count)`（`count=0` 取消整条） |
 | `military.train` | `military.train(template_index_or_name, deployment_province, count=1..64, series=1..99\|"infinite")`：单行内排多师并行×多轮次，且同模板同部署省自动并入既有训练行（不会堆叠多个 1/1 单师行） |
 | `trade.import` / `modify` / `cancel` | 基于原生资源缺口（`production.resource_deficits`）与报价表 `trade.offers`/`contracts` 调整战略资源进口 |

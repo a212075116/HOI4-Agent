@@ -950,7 +950,7 @@ def _analyze_buy_vs_build(state, ctx, donors_info, params):
             self_build_days = round(deficit_units / daily_net_units, 1)
             self_mode = "existing_mil_lines"
         elif free_mil > 0:
-            use_mils = min(150, free_mil)
+            use_mils = min(hoi4_defines.max_mil_factories_per_line(state, defines=defines), free_mil)
             out100_units = use_mils * (mil_speed / base_ic)
             ramp_days = hoi4_defines.efficiency_days_to_output(
                 deficit_units,
