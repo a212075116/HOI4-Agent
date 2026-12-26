@@ -1791,6 +1791,9 @@ def _run_assign_air_theater(runtime, params, dry_run):
 
 def _run_tactical_strike_or_exploit(runtime, params, dry_run):
     """Fast single-capture multi-unit breakthrough walk-in (`military.move`) or assault (`military.attack`) onto 1 or more target provinces."""
+    if any(k in params for k in ("waypoints", "route_action", "reclaim_on_arrival")):
+        import land_routes
+        return land_routes.run(runtime, params, dry_run)
     state = _get_state(runtime)
     default_mode = str(params.get("mode") or "auto").strip().lower()
     if default_mode not in ("auto", "move", "attack"):

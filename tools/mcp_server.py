@@ -58,6 +58,7 @@ import theater_map  # noqa: E402
 import watch_llm_play  # noqa: E402
 import world_intel  # noqa: E402
 
+import land_routes  # noqa: E402
 import mcp_fast_batch  # noqa: E402
 import mcp_schemas  # noqa: E402
 from mcp_schemas import (  # noqa: E402
@@ -865,6 +866,8 @@ class Hoi4McpRuntime:
     def _inject_runtime_overlays(self, digest, state):
         if not isinstance(digest, dict):
             return digest
+        if getattr(self.session, "_land_routes", None):
+            digest["land_routes"] = land_routes.summary(self.session)
         if self.loop_detector is not None:
             lw = self.loop_detector.analyze()
             if lw is not None:
@@ -2476,6 +2479,10 @@ class Hoi4McpRuntime:
         """Add half-month briefing notice, plan status line, wait metadata, and discouraged-action warnings."""
         wait_meta = dict(self._last_wait_meta or {})
         self._last_wait_meta = {}
+        if wait_meta.get("route_events"):
+            res["route_events"] = wait_meta["route_events"]
+        if getattr(session, "_land_routes", None):
+            res["land_routes"] = land_routes.summary(session)
         if wait_meta.get("pp_trigger_cap"):
             res["pp_trigger_cap"] = wait_meta["pp_trigger_cap"]
         if wait_meta.get("auto_bypassed_focus_idle"):
@@ -3531,7 +3538,9 @@ class Hoi4McpRuntime:
                     chunks_executed=chunks_executed,
                     resolved_aliases=aliases_used,
                 )
-            if decision["operation"] == "time.wait":
+            if decision["operation"] == "time.wait" or (
+                decision["operation"] == "time.advance" and getattr(session, "_land_routes", None)
+            ):
                 all_steps, chunks, stop_code, rejection = self._execute_wait_chunks(
                     session, raw, decision["parameter"], auto_resolve_flavor=use_auto_flavor
                 )
@@ -3795,7 +3804,9 @@ class Hoi4McpRuntime:
                     dec_norm, raw_aliases = self._normalize_decision_with_aliases(raw_copy, cur_snap)
                     for a in raw_aliases:
                         all_resolved_aliases.append({**a, "index": dec_index_by_id.get(id(raw), 0), "operation": dec_norm["operation"]})
-                    if not (dec_norm["operation"] == "time.wait" and dec_norm["parameter"] > 720):
+                    if not (dec_norm["operation"] in ("time.wait", "time.advance") and
+                            (getattr(session, "_land_routes", None) or
+                             (dec_norm["operation"] == "time.wait" and dec_norm["parameter"] > 720))):
                         self._prepare_wait_decision(session, dec_norm, raw_copy)
                     norm_chunk.append(dec_norm)
 
@@ -3843,7 +3854,9 @@ class Hoi4McpRuntime:
                                 nd["world"] = cur_snap["world"]["incarnation"]
                                 nd["action_revision"] = cur_snap["action_revision"]
 
-                if norm_chunk and norm_chunk[-1]["operation"] == "time.wait" and norm_chunk[-1]["parameter"] > 720:
+                if (norm_chunk and norm_chunk[-1]["operation"] in ("time.wait", "time.advance") and
+                        (getattr(session, "_land_routes", None) or
+                         (norm_chunk[-1]["operation"] == "time.wait" and norm_chunk[-1]["parameter"] > 720))):
                     prefix_raw = raw_chunk[:-1]
                     prefix_norm = norm_chunk[:-1]
                     if prefix_norm:
@@ -3870,7 +3883,9 @@ class Hoi4McpRuntime:
                                 completed_deploys.append((dm["orig_p"], dm["orig_s"]))
                         if stop_code is not None or isinstance(session.state.get("interruption"), dict):
                             break
-                    wait_raw = raw_chunk[-1]
+                    wait_raw = dict(raw_chunk[-1])
+                    if getattr(session, "_land_routes", None) and wait_raw.get("action_revision") == initial_rev:
+                        wait_raw.pop("action_revision")
                     current_failing_raw = wait_raw
                     w_steps, w_chunks, stop_code, rejection = self._execute_wait_chunks(
                         session,
@@ -3884,7 +3899,9 @@ class Hoi4McpRuntime:
                         consumed_decisions += (1 if w_steps else 0)
                         break
                     consumed_decisions += 1
-                    if stop_code is not None or isinstance(session.state.get("interruption"), dict):
+                    if (stop_code is not None or isinstance(session.state.get("interruption"), dict)
+                            or self._last_wait_meta.get("pp_trigger_cap")
+                            or (self._last_wait_meta.get("route_events") and not getattr(session, "_land_routes", None))):
                         break
                     continue
 
@@ -4264,6 +4281,8 @@ def handle_rpc_request(runtime, request):
                     "While at war, call `hoi4_calculate(calculator='encirclement_planner')` (pure live runtime, zero fog-of-war peeking) to sweep already cut-off enemy pockets, execute high-efficiency 1-3 tile pincer encirclements, and reinforce own bottleneck neck risks. "
                     "Pre-drawing stopped offensive arrows before war builds Planning Bonus; enable plan execution only against active war enemies "
                     "(in opt-in guard_mode='guided', PLAN_DEVIATION_WAR_REQUIRES_PLAN_UPDATE, WAR_DECLARATION_WITHOUT_FRONTLINE — which also respects fallback/area-defense lines — and neutral military.plan_enable enforce gates; in default guard_mode='advisory', they emit non-blocking staff_notes). "
+                    "For pincers use hoi4_macro(macro='tactical_strike_or_exploit', params={units:[full_id], waypoints:[...]}) then time.wait. "
+                    "Preview with dry_run=true. Use a separate route per spearhead. Recheck route_events and land_routes before extending the wait. "
                     "Use `hoi4_macro` (`organize_command_hierarchy`, `garrison_unguarded_ports`, `cover_wartime_frontlines`, `dismiss_non_decision_popups`, `apply_production_plan`, `prepare_border_frontline`, `assign_air_theater`, `tactical_strike_or_exploit`, `resolve_peace_conference`, supports `dry_run=true`) "
                     "for routine mechanical choreography, `hoi4_memory` (`hoi4://memory/chronicle`) to keep tactical notes and calculator schedule milestones across compactions, "
                     "and `hoi4_observe_digest(detail='delta')` on routine turns to minimize token usage. "

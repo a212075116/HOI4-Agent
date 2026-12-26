@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
+import land_routes
 import llm_player
 from state_digest import clean_text
 import strategic_planner
@@ -316,8 +317,33 @@ def execute_wait_chunks(runtime, session, raw, total_hours, *, auto_resolve_flav
     all_steps, chunks, stop_code, rejection = [], 0, None, None
     auto_resumes = 0
     max_auto_resumes = 16
+    routed = bool(getattr(session, "_land_routes", None))
+    if routed:
+        remaining_budget = runtime._remaining(session)["game_hours"]
+        if remaining_budget is not None and remaining_h > remaining_budget:
+            raise ValueError("GAME_HOUR_BUDGET_EXCEEDED")
+        snap = session.state["snapshot"]
+        if (raw.get("world") not in (None, snap["world"]["incarnation"])
+                or raw.get("action_revision") not in (None, snap["action_revision"])):
+            raise ValueError("DECISION_CONTEXT_MISMATCH")
+        # Preserve time.advance's 24 h limit and the normal event/setup gates
+        # even if an arrival deferred by a previous interruption needs service.
+        import episode
+        initial = runtime._normalize_decision(raw, snap)
+        if initial["operation"] == "time.wait":
+            initial["parameter"] = min(initial["parameter"], 720)
+        episode.validate_decision(session.state, initial)
+        raw = dict(raw, operation="time.wait")
+        raw.pop("action_revision", None)
     while remaining_h > 0:
         chunk_h = min(720, remaining_h)
+        if routed:
+            # Never reclaim orders first observed between calls. Resolve arrivals
+            # deferred by an event only after the normal wait gates are clear.
+            stop_code = land_routes.reconcile(runtime, session, all_steps, after_wait=False)
+            if stop_code or not session._land_routes:
+                break
+            chunk_h = land_routes.wait_limit(session, chunk_h)
         cur_snap = session.state["snapshot"]
         chunk_raw = dict(raw, parameter=chunk_h)
         chunk_raw.pop("days", None)
@@ -337,6 +363,10 @@ def execute_wait_chunks(runtime, session, raw, total_hours, *, auto_resolve_flav
         if stop_code is not None and stop_code not in ("EVENT_REQUIRED", "ATTENTION_REQUIRED"):
             break
         has_intr = isinstance(session.state.get("interruption"), dict) or stop_code in ("EVENT_REQUIRED", "ATTENTION_REQUIRED")
+        if routed and not has_intr and elapsed == actual_h and elapsed > 0:
+            stop_code = land_routes.reconcile(runtime, session, all_steps, after_wait=True)
+            if stop_code or not session._land_routes:
+                break
         if has_intr or elapsed < actual_h:
             if auto_resumes < max_auto_resumes:
                 can_resume, auto_steps = runtime._try_auto_resolve_wait_interruptions(

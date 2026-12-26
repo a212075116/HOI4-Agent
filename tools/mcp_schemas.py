@@ -603,6 +603,10 @@ TOOL_SPECS = [
                         "prepare_border_frontline: target_tag|target_country_id, army_indices (non-empty list of ints; single-capture fast pass); "
                         "assign_air_theater: region_id (int), wing_ids (list[hex_id]|'idle_fighters'|'idle_all'), missions? (list['air_superiority'|'interception'|1|4], default ['air_superiority']); "
                         "tactical_strike_or_exploit: target_province (int) OR multi-target blitz target_provinces (list[int], up to 12) / orders ([{target_province, max_units?, mode?, units?}]), mode? ('auto'|'move'|'attack', default 'auto'), units? (list[hex_id]), army_index? (int), from_provinces? (list[int]), max_units? (1..24), max_units_per_target? (1..6, default 2), min_org_pct? (float, default 30), wait_hours? (optional 1..72: blitz AND advance time in 1 turn returning inline wartime_tactical!); "
+                        "For a sequential Shift-like land route use tactical_strike_or_exploit with waypoints (1..32 ordered province IDs) and either units (1..24 full IDs) or one army_index. "
+                        "No other target fields. Only own-controlled transit is inferred. mode='auto' permits legal attacks on named tiles, 'move' forbids attacks. min_org_pct defaults to 30. "
+                        "Optional reclaim_on_arrival=true may cancel a new ordinary move for a plan-assigned unit just seen arriving during our wait, including a concurrent player order. Default preserves it. "
+                        "First leg now, later legs during MCP time.wait/advance only. Pause at completion. route_action='append' adds waypoints to selected queues, 'status' lists them, 'cancel' drops future legs only. Session-local. "
                         "resolve_peace_conference: goal? ('balanced'|'annex_all'|'puppet_economy'|'take_navy', default 'balanced'), max_rounds? (1..8, default 6), dismiss_popups? (bool, default true)."
                     ),
                 },
