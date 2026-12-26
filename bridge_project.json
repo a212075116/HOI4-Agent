@@ -524,7 +524,7 @@
       "1.19.3"
     ],
     "mcp_protocol_version": "2024-11-05",
-    "native_opcodes_max": 151,
+    "native_opcodes_max": 154,
     "mcp_tools_count": 12,
     "mcp_resources_count": 8,
     "mcp_prompts_count": 4,

@@ -153,6 +153,9 @@
 #define AA_POLITICS_RELEASE_NATION 149u
 #define AA_INTEL_BECOME_SPYMASTER 150u
 #define AA_PEACE_PASS 151u
+#define AA_DIVISION_OPTIONS 152u
+#define AA_UNIT_RENAME 153u
+#define AA_AWARD_MEDAL 154u
 
 static int AaMilitaryOperation(unsigned operation) {
     switch (operation) {
@@ -182,6 +185,9 @@ static int AaMilitaryOperation(unsigned operation) {
     case AA_NAVY_REFIT_SHIP:
     case AA_AIR_REBASE_WING:
     case AA_AIR_DISBAND_WING:
+    case AA_DIVISION_OPTIONS:
+    case AA_UNIT_RENAME:
+    case AA_AWARD_MEDAL:
         return 1;
     default:
         return 0;
@@ -212,6 +218,9 @@ static int AaUnitV2OnlyOperation(unsigned operation) {
     case AA_NAVY_REFIT_SHIP:
     case AA_AIR_REBASE_WING:
     case AA_AIR_DISBAND_WING:
+    case AA_DIVISION_OPTIONS:
+    case AA_UNIT_RENAME:
+    case AA_AWARD_MEDAL:
         return 1;
     default:
         return 0;

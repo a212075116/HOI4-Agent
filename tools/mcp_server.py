@@ -32,6 +32,7 @@ import campaign_memory  # noqa: E402
 import decision_feedback  # noqa: E402
 import deploy_real_game  # noqa: E402
 import episode  # noqa: E402
+import division_commands  # noqa: E402
 import hoi4_calculators  # noqa: E402
 import host_process  # noqa: E402
 import llm_player  # noqa: E402
@@ -1577,6 +1578,16 @@ class Hoi4McpRuntime:
             raw["operation"] = raw.pop("op")
         if "operation" not in raw or not isinstance(raw["operation"], str):
             raise ValueError("DECISION_OPERATION_REQUIRED")
+        if "division_spec" in raw and raw["operation"] not in division_commands.WRITES:
+            raise ValueError("DIVISION_SPEC_ONLY_FOR_RENAME_OR_MEDAL")
+        if raw["operation"] in division_commands.OPERATIONS:
+            for field in ("parameter", "secondary", "world", "action_revision"):
+                if field in raw and type(raw[field]) is not int:
+                    raise ValueError("DIVISION_INTEGER_PARAMETERS_REQUIRED")
+            if raw.get("parameter", 0) or raw.get("secondary", 0):
+                raise ValueError("DIVISION_UNIT_AND_ZERO_PARAMETERS_REQUIRED")
+            if raw["operation"] in division_commands.WRITES:
+                division_commands.validate_spec(raw["operation"], raw.get("division_spec"))
         if raw.get("attention") is not None and raw.get("attention_preset") is not None:
             raise ValueError("CONFLICTING_ATTENTION_AND_PRESET")
         if raw.get("attention_preset") is not None and raw["operation"] not in ("time.wait", "time.advance"):
@@ -1639,6 +1650,8 @@ class Hoi4McpRuntime:
             dec["provinces"] = resolved_raw["provinces"]
         if resolved_raw.get("states") is not None:
             dec["states"] = resolved_raw["states"]
+        if "division_spec" in resolved_raw:
+            dec["division_spec"] = copy.deepcopy(resolved_raw["division_spec"])
         if resolved_raw.get("designer_spec") is not None:
             dec["designer_spec"] = resolved_raw["designer_spec"]
         if resolved_raw.get("intel_op_spec") is not None:
@@ -2262,6 +2275,11 @@ class Hoi4McpRuntime:
                 "remaining": self._remaining(session),
                 "digest": digest,
             }
+            if "division_options" in session.state and any(
+                entry["op"] == division_commands.OPTIONS and entry["status"] == "observed"
+                for entry in res["dispatched"]
+            ):
+                res["cached_options"] = {"division_options": session.state["division_options"]}
             if blocked_by is not None:
                 res["blocked_by"] = blocked_by
             if loop_warning is not None:

@@ -17,6 +17,25 @@ SERVER_INFO = {"name": "hoi4-agent-bridge", "version": "1.2.0"}
 _SOLO_ONLY_OPS = sorted(batch_helpers.REQUIRES_INITIAL_REVISION_OPERATIONS & batch_helpers.TERMINAL_BATCH_OPERATIONS)
 _INDEX0_ONLY_OPS = sorted(batch_helpers.REQUIRES_INITIAL_REVISION_OPERATIONS - batch_helpers.TERMINAL_BATCH_OPERATIONS)
 _TERMINAL_ONLY_OPS = sorted(batch_helpers.TERMINAL_BATCH_OPERATIONS - batch_helpers.REQUIRES_INITIAL_REVISION_OPERATIONS - {"campaign.load"})
+_DIVISION_SPEC = {
+    "type": "object",
+    "description": (
+        "Use the quote_id string from a preceding military.division_options on this exact unit. "
+        "For military.unit_rename pass name (1..96 UTF-8 bytes, no control codes or edge whitespace). "
+        "For military.award_medal copy entry, medal and key and set max_cost_raw to the approved ceiling "
+        "in raw political power units (100000 per point). Re-query after any change, never auto-retry."
+    ),
+    "properties": {
+        "quote_id": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 96},
+        "entry": {"type": "integer", "minimum": 1, "maximum": 4096},
+        "medal": {"type": "integer", "minimum": 1, "maximum": 4096},
+        "key": {"type": "string", "pattern": "^[a-zA-Z0-9_.-]+$"},
+        "max_cost_raw": {"type": "integer", "minimum": 0, "maximum": 1000000000000},
+    },
+    "required": ["quote_id"],
+    "additionalProperties": False,
+}
 _AUTO_QUOTE_SPECS = {
     "decisions.select": {
         "quote_op": "decisions.describe",
@@ -430,6 +449,11 @@ TOOL_SPECS = [
             "mio.unlock_trait(parameter=mio_index_or_key, secondary=trait_index_or_key); research.start_special_project(parameter=facility_id, secondary=project_index_or_key); "
             "intelligence.create_agency(), intelligence.upgrade_agency(parameter=upgrade_index_or_key), intelligence.recruit_operative(parameter=slot_index), intelligence.assign_operative_mission(unit=operative_hex16, mission=<name>, target=<state_or_tag>), intelligence.start_operation(intel_op_spec={op, target, auto_commence, auto_repeat, operatives}), intelligence.set_decryption(parameter=target_tag, secondary=1|0|'start'|'stop'), intelligence.activate_decryption(parameter=target_tag); "
             "politics.change_subject_autonomy(parameter=subject_tag, secondary=0|1|'lower'|'annex'|'raise'|'free'); "
+            "For a single owned division use military.division_options(unit=hex16) first and read cached_options.division_options "
+            "(name, quote_id, medal_options with eligible entries, medal keys, cost_raw and affordability). "
+            "Then issue military.unit_rename(unit, division_spec={quote_id,name}) or "
+            "military.award_medal(unit, division_spec={quote_id,entry,medal,key,max_cost_raw}) separately. "
+            "These require parameter=secondary=0, a paused singleplayer game and the current quote, even when auto_quote=true. "
             "military.naval_invasion_create(parameter=army_index, secondary=origin_port_prov, invasion_spec={targets:[coastal_prov,...], floating_harbor:bool, units:[...]}), military.paradrop_create(parameter=army_index, secondary=origin_airbase_prov, invasion_spec={target:dest_prov, units:[...]}); "
             "air.mission_enable/disable(unit=wing_hex16, secondary=<bit_or_name: air_superiority|cas|interception|strategic_bomber|naval_bomber|paradrop|port_strike|attack_logistics|air_supply|recon|naval_patrol|...>); "
             "peace.select_take_state / peace.select_puppet / peace.select_action(parameter=option_index_or_0x10000|staged_index, secondary=0|stackable_name:'demilitarized_zone'|'war_reparation'|'resource_rights'|'dismantle_military_industry') / peace.pass() selects any BBA peace demand and stackables or passes a round; "
@@ -465,6 +489,7 @@ TOOL_SPECS = [
                 "selected_units": {"type": "array", "items": {"type": "string"}, "description": "Unit ID list for military.offensive_create_selected or optional diplomacy.send_volunteers"},
                 "provinces": {"type": "array", "items": {"type": "integer"}, "description": "Province ID list for military.fallback_create or construction.build_railway"},
                 "states": {"type": "array", "items": {"type": ["integer", "string"]}, "description": "State IDs or names for military.area_defense_create (secondary bitmask or preset: 'ports_vp'=6, 'ports_coast_vp'=70)"},
+                "division_spec": _DIVISION_SPEC,
                 "designer_spec": {"type": "object", "description": "Structured variant spec for equipment.create_variant ({type/base_variant, name, modules:{slot:mod}, upgrades:{upg:lvl}, mio, mark_obsolete, replace_lines})"},
                 "intel_op_spec": {"type": "object", "description": "Structured operation spec for intelligence.start_operation ({op, target, province, auto_commence, auto_repeat, operatives})"},
                 "invasion_spec": {"type": "object", "description": "Structured spec for military.naval_invasion_create ({targets:[prov,...], floating_harbor:bool, units:[...]}) or military.paradrop_create ({target:prov, units:[...]})"},
@@ -525,6 +550,7 @@ TOOL_SPECS = [
                             "selected_units": {"type": "array", "items": {"type": "string"}},
                             "provinces": {"type": "array", "items": {"type": "integer"}},
                             "states": {"type": "array", "items": {"type": ["integer", "string"]}},
+                            "division_spec": _DIVISION_SPEC,
                             "designer_spec": {"type": "object"},
                             "intel_op_spec": {"type": "object"},
                             "invasion_spec": {"type": "object"},

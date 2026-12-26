@@ -4,7 +4,7 @@ Strictly internal QA harness running ONLY on isolated `test/reports/` hosts with
 `HOI4_AGENT_TEST_FASTSIM=1` and `HOI4_AGENT_TEST_FIXTURE_CONSOLE=1`. Never alters
 or exposes cheats to normal MCP gameplay or user HOI4 installations.
 
-Audits all 150 named native opcodes (protocol 1..151), all 25 pure-runtime
+Audits all 153 named native opcodes (protocol 1..154), all 25 pure-runtime
 calculators, all 9 tactical macros (dry_run), digest/theater_map, and
 fail-closed negative boundary probes, then emits a detailed Markdown + JSON
 Capability Audit Report (`capability_audit_report.md` / `.json`).

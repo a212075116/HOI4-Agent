@@ -8,6 +8,7 @@ from act import act,encode_wait_config
 from observe import observe
 import hoi4_defines
 import op_registry
+import division_commands
 from campaign_slots import valid_slot
 from production_observation import integrate_production_capability,validate_production_create
 from research_observation import active_research_blocked_ids,is_research_candidate_eligible
@@ -200,6 +201,13 @@ def project_snapshot_capabilities(data):
     if tmpl_edit_avail and "military.template_update" not in allowed:allowed.append("military.template_update")
     elif not tmpl_edit_avail and "military.template_update" in allowed:allowed.remove("military.template_update")
     mil_cap=caps.get("military") if isinstance(caps.get("military"),dict) else {}
+    division_catalog=mil_dom.get("division_commands")
+    if (mil_cap.get("full_unit_id_actions") is True and (after.get("time") or {}).get("paused") is True
+            and isinstance(division_catalog,dict) and division_catalog.get("available") is True
+            and type(division_catalog.get("capability_catalog_version")) is int
+            and division_catalog.get("capability_catalog_version")==1
+            and isinstance(division_catalog.get("supported_actions"),list)):
+        add_ops([op for op in division_commands.OPERATIONS if op in division_catalog["supported_actions"]])
     if mil_cap.get("exercise_available") is True and mil_cap.get("full_unit_id_actions") is True:
         add_ops(["military.army_create","military.exercise"])
     pol_dom=data.get("politics") if isinstance(data.get("politics"),dict) else {}
@@ -722,7 +730,7 @@ def evaluate_offensive_target_advisory(state,decision):
 
 def validate_decision(state,decision):
     if not isinstance(decision,dict):raise ValueError("DECISION_OBJECT_REQUIRED")
-    if set(decision)-{"operation","parameter","secondary","world","action_revision","reason","unit","attention","selected_units","provinces","states","designer_spec","intel_op_spec","invasion_spec","send_ll_spec"}:raise ValueError("UNKNOWN_DECISION_FIELD")
+    if set(decision)-{"operation","parameter","secondary","world","action_revision","reason","unit","attention","selected_units","provinces","states","designer_spec","intel_op_spec","invasion_spec","send_ll_spec","division_spec"}:raise ValueError("UNKNOWN_DECISION_FIELD")
     if "selected_units"in decision and decision.get("operation") not in ("military.offensive_create_selected","diplomacy.send_volunteers"):raise ValueError("SELECTED_UNITS_ONLY_FOR_SELECTED_OFFENSIVE")
     if "provinces"in decision and decision.get("operation") not in ("military.fallback_create","construction.build_railway"):raise ValueError("PROVINCES_ONLY_FOR_FALLBACK_CREATE")
     if "states"in decision and decision.get("operation")!="military.area_defense_create":raise ValueError("STATES_ONLY_FOR_AREA_DEFENSE_CREATE")
@@ -731,6 +739,8 @@ def validate_decision(state,decision):
     if "invasion_spec"in decision and decision.get("operation") not in ("military.naval_invasion_create","military.paradrop_create"):raise ValueError("INVASION_SPEC_ONLY_FOR_INVASION_OR_PARADROP")
     if "send_ll_spec"in decision and decision.get("operation")!="diplomacy.send_lend_lease":raise ValueError("SEND_LL_SPEC_ONLY_FOR_SEND_LEND_LEASE")
     operation=decision.get("operation")
+    if "division_spec" in decision and operation not in division_commands.WRITES:
+        raise ValueError("DIVISION_SPEC_ONLY_FOR_RENAME_OR_MEDAL")
     if operation not in ALLOWED:raise ValueError("UNSUPPORTED_TYPED_DECISION")
     snapshot=state["snapshot"]
     if decision.get("world")!=snapshot["world"]["incarnation"] or decision.get("action_revision")!=snapshot["action_revision"]:raise ValueError("DECISION_CONTEXT_MISMATCH")
@@ -741,6 +751,8 @@ def validate_decision(state,decision):
         cap_allowed=actions_cap.get("allowed")
         if isinstance(cap_allowed,list) and operation not in cap_allowed:
             raise ValueError("ACTION_BLOCKED_BY_CAPABILITY_GATE")
+    if operation in division_commands.OPERATIONS:
+        division_commands.validate_division_decision(state,decision)
     if operation in ("diplomacy.justify_state","diplomacy.declare_war","focus.select"):
         from plan_guard import check_plan_deviation
         check_plan_deviation(state,decision)
@@ -1751,10 +1763,13 @@ def validate_load_transition(before,after,receipt):
 def apply_decision(host,pid,state,decision):
     operation,parameter,secondary=validate_decision(state,decision)
     snapshot=state["snapshot"]
-    receipt=act(host,pid,operation,parameter,snapshot=snapshot,technology=secondary,**({"selected_units":decision.get("selected_units")}if operation in ("military.offensive_create_selected","diplomacy.send_volunteers") and "selected_units" in decision else {}),**({"provinces":decision.get("provinces")}if operation in ("military.fallback_create","construction.build_railway")else {}),**({"states":decision.get("states")}if operation=="military.area_defense_create"else {}),**({"designer_spec":decision.get("designer_spec")}if operation=="equipment.create_variant"else {}),**({"intel_op_spec":decision.get("intel_op_spec")}if operation=="intelligence.start_operation"else {}),**({"invasion_spec":decision.get("invasion_spec")}if operation in ("military.naval_invasion_create","military.paradrop_create")else {}),**({"send_ll_spec":decision.get("send_ll_spec")}if operation=="diplomacy.send_lend_lease"else {}),**({"attention":decision.get("attention")} if operation=="time.wait" else {}),**({"unit":decision.get("unit")} if operation in op_registry.UNIT_ALLOWED_OPERATIONS else {}))
+    receipt=act(host,pid,operation,parameter,snapshot=snapshot,technology=secondary,**({"division_spec":decision["division_spec"]} if operation in division_commands.WRITES else {}),**({"selected_units":decision.get("selected_units")}if operation in ("military.offensive_create_selected","diplomacy.send_volunteers") and "selected_units" in decision else {}),**({"provinces":decision.get("provinces")}if operation in ("military.fallback_create","construction.build_railway")else {}),**({"states":decision.get("states")}if operation=="military.area_defense_create"else {}),**({"designer_spec":decision.get("designer_spec")}if operation=="equipment.create_variant"else {}),**({"intel_op_spec":decision.get("intel_op_spec")}if operation=="intelligence.start_operation"else {}),**({"invasion_spec":decision.get("invasion_spec")}if operation in ("military.naval_invasion_create","military.paradrop_create")else {}),**({"send_ll_spec":decision.get("send_ll_spec")}if operation=="diplomacy.send_lend_lease"else {}),**({"attention":decision.get("attention")} if operation=="time.wait" else {}),**({"unit":decision.get("unit")} if operation in op_registry.UNIT_ALLOWED_OPERATIONS else {}))
     after=capture(host,pid)
     if operation=="campaign.load":validate_load_transition(snapshot,after["snapshot"],receipt)
     elif after["snapshot"]["session"]!=snapshot["session"] or after["snapshot"]["world"]!=snapshot["world"]:raise ValueError("WORLD_CHANGED_AFTER_ACTION_DO_NOT_RETRY")
+    if operation==division_commands.OPTIONS and receipt.get("code")=="OK":
+        division_commands.validate_division_quote(receipt["military"],after["snapshot"],decision["unit"])
+        after["division_options"]=receipt["military"]
     if operation=='military.order_options' and receipt.get('code')=='OK':after['ordinary_order_options']=receipt['military']
     if operation=='market.observe' and receipt.get('code')=='OK' and isinstance(receipt.get('market'),dict):after['market']=receipt['market']
     if operation=='equipment.designer_observe' and receipt.get('code')=='OK' and isinstance(receipt.get('designer'),dict):after['designer']=receipt['designer']

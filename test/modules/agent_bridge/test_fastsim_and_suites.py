@@ -34,10 +34,10 @@ class TestIsolatedFixtureClientGuards(unittest.TestCase):
 
 
 class TestSuite1AuditLedger(unittest.TestCase):
-    def test_ledger_initializes_all_150_named_opcodes(self) -> None:
+    def test_ledger_initializes_all_153_named_opcodes(self) -> None:
         ledger = capability_audit.AuditLedger()
         self.assertEqual(len(ledger.opcodes), len(op_registry.ALL_ACT_OPERATIONS))
-        self.assertEqual(len(ledger.opcodes), 150)
+        self.assertEqual(len(ledger.opcodes), 153)
 
     def test_pass_never_downgraded_by_blocked_or_dlc(self) -> None:
         ledger = capability_audit.AuditLedger()

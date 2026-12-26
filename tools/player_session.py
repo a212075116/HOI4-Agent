@@ -19,6 +19,7 @@ MAX_INPUT_BYTES=16384
 MAX_BATCH_ACTIONS=16
 import copy
 from state_digest import build_digest
+import division_commands
 from batch_helpers import OPTION_RECEIPT_FIELDS,UNIT_ALLOWED_OPERATIONS,apply_optimistic_delta,validate_batch_list
 
 def unique_object(pairs):
@@ -199,7 +200,10 @@ class PlayerSession:
         native_operation="time.wait" if operation=="time.advance" and checkpoint_queries is None else operation
         step["native_operation"]=native_operation
         try:
-            receipt=act(self.host,self.pid,native_operation,parameter,snapshot=fresh,technology=secondary,on_request=prepared,**({"selected_units":decision.get("selected_units")}if operation in ("military.offensive_create_selected","diplomacy.send_volunteers") and "selected_units" in decision else {}),**({"provinces":decision.get("provinces")}if operation in ("military.fallback_create","construction.build_railway")else {}),**({"states":decision.get("states")}if operation=="military.area_defense_create"else {}),**({"designer_spec":decision.get("designer_spec")}if operation=="equipment.create_variant"else {}),**({"intel_op_spec":decision.get("intel_op_spec")}if operation=="intelligence.start_operation"else {}),**({"invasion_spec":decision.get("invasion_spec")}if operation in ("military.naval_invasion_create","military.paradrop_create")else {}),**({"send_ll_spec":decision.get("send_ll_spec")}if operation=="diplomacy.send_lend_lease"else {}),**({"attention":decision.get("attention")} if native_operation=="time.wait" else {}),**({"unit":decision.get("unit")} if operation in UNIT_ALLOWED_OPERATIONS else {}))
+            if operation in division_commands.OPERATIONS:
+                # A failed or uncertain write must not leave a reusable quote.
+                self.state.pop("division_options",None)
+            receipt=act(self.host,self.pid,native_operation,parameter,snapshot=fresh,technology=secondary,on_request=prepared,**({"division_spec":decision["division_spec"]} if operation in division_commands.WRITES else {}),**({"selected_units":decision.get("selected_units")}if operation in ("military.offensive_create_selected","diplomacy.send_volunteers") and "selected_units" in decision else {}),**({"provinces":decision.get("provinces")}if operation in ("military.fallback_create","construction.build_railway")else {}),**({"states":decision.get("states")}if operation=="military.area_defense_create"else {}),**({"designer_spec":decision.get("designer_spec")}if operation=="equipment.create_variant"else {}),**({"intel_op_spec":decision.get("intel_op_spec")}if operation=="intelligence.start_operation"else {}),**({"invasion_spec":decision.get("invasion_spec")}if operation in ("military.naval_invasion_create","military.paradrop_create")else {}),**({"send_ll_spec":decision.get("send_ll_spec")}if operation=="diplomacy.send_lend_lease"else {}),**({"attention":decision.get("attention")} if native_operation=="time.wait" else {}),**({"unit":decision.get("unit")} if operation in UNIT_ALLOWED_OPERATIONS else {}))
             step["receipt"]=receipt;step["status"]="receipt_received";self.write("receipt-%04d.json"%turn,receipt);self.persist()
             interrupted=operation in ("time.advance","time.wait") and receipt["code"] in ("EVENT_REQUIRED","ATTENTION_REQUIRED","PEACE_REQUIRED") and receipt.get("paused") is True and receipt["status"] in ("completed","rejected")
             if not interrupted and (receipt["status"]!="completed" or receipt["code"]!="OK"):
@@ -245,6 +249,9 @@ class PlayerSession:
             for st,_,_,_ in executed:
                 if st["decision"].get("operation")=="military.cancel":
                     after["action_outcome"]=cancel_outcome(after,st["decision"].get("unit"))
+            if "division_options" in option_caches:
+                division_commands.validate_division_quote(option_caches["division_options"],after["snapshot"],
+                                                          last_step["decision"]["unit"])
             after.update(option_caches)
             from strategic_planner import sync_completed_focus
             self.record["strategic_plan"]=sync_completed_focus(self.state,after)

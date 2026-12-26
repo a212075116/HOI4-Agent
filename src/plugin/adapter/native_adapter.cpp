@@ -297,6 +297,7 @@ void SpProjectsExtrasJson(FILE*);
 #include "plan1_navy_air_con_binding.inc"
 #include "plan1_diplo_market_binding.inc"
 #include "event_binding.inc"
+#include "division_commands.inc"
 bool EventsSignature(uint64_t& hash) {
     if(!EventsOnlySignature(hash))return false;
     bool popupsAvail=false;std::vector<PopupItem> popups;
@@ -710,6 +711,33 @@ int NativeAdapter_EventsDismissedPopup(unsigned id){NativeReadScope rs;try{retur
 int NativeAdapter_EventsAcceptPopup(unsigned id){NativeReadScope rs;try{return EventsAcceptPopup(id)?1:0;}catch(...){return 0;}}
 int NativeAdapter_ConstructionCancel(unsigned queueIndex,unsigned count){NativeReadScope rs;try{return ConstructionCancel(queueIndex,count);}catch(...){return 0;}}
 int NativeAdapter_ConstructionCancelled(unsigned queueIndex,unsigned count){NativeReadScope rs;try{return ConstructionCancelled(queueIndex,count);}catch(...){return -1;}}
+int NativeAdapter_DivisionOptions(const char* path,unsigned long long unit,unsigned long long id,
+                                   unsigned long long world,unsigned long long revision) {
+#ifdef HOI4_EXPERIMENTAL_DIVISION_COMMANDS
+    NativeReadScope rs;
+    try {return DivisionOptions(path,unit,id,world,revision)?1:0;} catch (...) {return 0;}
+#else
+    return 0;
+#endif
+}
+int NativeAdapter_DivisionSubmit(unsigned long long unit,unsigned long long id,unsigned long long world,
+                                  unsigned long long revision,const char* name,unsigned size,
+                                  unsigned entry,unsigned medal,long long limit) {
+#ifdef HOI4_EXPERIMENTAL_DIVISION_COMMANDS
+    NativeReadScope rs;
+    try {return DivisionSubmit(unit,id,world,revision,name,size,entry,medal,limit);} catch (...) {return 0;}
+#else
+    return 0;
+#endif
+}
+int NativeAdapter_DivisionConfirmed(unsigned long long unit,int rename) {
+#ifdef HOI4_EXPERIMENTAL_DIVISION_COMMANDS
+    NativeReadScope rs;
+    try {return rename?DivisionRenameCheck(unit):DivisionMedalCheck(unit);} catch (...) {return -1;}
+#else
+    return -1;
+#endif
+}
 int NativeAdapter_UnitDisband(unsigned long long unit){NativeReadScope rs;try{return UnitDisbandSubmit(unit);}catch(...){return 0;}}
 int NativeAdapter_UnitDisbanded(unsigned long long unit){NativeReadScope rs;try{return UnitDisbandCheck(unit);}catch(...){return -1;}}
 int NativeAdapter_UnitChangeTemplate(unsigned long long unit,unsigned templateIndex){NativeReadScope rs;try{return UnitChangeTemplateSubmit(unit,templateIndex);}catch(...){return 0;}}

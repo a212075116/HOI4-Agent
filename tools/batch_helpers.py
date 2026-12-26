@@ -3,6 +3,7 @@ import copy
 import time
 
 import op_registry
+import division_commands
 
 MAX_BATCH_ACTIONS = 16
 
@@ -25,6 +26,7 @@ ALLOWED_DECISION_FIELDS = frozenset({
     "intel_op_spec",
     "invasion_spec",
     "send_ll_spec",
+    "division_spec",
 })
 
 REQUIRES_INITIAL_REVISION_OPERATIONS = op_registry.REQUIRES_INITIAL_REVISION_OPERATIONS
@@ -52,6 +54,10 @@ def validate_decision_envelope(decision):
         raise ValueError("INVASION_SPEC_ONLY_FOR_INVASION_OR_PARADROP")
     if "send_ll_spec" in decision and op != "diplomacy.send_lend_lease":
         raise ValueError("SEND_LL_SPEC_ONLY_FOR_SEND_LEND_LEASE")
+    if "division_spec" in decision and op not in division_commands.WRITES:
+        raise ValueError("DIVISION_SPEC_ONLY_FOR_RENAME_OR_MEDAL")
+    if op in division_commands.WRITES:
+        division_commands.validate_spec(op,decision.get("division_spec"))
     if "unit" in decision and op not in UNIT_ALLOWED_OPERATIONS:
         raise ValueError("UNIT_FIELD_NOT_ALLOWED")
     reason = decision.get("reason")

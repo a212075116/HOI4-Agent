@@ -9,6 +9,7 @@ import re
 import time
 from observe import observe
 import op_registry
+import division_commands
 from order_options import validate_order_quote
 from campaign_slots import valid_slot
 from private_host_scope import private_host_allowed
@@ -92,13 +93,20 @@ def wait_post_time_frame(pid,before,receipt,timeout=5,*,max_hours=None):
         if time.monotonic()>=deadline:raise TimeoutError("NATIVE_COMPLETED_POST_FRAME_TIMEOUT_DO_NOT_RETRY id="+receipt["request_id"]+" receipt="+receipt["receipt_path"])
         time.sleep(.02)
 
-def require_native_method(host,pid,snapshot,method,query="politics.observe",domain="diplomacy"):
+def require_native_method(host,pid,snapshot,method,query="politics.observe",domain="diplomacy",*,unit=None):
     result=act(host,pid,query,snapshot=snapshot)
     if result.get("code")!="OK":raise ValueError("NATIVE_METHOD_CATALOG_UNAVAILABLE")
     current=observe(pid)
     if any(current.get(k)!=snapshot.get(k) for k in ("session","world","action_revision")):
         raise ValueError("NATIVE_METHOD_CONTEXT_CHANGED")
-    catalog=result.get(query.split(".")[0],{}).get(domain,{})
+    observed=result.get(query.split(".")[0],{})
+    if domain=="division_commands":
+        division_commands.require_own_unit(observed,unit)
+        division_commands.validate_request(current,unit,0,0)
+        catalog=observed.get(domain)
+        division_commands.validate_catalog(catalog,method)
+        return catalog
+    catalog=observed.get(domain,{})
     if (catalog.get("capability_catalog_version")!=1 or
             method not in catalog.get("supported_actions",[])):
         raise ValueError("NATIVE_METHOD_UNAVAILABLE")
@@ -318,7 +326,7 @@ def encode_volunteers_spec(units):
     return "\n".join(lines) + "\n"
 
 
-def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, on_request=None, attention=None, selected_units=None, localization_keys=None, provinces=None, states=None, designer_spec=None, intel_op_spec=None, invasion_spec=None, send_ll_spec=None):
+def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, on_request=None, attention=None, selected_units=None, localization_keys=None, provinces=None, states=None, designer_spec=None, intel_op_spec=None, invasion_spec=None, send_ll_spec=None, division_spec=None):
     if operation not in op_registry.OPCODE_BY_NAME or (operation in ("time.advance","time.wait") and (type(hours)is not int or not 1 <= hours <= (720 if operation=="time.wait" else 24))):
         raise ValueError("UNSUPPORTED_TYPED_ACTION")
     if operation=="time.pause" and hours!=0:
@@ -329,6 +337,10 @@ def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, o
     if designer_spec is not None and operation!="equipment.create_variant":raise ValueError("DESIGNER_SPEC_ONLY_FOR_CREATE_VARIANT")
     if intel_op_spec is not None and operation!="intelligence.start_operation":raise ValueError("INTEL_OP_SPEC_ONLY_FOR_START_OPERATION")
     if invasion_spec is not None and operation not in ("military.naval_invasion_create","military.paradrop_create"):raise ValueError("INVASION_SPEC_ONLY_FOR_INVASION_OR_PARADROP")
+    if division_spec is not None and operation not in division_commands.WRITES:
+        raise ValueError("DIVISION_SPEC_ONLY_FOR_RENAME_OR_MEDAL")
+    if operation in division_commands.WRITES:
+        division_commands.validate_spec(operation,division_spec)
     if send_ll_spec is not None and operation!="diplomacy.send_lend_lease":raise ValueError("SEND_LL_SPEC_ONLY_FOR_SEND_LEND_LEASE")
     if attention is not None and operation!="time.wait":raise ValueError("ATTENTION_ONLY_FOR_TIME_WAIT")
     if localization_keys is not None and operation!="localization.resolve":raise ValueError("LOCALIZATION_KEYS_ONLY_FOR_LOCALIZATION")
@@ -484,6 +496,10 @@ def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, o
         row=next((x for x in catalog.get('nodes',[])if x.get('province')==hours),None)
         if catalog.get('available')is not True or catalog.get('complete')is not True or not row or row.get('can_set_motorization')is not True or row.get('motorization_level')==technology:raise ValueError('SUPPLY_MOTOR_NODE_UNAVAILABLE_OR_UNCHANGED')
     full_unit=0
+    if operation in division_commands.OPERATIONS:
+        division_commands.validate_request(snapshot,unit,hours,technology)
+        require_native_method(host,pid,snapshot,operation,query="military.observe",domain="division_commands",unit=unit)
+        full_unit=int(unit,16)
     if operation=="military.order_options":
         if (type(hours)is not int or hours or type(technology)is not int or technology or
             not isinstance(unit,str) or not re.fullmatch('[0-9a-f]{16}',unit) or not int(unit,16) or
@@ -824,6 +840,12 @@ def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, o
     wire_hours=(((hours&0xffff)<<16)|(technology&0xffff))if operation in("politics.replace_idea","production.set_mio")else hours
     wire_tech=0 if operation in("politics.replace_idea","production.set_mio")else technology
     payload = UNIT_REQUEST.pack(0x31414348,2,72,opcode,request_id,instance,snapshot["world"]["incarnation"],snapshot["action_revision"],ticks()+119000,0,wire_tech,full_unit) if full_unit else REQUEST.pack(0x31414348, 1, 64, opcode, request_id, instance, snapshot["world"]["incarnation"], snapshot["action_revision"], ticks()+119000, wire_hours, wire_tech)
+    if operation in division_commands.WRITES:
+        spec_bytes=division_commands.encode_division_spec(
+            operation,division_spec,request_id,instance,snapshot["world"]["incarnation"],snapshot["action_revision"],full_unit)
+        path=Path(host)/"reports"/f"division-{pid}-{request_id:016x}.spec"
+        with path.open("xb") as file:
+            file.write(spec_bytes)
     if operation=="time.wait":
         config=encode_wait_config(attention,request_id,snapshot["world"]["incarnation"])
         path=Path(host)/"reports"/("wait-"+str(pid)+"-"+format(request_id,"016x")+".config")
@@ -881,7 +903,7 @@ def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, o
         path=Path(result['receipt_path']).with_name('wait-'+str(pid)+'-'+format(request_id,'016x')+'.json')
         detail=json.loads(path.read_text(encoding='utf-8'))
         result['wait']=validate_wait_receipt(detail,result,hours,attention,catalog)
-    if operation in ("occupation.observe","mio.observe","intelligence.observe","equipment.designer_observe","market.observe","localization.resolve","focus.describe","world.observe","map.observe","military.order_options","research.observe","construction.observe","production.observe","focus.observe","military.observe","inventory.observe","politics.observe","campaign.observe","events.observe","air.region_options","navy.fleet_region_options","decisions.describe","diplomacy.declaration_options","diplomacy.justification_options","military.army_leader_options","military.frontline_options","military.offensive_options") and result["code"]=="OK":
+    if operation in ("occupation.observe","mio.observe","intelligence.observe","equipment.designer_observe","market.observe","localization.resolve","focus.describe","world.observe","map.observe","military.order_options","military.division_options","research.observe","construction.observe","production.observe","focus.observe","military.observe","inventory.observe","politics.observe","campaign.observe","events.observe","air.region_options","navy.fleet_region_options","decisions.describe","diplomacy.declaration_options","diplomacy.justification_options","military.army_leader_options","military.frontline_options","military.offensive_options") and result["code"]=="OK":
         prefix="designer" if operation=="equipment.designer_observe" else ("localize" if operation=="localization.resolve" else operation.split(".")[0])
         dest_key="designer" if operation=="equipment.designer_observe" else operation.split(".")[0]
         path=Path(result["receipt_path"]).with_name(prefix+"-"+str(pid)+"-"+format(request_id,"016x")+".json")
@@ -899,6 +921,13 @@ def act(host, pid, operation, hours=0, snapshot=None, technology=0, unit=None, o
             except (PermissionError,FileNotFoundError):time.sleep(.01)
     if operation=="politics.observe" and result.get('code')=='OK' and isinstance(result.get('politics',{}).get('peace'),dict):
         result['politics']['peace']['context']={k:snapshot[k] for k in ('session','world','action_revision')}
+    if operation==division_commands.OPTIONS and result.get("code")=="OK":
+        data=result.get("military")
+        if (not isinstance(data,dict) or result.get("request_id")!=str(request_id)
+                or result.get("status")!="completed"):
+            raise ValueError("DIVISION_OPTIONS_RECEIPT_MISMATCH")
+        data["context"]={k:copy.deepcopy(snapshot[k]) for k in ("session","world","action_revision")}
+        division_commands.validate_division_quote(data,snapshot,unit,request_id)
     if operation=="military.order_options" and result.get('code')=='OK':
         result['military']['context']={k:snapshot[k]for k in ('session','world','action_revision')}
         validate_order_quote(result['military'],snapshot,unit)
@@ -1039,7 +1068,9 @@ def resolve_cli_act_call(args):
     if states is not None:
         extra_kw["states"] = states
     if spec_obj is not None:
-        if args.operation == "equipment.create_variant":
+        if args.operation in division_commands.WRITES:
+            extra_kw["division_spec"] = spec_obj
+        elif args.operation == "equipment.create_variant":
             extra_kw["designer_spec"] = spec_obj
         elif args.operation == "intelligence.start_operation":
             extra_kw["intel_op_spec"] = spec_obj

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "description": "Single source of truth for all HOI4-Agent-Bridge native protocol opcodes (1..151).",
+  "description": "Single source of truth for all HOI4-Agent-Bridge native protocol opcodes (1..154).",
   "operations": [
     {
       "opcode": 1,
@@ -1208,6 +1208,37 @@
       "requires_initial_revision": true,
       "terminal_in_batch": true,
       "revision_recoverable": true
+    },
+    {
+      "opcode": 152,
+      "c_macro": "AA_DIVISION_OPTIONS",
+      "name": "military.division_options",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true,
+      "option_receipt_field": [
+        "military",
+        "division_options"
+      ]
+    },
+    {
+      "opcode": 153,
+      "c_macro": "AA_UNIT_RENAME",
+      "name": "military.unit_rename",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true
+    },
+    {
+      "opcode": 154,
+      "c_macro": "AA_AWARD_MEDAL",
+      "name": "military.award_medal",
+      "episode_allowed": true,
+      "unit_op": true,
+      "requires_initial_revision": true,
+      "terminal_in_batch": true
     }
   ]
 }

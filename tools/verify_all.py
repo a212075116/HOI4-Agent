@@ -3,14 +3,14 @@
 Runs every real offline check in one deterministic command (8 offline / 11 with `--build`):
 1. Legacy & non-vision project contract (`tools/check_project.py`)
 2. Protocol single-source-of-truth parity (`tools/gen_protocol.py --check`)
-3. 1.20.1.0 & MCP consistency (151 C opcodes, 25 calculators, 9 macros, 12 MCP tools, 0 silent except:pass)
+3. 1.20.1.0 & MCP consistency (154 C opcodes, 25 calculators, 9 macros, 12 MCP tools, 0 silent except:pass)
 4. Full `unittest discover -s test/modules/agent_bridge -p "test_*.py"` (zero file skips!)
 5. All 19 top-level `test/test_*.py` contract scripts
 6. Own C/C++ source ASCII hygiene (`src/`, excluding third-party `minihook`)
 7. 1.20.1.0 RVA consolidation hygiene (`src/plugin/adapter/offsets_1201.h` + 10 `.inc` modules)
 8. Documentation UTF-8 & <= 300-line hygiene (`README.md` + `docs/*.md`)
 9. Optional `--build`: MSBuild Release|x64 (`hoi4mcpagent.sln`), fresh `observation_fixture.c` (22/22),
-   and fresh `full_unit_fixture.cpp` (17/17)
+   and fresh `full_unit_fixture.cpp` (division request shapes)
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ def check_1201_contracts() -> tuple[bool, str]:
         int(m.group(2))
         for m in re.finditer(r"#define\s+(AA_[A-Z0-9_]+)\s+(\d+)u?\b", ap)
     }
-    missing_ops = sorted(set(range(1, 152)) - op_nums)
+    missing_ops = sorted(set(range(1, 155)) - op_nums)
     calcs = [c for c in hoi4_calculators.VALID_CALCULATORS if c != "all_summary"]
     macros = list(mcp_macros.VALID_MACROS)
     tools_map = {t["name"]: t for t in mcp_server.TOOL_SPECS}
@@ -135,7 +135,7 @@ def check_1201_contracts() -> tuple[bool, str]:
             errors.append(f"silent_except_pass:{mod_name}:{silent}")
     if errors:
         return False, "; ".join(errors)
-    return True, f"opcodes=1..151 (complete), calculators={len(calcs)}, macros={len(macros)}, mcp=12t/8r/4p, 0 silent except:pass"
+    return True, f"opcodes=1..154 (complete), calculators={len(calcs)}, macros={len(macros)}, mcp=12t/8r/4p, 0 silent except:pass"
 
 
 def check_cpp_ascii() -> tuple[bool, str]:

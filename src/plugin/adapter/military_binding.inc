@@ -9,6 +9,7 @@ bool UnitAttritionBindings();
 void UnitLogisticsJson(FILE* file,const MilitaryView& own,const MilitaryUnit& row,bool bindingsReady,bool attritionReady);
 bool UnitLogisticsSignature(const MilitaryView& own,uint64_t& hash);
 bool ExerciseBindings();
+void DivisionCatalog(FILE*);
 void ArmyAssignmentCatalog(FILE*,const MilitaryView&);
 bool ArmyAssignmentSignature(const MilitaryView&,uint64_t&);
 bool ArmyLeaderSignature(const MilitaryView&,uint64_t&);
@@ -123,6 +124,7 @@ bool MilitaryJson(const char* path){MilitaryView view;uint64_t before=0,after=0;
     if(view.capitulationAvailable)fprintf(file,"\"available\":true,\"has_capitulated\":%s,\"scope\":\"original_country_has_capitulated_trigger\"",view.capitulated?"true":"false");
     else fprintf(file,"\"available\":false,\"reason\":\"CAPITULATION_BINDING_UNAVAILABLE\"");
     fprintf(file,"}}");if(!MilitaryNeighborsJson(file,view)||!OrdinaryOptionsJson(file,view)){fclose(file);return false;}
+    DivisionCatalog(file);
     ArmyAssignmentCatalog(file,view);TrainingJson(file);
     fprintf(file,",\"air\":");AirJson(file);fprintf(file,",\"navy\":");NavyJson(file);
     CombatContextJson(file,view);SupplyNodesJson(file,view);
